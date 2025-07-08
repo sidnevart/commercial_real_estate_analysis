@@ -30,8 +30,8 @@ async def daily_production_run():
         stats_before = dedup_db.get_stats()
         logger.info(f"📊 Статистика до запуска: {stats_before}")
         
-        # Запуск парсера в production режиме
-        await parser_main(max_pages=40, production_mode=True)
+        # ИЗМЕНЕНО: 20 страниц вместо 40
+        await parser_main(max_pages=20, production_mode=True)
         
         # Статистика после запуска  
         stats_after = dedup_db.get_stats()
@@ -56,7 +56,7 @@ async def daily_production_run():
 def schedule_daily_runs():
     """Настройка ежедневного расписания"""
     # Запуск каждый день в 01:00 по московскому времени
-    schedule.every().day.at("01:00").do(lambda: asyncio.run(daily_production_run()))
+    schedule.every().day.at("13:00").do(lambda: asyncio.run(daily_production_run()))
     
     logger.info("⏰ Запланирован ежедневный запуск в 01:00 МСК")
     

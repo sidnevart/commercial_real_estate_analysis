@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/Users/artemsidnev/Documents/commercial_real_estate/parser/scheduler.py", line 7, in <module>
+    from parser.main import main as parser_main
+ModuleNotFoundError: No module named 'parser'

@@ -3,6 +3,7 @@ Telegram Bot для анализа коммерческой недвижимос
 """
 import asyncio
 import logging
+import time
 from aiogram import Bot, Dispatcher, types
 from aiogram.filters import Command
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
@@ -17,12 +18,29 @@ class RealEstateBot:
         try:
             from bot.message_formatter import MessageFormatter
             self.message_formatter = MessageFormatter()
+            
             logger.info(f"Initializing bot with token: {token[:20]}...")
             self.bot = Bot(token=token)
             self.dp = Dispatcher()
-            self.subscribers = set()  # Множество chat_id подписчиков
+            
+            # УПРОЩЕНО: Работаем только с группой
+            self.group_id = CONFIG.get('telegram_group_id', -1002863220161)
+            
+            # Мониторинг нагрузки
+            self._request_count = 0
+            self._active_requests = 0
+            self._max_concurrent = 0
+            self._start_time = time.time()
+            
+            # Семафор для ограничения нагрузки
+            max_concurrent = CONFIG.get('bot_max_concurrent_requests', 10)
+            self._semaphore = asyncio.Semaphore(max_concurrent)
+            
+            # Настройки производительности
+            self._rate_limit_delay = CONFIG.get('bot_rate_limit_delay', 0.1)
+            
             self.setup_handlers()
-            logger.info(f"Bot initialized successfully")
+            logger.info(f"Bot initialized successfully for group {self.group_id}")
         except Exception as e:
             logger.error(f"Failed to initialize bot: {e}")
             raise
@@ -38,47 +56,66 @@ class RealEstateBot:
     
     async def start_command(self, message: types.Message):
         """Обработчик команды /start"""
-        welcome_text = (
-            "🏢 *Добро пожаловать в бот анализа коммерческой недвижимости!*\n\n"
-            "Я помогу вам отслеживать выгодные лоты на торгах и находить аналоги для анализа.\n\n"
-            "*Доступные команды:*\n"
-            "• /subscribe - подписаться на уведомления о новых лотах\n"
-            "• /unsubscribe - отписаться от уведомлений\n"
-            "• /analogs [адрес] - найти аналоги для указанного адреса\n"
-            "• /help - справка по командам\n\n"
-            "Используйте /subscribe чтобы получать уведомления о новых выгодных лотах!"
-        )
+        chat_type = message.chat.type
+        
+        if chat_type in ["group", "supergroup"]:
+            welcome_text = (
+                "🏢 *Бот анализа коммерческой недвижимости запущен в группе!*\n\n"
+                "*Доступные команды:*\n"
+                "• `/analogs [адрес]` - найти аналоги\n"
+                "• `/help` - справка\n\n"
+                "Бот будет автоматически отправлять уведомления о выгодных лотах в эту группу."
+            )
+        else:
+            welcome_text = (
+                "🏢 *Бот анализа коммерческой недвижимости*\n\n"
+                "Я отправляю уведомления о выгодных лотах в группу @real_estate_analytics_group.\n\n"
+                "*Доступные команды:*\n"
+                "• `/analogs [адрес]` - найти аналоги для адреса\n"
+                "• `/help` - справка по командам"
+            )
         
         await message.answer(welcome_text, parse_mode="Markdown")
     
     async def subscribe_command(self, message: types.Message):
-        """Подписка на уведомления"""
-        chat_id = message.chat.id
-        self.subscribers.add(chat_id)
+        """Информационная команда о подписке"""
+        chat_type = message.chat.type
         
-        await message.answer(
-            "✅ Вы успешно подписались на уведомления о новых лотах!\n\n"
-            "Теперь вы будете получать анализ каждого нового лота с:\n"
-            "• Финансовыми показателями\n"
-            "• Рыночной оценкой\n"
-            "• Рекомендациями ИИ\n"
-            "• Ссылками на торги"
-        )
+        if chat_type in ["group", "supergroup"]:
+            response_text = (
+                "ℹ️ Группа уже получает уведомления!\n\n"
+                "Бот автоматически отправляет анализ новых выгодных лотов в эту группу.\n\n"
+                "Чтобы отключить уведомления, удалите бота из группы."
+            )
+        else:
+            response_text = (
+                "ℹ️ Подписка не требуется!\n\n"
+                "Бот отправляет уведомления в группу @real_estate_analytics_group.\n\n"
+                "Присоединитесь к группе чтобы получать уведомления."
+            )
         
-        # Сохраняем подписчиков
-        await self._save_subscribers()
+        await message.answer(response_text)
     
     async def unsubscribe_command(self, message: types.Message):
-        """Отписка от уведомлений"""
-        chat_id = message.chat.id
-        self.subscribers.discard(chat_id)
+        """Информационная команда об отписке"""
+        chat_type = message.chat.type
         
-        await message.answer("❌ Вы отписались от уведомлений о новых лотах.")
-        await self._save_subscribers()
+        if chat_type in ["group", "supergroup"]:
+            response_text = (
+                "ℹ️ Чтобы отключить уведомления в группе:\n\n"
+                "1. Удалите бота из группы, или\n"
+                "2. Заблокируйте бота в настройках группы"
+            )
+        else:
+            response_text = (
+                "ℹ️ Отписка не требуется!\n\n"
+                "Просто покиньте группу @real_estate_analytics_group."
+            )
+        
+        await message.answer(response_text)
     
     async def analogs_command(self, message: types.Message):
         """Поиск аналогов для указанного адреса"""
-        # Извлекаем адрес из сообщения
         command_parts = message.text.split(' ', 1)
         if len(command_parts) < 2:
             await message.answer(
@@ -89,41 +126,46 @@ class RealEstateBot:
             return
         
         address = command_parts[1].strip()
+        username = message.from_user.username or message.from_user.first_name or "Пользователь"
         
-        # Отправляем сообщение о начале поиска
         search_message = await message.answer(
-            f"🔍 Ищу аналоги для адреса: {address}\n"
-            "Это может занять несколько секунд..."
+            f"🔍 **{username}** ищет аналоги для: {address}\n"
+            "⏳ Поиск может занять несколько секунд...",
+            parse_mode="Markdown"
         )
         
         try:
-            # Импортируем функции поиска
-            from parser.cian_minimal import fetch_nearby_offers
-            # from parser.geo_utils import filter_offers_by_distance  # Может быть недоступно
-            from .analog_search import AnalogSearchService
-            
-            # Поиск аналогов
-            offers = await AnalogSearchService.find_analogs_for_address(address, radius_km=3.0)
-            
-            if offers:
-                # Форматируем результат
-                from .message_formatter import MessageFormatter
-                analogs_text = MessageFormatter.format_analogs_list(offers)
+            async with self._semaphore:
+                from .analog_search import AnalogSearchService
+                offers = await AnalogSearchService.find_analogs_for_address(address, radius_km=3.0)
                 
-                await search_message.edit_text(
-                    f"📍 *Аналоги для: {address}*\n\n{analogs_text}",
-                    parse_mode="Markdown"
-                )
-            else:
-                await search_message.edit_text(
-                    f"❌ Аналоги для адреса '{address}' не найдены.\n"
-                    "Попробуйте указать более общий адрес или другой район."
-                )
-                
+                if offers:
+                    from .message_formatter import MessageFormatter
+                    analogs_text = MessageFormatter.format_analogs_list(offers)
+                    
+                    await search_message.edit_text(
+                        f"📊 **Аналоги найдены** (запрос от {username})\n\n"
+                        f"📍 {address}\n\n{analogs_text}",
+                        parse_mode="Markdown"
+                    )
+                else:
+                    await search_message.edit_text(
+                        f"❌ **Аналоги не найдены** (запрос от {username})\n\n"
+                        f"📍 {address}\n\n"
+                        "**Возможные причины:**\n"
+                        "• Нет подходящих предложений в радиусе 3 км\n"
+                        "• Недоступность онлайн-поиска\n"
+                        "• Слишком специфичный адрес",
+                        parse_mode="Markdown"
+                    )
+                    
         except Exception as e:
-            logger.error(f"Error searching analogs for {address}: {e}")
+            logger.error(f"Error searching analogs for address '{address}': {e}")
             await search_message.edit_text(
-                "❌ Произошла ошибка при поиске аналогов. Попробуйте позже."
+                f"❌ **Ошибка поиска** (запрос от {username})\n\n"
+                f"📍 {address}\n\n"
+                "Попробуйте позже или проверьте корректность адреса.",
+                parse_mode="Markdown"
             )
     
     async def help_command(self, message: types.Message):
@@ -132,8 +174,6 @@ class RealEstateBot:
             "🤖 *Справка по командам бота*\n\n"
             "*Основные команды:*\n"
             "• `/start` - начать работу с ботом\n"
-            "• `/subscribe` - подписаться на уведомления\n"
-            "• `/unsubscribe` - отписаться от уведомлений\n"
             "• `/analogs [адрес]` - найти аналоги\n"
             "• `/help` - эта справка\n\n"
             "*Примеры использования:*\n"
@@ -141,216 +181,472 @@ class RealEstateBot:
             "• `/analogs Московская область, Химки`\n\n"
             "*О боте:*\n"
             "Бот анализирует лоты коммерческой недвижимости на торгах "
-            "и предоставляет детальную аналитику с рекомендациями."
+            "и предоставляет детальную аналитику с рекомендациями.\n\n"
+            "🎯 Автоматические уведомления отправляются в группу."
         )
         
         await message.answer(help_text, parse_mode="Markdown")
     
     async def handle_callback(self, callback: types.CallbackQuery):
-        """Обработчик callback кнопок"""
+        """Обработчик callback кнопок с мониторингом нагрузки"""
+        self._request_count += 1
+        self._active_requests += 1
+        self._max_concurrent = max(self._max_concurrent, self._active_requests)
+        
         data = callback.data
+        user_id = callback.from_user.id
+        username = callback.from_user.username or callback.from_user.first_name or "Пользователь"
         
-        if data.startswith("analogs_"):
-            # Извлекаем UUID лота
-            lot_uuid = data.replace("analogs_", "")
-            
-            await callback.answer("🔍 Ищу аналоги для лота...")
-            
-            try:
-                # Отправляем сообщение о начале поиска
-                search_message = await callback.message.answer(
-                    f"🔍 Ищу аналоги для лота {lot_uuid[:8]}...\n"
-                    "Проверяю базу данных аналогов..."
-                )
-                
-                # Поиск аналогов для конкретного лота по UUID
-                from .analog_search import AnalogSearchService
-                offers = await AnalogSearchService.find_analogs_for_lot_uuid(lot_uuid, radius_km=3.0)
-                
-                if offers:
-                    # Ищем информацию о самом лоте для отображения
-                    from parser.google_sheets import find_lot_by_uuid
-                    lot = find_lot_by_uuid(lot_uuid)
-                    
-                    # Форматируем результат
-                    from .message_formatter import MessageFormatter
-                    analogs_text = MessageFormatter.format_analogs_list(offers)
-                    
-                    lot_info = ""
-                    if lot:
-                        lot_info = f"📍 {lot.address}\n📐 {lot.area:,.0f} м²\n\n"
-                    
-                    await search_message.edit_text(
-                        f"📊 *Найдены аналоги*\n"
-                        f"{lot_info}{analogs_text}",
-                        parse_mode="Markdown"
-                    )
+        # Быстро отвечаем на callback
+        await callback.answer("🔍 Обрабатываю запрос...")
+        
+        try:
+            async with self._semaphore:
+                if data.startswith("analogs_"):
+                    await self._handle_analogs_callback(callback, data, username)
+                elif data.startswith("back_to_lot_"):
+                    await self._handle_back_to_lot_callback(callback, data, username)
+                elif data.startswith("usage_"):  # НОВЫЙ ОБРАБОТЧИК
+                    await self._handle_usage_callback(callback, data, username)
+                elif data.startswith("back_from_usage_"):  # НОВЫЙ ОБРАБОТЧИК
+                    await self._handle_back_from_usage_callback(callback, data, username)
                 else:
-                    # Пытаемся найти информацию о лоте для более подробного ответа
-                    from parser.google_sheets import find_lot_by_uuid
-                    lot = find_lot_by_uuid(lot_uuid)
+                    logger.warning(f"Unknown callback data: {data}")
                     
-                    lot_info = ""
-                    if lot:
-                        lot_info = f"📍 Адрес: {lot.address}\n📐 Площадь: {lot.area:,.0f} м²\n\n"
-                    
-                    await search_message.edit_text(
-                        f"❌ Аналоги для лота не найдены.\n\n"
-                        f"{lot_info}"
-                        "Возможные причины:\n"
-                        "• Нет сохраненных аналогов в базе данных\n"
-                        "• Недоступность онлайн-поиска\n"
-                        "• Слишком специфичный объект"
-                    )
-                    
-            except Exception as e:
-                logger.error(f"Error in analogs callback for UUID {lot_uuid}: {e}")
-                await callback.message.answer(
-                    "❌ Произошла ошибка при поиске аналогов.\n"
-                    "Попробуйте позже или используйте команду `/analogs [адрес]`"
-                )
-        else:
-            await callback.answer()
+        except Exception as e:
+            logger.error(f"Error in callback handler for user {user_id}: {e}")
+            await callback.message.answer(
+                f"❌ **Ошибка обработки запроса** (от {username})\n\n"
+                "Попробуйте позже или используйте команду `/analogs [адрес]`",
+                parse_mode="Markdown"
+            )
+        finally:
+            self._active_requests -= 1
+            
+            # Логируем статистику каждые 10 запросов
+            if self._request_count % 10 == 0:
+                uptime = time.time() - self._start_time
+                logger.info(f"📊 Bot stats: {self._request_count} requests, "
+                        f"max concurrent: {self._max_concurrent}, "
+                        f"uptime: {uptime:.0f}s, "
+                        f"active: {self._active_requests}")
     
-    async def send_lot_analysis(self, lot: Lot, chat_ids: List[int] = None):
-        """Отправка анализа лота подписчикам"""
-        if chat_ids is None:
-            chat_ids = list(self.subscribers)
+    async def _handle_analogs_callback(self, callback: types.CallbackQuery, data: str, username: str):
+        """Обработка callback'а для поиска аналогов - ПОКАЗЫВАЕМ В ТОМ ЖЕ СООБЩЕНИИ"""
+        lot_uuid = data.replace("analogs_", "")
         
-        if not chat_ids:
-            logger.info("No subscribers to send lot analysis")
-            return
-        
-        from .message_formatter import MessageFormatter
-        message_text = MessageFormatter.format_lot_analysis(lot)
-        
-        # Создаем кнопки для взаимодействия
-        keyboard = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="🔗 Открыть торги", url=lot.auction_url)],
-            [InlineKeyboardButton(text="📊 Найти аналоги", callback_data=f"analogs_{lot.uuid}")]
-        ])
-        
-        # Отправляем всем подписчикам
-        failed_chats = []
-        for chat_id in chat_ids:
-            try:
-                await self.bot.send_message(
-                    chat_id=chat_id,
-                    text=message_text,
+        try:
+            # Сначала получаем информацию о лоте
+            from parser.google_sheets import find_lot_by_uuid
+            lot = find_lot_by_uuid(lot_uuid)
+            
+            if not lot:
+                await callback.message.edit_text(
+                    f"❌ **Лот не найден** (запрос от {username})\n\n"
+                    f"UUID: `{lot_uuid[:8]}...`\n\n"
+                    "Возможно, данные еще не синхронизированы с таблицей.",
+                    parse_mode="Markdown"
+                )
+                return
+            
+            # Показываем индикатор загрузки
+            loading_text = (
+                f"🔍 **{username}** ищет аналоги...\n\n"
+                f"🏢 **Лот:** {lot.name[:100]}{'...' if len(lot.name) > 100 else ''}\n"
+                f"📍 **Адрес:** {lot.address}\n"
+                f"📐 **Площадь:** {lot.area:,.0f} м²\n\n"
+                "⏳ Поиск в базе данных..."
+            )
+            
+            # Создаем кнопку "Назад к лоту"
+            back_keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="🔙 Назад к лоту", callback_data=f"back_to_lot_{lot_uuid}")]
+            ])
+            
+            await callback.message.edit_text(
+                loading_text,
+                parse_mode="Markdown",
+                reply_markup=back_keyboard
+            )
+            
+            # БЫСТРЫЙ поиск аналогов в базе данных
+            from .analog_search import AnalogSearchService
+            offers = await AnalogSearchService.find_analogs_for_lot_uuid(lot_uuid, radius_km=3.0)
+            
+            if offers:
+                from .message_formatter import MessageFormatter
+                analogs_text = MessageFormatter.format_analogs_with_lot_info(lot, offers)
+                
+                # Кнопки: Назад к лоту + Открыть торги
+                analogs_keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="🔙 Назад к лоту", callback_data=f"back_to_lot_{lot_uuid}")],
+                    [InlineKeyboardButton(text="🔗 Открыть торги", url=lot.auction_url)]
+                ])
+                
+                await callback.message.edit_text(
+                    f"📊 **Аналоги найдены** (запрос от {username})\n\n{analogs_text}",
                     parse_mode="Markdown",
-                    reply_markup=keyboard,
-                    disable_web_page_preview=True
+                    reply_markup=analogs_keyboard
                 )
-                await asyncio.sleep(0.1)  # Избегаем rate limit
-            except Exception as e:
-                logger.error(f"Failed to send message to chat {chat_id}: {e}")
-                failed_chats.append(chat_id)
+            else:
+                no_analogs_text = (
+                    f"❌ **Аналоги не найдены** (запрос от {username})\n\n"
+                    f"🏢 **Лот:** {lot.name[:100]}{'...' if len(lot.name) > 100 else ''}\n"
+                    f"📍 **Адрес:** {lot.address}\n"
+                    f"📐 **Площадь:** {lot.area:,.0f} м²\n\n"
+                    "**Возможные причины:**\n"
+                    "• Для этого лота еще не собраны аналоги\n"
+                    "• Лот слишком специфичный\n"
+                    "• Данные обновляются"
+                )
+                
+                await callback.message.edit_text(
+                    no_analogs_text,
+                    parse_mode="Markdown",
+                    reply_markup=back_keyboard
+                )
+                
+        except Exception as e:
+            logger.error(f"Error in analogs callback for UUID {lot_uuid}: {e}")
+            
+            error_keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="🔙 Назад к лоту", callback_data=f"back_to_lot_{lot_uuid}")]
+            ])
+            
+            await callback.message.edit_text(
+                f"❌ **Ошибка поиска аналогов** (запрос от {username})\n\n"
+                f"UUID: `{lot_uuid[:8]}...`\n\n"
+                "Попробуйте позже или используйте команду `/analogs [адрес]`",
+                parse_mode="Markdown",
+                reply_markup=error_keyboard
+            )
+    async def _handle_back_to_lot_callback(self, callback: types.CallbackQuery, data: str, username: str):
+        """Обработка кнопки 'Назад к лоту' - ВОЗВРАЩАЕМ ИСХОДНОЕ СООБЩЕНИЕ"""
+        lot_uuid = data.replace("back_to_lot_", "")
         
-        # Удаляем неактивных подписчиков
-        for chat_id in failed_chats:
-            self.subscribers.discard(chat_id)
-        
-        if failed_chats:
-            await self._save_subscribers()
-        
-        logger.info(f"Lot analysis sent to {len(chat_ids) - len(failed_chats)} subscribers")
-    
-    async def notify_new_lots(self, lots: List[Lot]):
-        """Уведомления о новых лотах"""
-        if not lots or not self.subscribers:
+        try:
+            # Получаем информацию о лоте
+            from parser.google_sheets import find_lot_by_uuid
+            lot = find_lot_by_uuid(lot_uuid)
+            
+            if not lot:
+                await callback.message.edit_text(
+                    f"❌ **Лот не найден**\n\nUUID: `{lot_uuid[:8]}...`",
+                    parse_mode="Markdown"
+                )
+                return
+            
+            # Восстанавливаем исходное сообщение с анализом лота
+            from .message_formatter import MessageFormatter
+            message_text = MessageFormatter.format_lot_analysis(lot)
+            
+            # ИСПРАВЛЕНО: Используем тот же UUID, что пришел в callback
+            original_keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="🔗 Открыть торги", url=lot.auction_url)],
+                [InlineKeyboardButton(text="📊 Найти аналоги", callback_data=f"analogs_{lot_uuid}")],  # НЕ lot.uuid!
+                [InlineKeyboardButton(text="🎯 Использование", callback_data=f"usage_{lot_uuid}")]     # НЕ lot.uuid!
+            ])
+            
+            await callback.message.edit_text(
+                message_text,
+                parse_mode="Markdown",
+                reply_markup=original_keyboard
+            )
+            
+            logger.info(f"✅ Возврат к лоту {lot_uuid[:8]} (пользователь: {username})")
+            
+        except Exception as e:
+            logger.error(f"Error returning to lot {lot_uuid}: {e}")
+            await callback.message.edit_text(
+                f"❌ **Ошибка возврата к лоту**\n\nUUID: `{lot_uuid[:8]}...`",
+                parse_mode="Markdown"
+            )
+
+    async def send_lot_analysis(self, lot: Lot):
+        """Отправка анализа лота в группу"""
+        if not self.group_id:
+            logger.warning("No group id configured to send lot analysis")
             return
         
-        logger.info(f"Sending notifications about {len(lots)} new lots to {len(self.subscribers)} subscribers")
+        try:
+            from .message_formatter import MessageFormatter
+            message_text = MessageFormatter.format_lot_analysis(lot)
+            
+            # ДОБАВЛЕНО: Детальное логирование UUID
+            logger.info(f"🔬 ДИАГНОСТИКА отправки лота:")
+            logger.info(f"   Лот ID: {lot.id}")
+            logger.info(f"   Лот UUID: {lot.uuid} (тип: {type(lot.uuid)})")
+            logger.info(f"   Название: {lot.name[:50]}...")
+            logger.info(f"   Адрес: {lot.address}")
+            
+            # ИСПРАВЛЕНО: Принудительно конвертируем UUID в строку
+            lot_uuid_str = str(lot.uuid)
+            
+            # ОБНОВЛЕНО: Добавляем кнопку "Использование"
+            keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="🔗 Открыть торги", url=lot.auction_url)],
+                [InlineKeyboardButton(text="📊 Найти аналоги", callback_data=f"analogs_{lot_uuid_str}")],
+                [InlineKeyboardButton(text="🎯 Использование", callback_data=f"usage_{lot_uuid_str}")]
+            ])
+            
+            logger.info(f"📊 Создаем кнопки с UUID: {lot_uuid_str}")
+            
+            await self.bot.send_message(
+                chat_id=self.group_id,
+                text=message_text,
+                parse_mode="Markdown",
+                reply_markup=keyboard,
+                disable_web_page_preview=True
+            )
+            
+            # Rate limiting
+            await asyncio.sleep(self._rate_limit_delay)
+            
+            logger.info(f"Lot analysis sent to group {self.group_id} with UUID {lot_uuid_str}")
+            
+        except Exception as e:
+            logger.error(f"Failed to send lot analysis to group {self.group_id}: {e}")
+    
+
+    async def _handle_usage_callback(self, callback: types.CallbackQuery, data: str, username: str):
+        """Обработка кнопки 'Использование' - GPT анализ возможностей объекта"""
+        lot_uuid = data.replace("usage_", "")
         
+        try:
+            # Получаем информацию о лоте
+            from parser.google_sheets import find_lot_by_uuid
+            lot = find_lot_by_uuid(lot_uuid)
+            
+            if not lot:
+                await callback.message.edit_text(
+                    f"❌ **Лот не найден** (запрос от {username})\n\n"
+                    f"UUID: `{lot_uuid[:8]}...`",
+                    parse_mode="Markdown"
+                )
+                return
+            
+            # Показываем индикатор загрузки
+            loading_text = (
+                f"🎯 **{username}** запросил анализ использования...\n\n"
+                f"🏢 **Лот:** {lot.name[:100]}{'...' if len(lot.name) > 100 else ''}\n"
+                f"📍 **Адрес:** {lot.address}\n"
+                f"📐 **Площадь:** {lot.area:,.0f} м²\n\n"
+                "🤖 ИИ анализирует возможности использования..."
+            )
+            
+            # Кнопка "Назад к лоту"
+            back_keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="🔙 Назад к лоту", callback_data=f"back_from_usage_{lot_uuid}")]
+            ])
+            
+            await callback.message.edit_text(
+                loading_text,
+                parse_mode="Markdown",
+                reply_markup=back_keyboard
+            )
+            
+            # GPT анализ использования
+            usage_analysis = await self._analyze_lot_usage_with_gpt(lot)
+            
+            if usage_analysis:
+                # Кнопки: Назад к лоту + Открыть торги
+                usage_keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="🔙 Назад к лоту", callback_data=f"back_from_usage_{lot_uuid}")],
+                    [InlineKeyboardButton(text="🔗 Открыть торги", url=lot.auction_url)]
+                ])
+                
+                await callback.message.edit_text(
+                    f"🎯 **Анализ использования** (запрос от {username})\n\n{usage_analysis}",
+                    parse_mode="Markdown",
+                    reply_markup=usage_keyboard
+                )
+            else:
+                await callback.message.edit_text(
+                    f"❌ **Ошибка анализа** (запрос от {username})\n\n"
+                    f"🏢 **Лот:** {lot.name[:100]}{'...' if len(lot.name) > 100 else ''}\n"
+                    f"📍 **Адрес:** {lot.address}\n\n"
+                    "ИИ временно недоступен. Попробуйте позже.",
+                    parse_mode="Markdown",
+                    reply_markup=back_keyboard
+                )
+                
+        except Exception as e:
+            logger.error(f"Error in usage callback for UUID {lot_uuid}: {e}")
+            
+            error_keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="🔙 Назад к лоту", callback_data=f"back_from_usage_{lot_uuid}")]
+            ])
+            
+            await callback.message.edit_text(
+                f"❌ **Ошибка анализа использования** (запрос от {username})\n\n"
+                f"UUID: `{lot_uuid[:8]}...`\n\n"
+                "Попробуйте позже.",
+                parse_mode="Markdown",
+                reply_markup=error_keyboard
+            )
+
+    async def _handle_back_from_usage_callback(self, callback: types.CallbackQuery, data: str, username: str):
+        """Обработка кнопки 'Назад к лоту' из анализа использования"""
+        lot_uuid = data.replace("back_from_usage_", "")
+        
+        try:
+            # Получаем информацию о лоте
+            from parser.google_sheets import find_lot_by_uuid
+            lot = find_lot_by_uuid(lot_uuid)
+            
+            if not lot:
+                await callback.message.edit_text(
+                    f"❌ **Лот не найден**\n\nUUID: `{lot_uuid[:8]}...`",
+                    parse_mode="Markdown"
+                )
+                return
+            
+            # Восстанавливаем исходное сообщение с анализом лота
+            from .message_formatter import MessageFormatter
+            message_text = MessageFormatter.format_lot_analysis(lot)
+            
+            # ИСПРАВЛЕНО: Используем тот же UUID, что пришел в callback
+            original_keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="🔗 Открыть торги", url=lot.auction_url)],
+                [InlineKeyboardButton(text="📊 Найти аналоги", callback_data=f"analogs_{lot_uuid}")],  # НЕ lot.uuid!
+                [InlineKeyboardButton(text="🎯 Использование", callback_data=f"usage_{lot_uuid}")]     # НЕ lot.uuid!
+            ])
+            
+            await callback.message.edit_text(
+                message_text,
+                parse_mode="Markdown",
+                reply_markup=original_keyboard
+            )
+            
+            logger.info(f"✅ Возврат к лоту из анализа использования {lot_uuid[:8]} (пользователь: {username})")
+            
+        except Exception as e:
+            logger.error(f"Error returning to lot from usage {lot_uuid}: {e}")
+            await callback.message.edit_text(
+                f"❌ **Ошибка возврата к лоту**\n\nUUID: `{lot_uuid[:8]}...`",
+                parse_mode="Markdown"
+            )
+
+    async def _analyze_lot_usage_with_gpt(self, lot: Lot) -> str:
+        """GPT анализ возможностей использования лота"""
+        try:
+            from core.gpt_tunnel_client import chat
+            
+            prompt = f"""
+    Проанализируй коммерческую недвижимость и предложи варианты использования.
+
+    ДАННЫЕ ОБЪЕКТА:
+    • Название: {lot.name}
+    • Адрес: {lot.address}
+    • Площадь: {lot.area:,.0f} м²
+    • Категория: {lot.property_category}
+    • Стартовая цена: {lot.price:,.0f} ₽
+    • Цена за м²: {lot.price/lot.area:,.0f} ₽/м²
+
+    ЗАДАЧА:
+    Проанализируй потенциальное использование этого объекта и оформи ответ СТРОГО по шаблону:
+
+    **🎯 Анализ потенциального использования**
+
+    📍 **Адрес:** {lot.address}
+
+    **💼 Потенциальные арендаторы:**
+    • [Тип бизнеса 1]: [конкретные компании]
+    • [Тип бизнеса 2]: [конкретные компании]  
+    • [Тип бизнеса 3]: [конкретные компании]
+
+    **🔝 Топ-3 сценария использования:**
+    1. **[Название сценария]** - [краткое обоснование выгоды]
+    2. **[Название сценария]** - [краткое обоснование выгоды]
+    3. **[Название сценария]** - [краткое обоснование выгоды]
+
+    **💡 Вывод:** [1-2 предложения с главной рекомендацией]
+
+    ТРЕБОВАНИЯ:
+    - Учитывай местоположение, площадь и категорию объекта
+    - Предлагай реальных арендаторов (крупные сети, известные компании)
+    - Сценарии должны быть конкретными и практичными
+    - Вывод должен содержать четкую рекомендацию
+    - Используй только российские компании и реалии
+    """
+
+            response = await chat(
+                model="gpt-4o-mini",
+                messages=[
+                    {"role": "system", "content": "Ты эксперт по коммерческой недвижимости в России. Дай практичные советы по использованию объекта."},
+                    {"role": "user", "content": prompt}
+                ],
+                max_tokens=800
+            )
+            
+            return response.strip()
+            
+        except Exception as e:
+            logger.error(f"Error analyzing lot usage with GPT: {e}")
+            return ""
+    async def notify_new_lots(self, lots: List[Lot]):
+        """Уведомления о новых лотах в группу"""
+        if not lots or not self.group_id:
+            return
+        
+        logger.info(f"Processing {len(lots)} lots for group {self.group_id}")
+        
+        sent_count = 0
         for lot in lots:
-            # Отправляем только если лот имеет хорошие показатели
             if self._should_notify_about_lot(lot):
-                await self.send_lot_analysis(lot)
-                await asyncio.sleep(1)  # Пауза между лотами
+                try:
+                    await self.send_lot_analysis(lot)
+                    sent_count += 1
+                    await asyncio.sleep(1)  # Пауза между лотами
+                except Exception as e:
+                    logger.error(f"Failed to send lot {lot.id}: {e}")
+        
+        logger.info(f"Sent {sent_count}/{len(lots)} lot notifications to group")
     
     def _should_notify_about_lot(self, lot: Lot) -> bool:
-        """Определяет, стоит ли уведомлять о лоте - ИСПРАВЛЕННАЯ ВЕРСИЯ"""
-        
-        # НОВАЯ ЛОГИКА: уведомляем на основе плюсиков
+        """Определяет, стоит ли уведомлять о лоте"""
+        # Уведомляем на основе плюсиков
         plus_count = getattr(lot, 'plus_count', 0)
-        
-        # Если есть хотя бы 1 плюсик - уведомляем
         if plus_count >= 1:
             return True
         
-        # Дополнительная проверка для безопасности (старая логика как fallback)
+        # Fallback критерии
         yield_threshold = CONFIG.get('market_yield_threshold', 10)
         if yield_threshold > 1:
             yield_threshold = yield_threshold / 100
         
-        # Проверяем доходность
         annual_yield = getattr(lot, 'annual_yield_percent', 0)
         if annual_yield >= yield_threshold:
             return True
         
-        # Проверяем капитализацию
         capitalization_percent = getattr(lot, 'capitalization_percent', 0)
-        if capitalization_percent >= 0.15:  # 15% как 0.15
+        if capitalization_percent >= 0.15:
             return True
         
         return False
     
-    async def _save_subscribers(self):
-        """Сохранение списка подписчиков"""
+    async def send_daily_summary(self, total_lots: int, recommended_lots: int):
+        """Отправка ежедневной сводки в группу"""
+        if not self.group_id:
+            return
+        
         try:
-            import json
-            import os
+            from .message_formatter import MessageFormatter
+            summary_text = MessageFormatter.format_subscription_stats(total_lots, recommended_lots)
             
-            # Создаем директорию для данных бота если её нет
-            bot_data_dir = "bot_data"
-            if not os.path.exists(bot_data_dir):
-                os.makedirs(bot_data_dir)
+            await self.bot.send_message(
+                chat_id=self.group_id,
+                text=summary_text,
+                parse_mode="Markdown"
+            )
             
-            # Сохраняем подписчиков в файл
-            subscribers_file = os.path.join(bot_data_dir, "subscribers.json")
-            with open(subscribers_file, 'w') as f:
-                json.dump(list(self.subscribers), f)
+            logger.info(f"Daily summary sent to group {self.group_id}")
             
-            logger.info(f"Subscribers saved: {len(self.subscribers)} total")
         except Exception as e:
-            logger.error(f"Error saving subscribers: {e}")
-    
-    async def _load_subscribers(self):
-        """Загрузка списка подписчиков"""
-        try:
-            import json
-            import os
-            
-            # Создаем директорию если её нет
-            bot_data_dir = "bot_data"
-            if not os.path.exists(bot_data_dir):
-                os.makedirs(bot_data_dir)
-                logger.info("Created bot_data directory")
-            
-            subscribers_file = os.path.join(bot_data_dir, "subscribers.json")
-            
-            if os.path.exists(subscribers_file):
-                with open(subscribers_file, 'r') as f:
-                    subscribers_list = json.load(f)
-                    # ИСПРАВЛЕНО: убеждаемся, что это числа
-                    self.subscribers = set(int(sub) for sub in subscribers_list)
-                    logger.info(f"✅ Loaded {len(self.subscribers)} subscribers: {list(self.subscribers)}")
-            else:
-                self.subscribers = set()
-                logger.info("No existing subscribers file, starting fresh")
-                
-                # Создаем пустой файл
-                with open(subscribers_file, 'w') as f:
-                    json.dump([], f)
-                logger.info("Created empty subscribers file")
-                
-        except Exception as e:
-            logger.error(f"Error loading subscribers: {e}")
-            self.subscribers = set()
+            logger.error(f"Failed to send daily summary to group: {e}")
     
     async def start_polling(self):
         """Запуск бота в режиме polling"""
-        await self._load_subscribers()
         logger.info("Starting Telegram bot polling...")
         
         try:

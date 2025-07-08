@@ -27,39 +27,65 @@ class MessageFormatter:
         
         # Финансовые показатели
         message += "📊 *Финансовые показатели*\n"
-        message += f"• *Площадь:* {lot.area:,.0f} м²\n"
         
-        # Цена за м² (текущая)
-        current_price_per_sqm = lot.price / lot.area if lot.area > 0 else 0
+        # ИСПРАВЛЕНО: Берем точную площадь из Excel
+        area_display = f"{lot.area:,.1f}" if lot.area != int(lot.area) else f"{lot.area:,.0f}"
+        message += f"• *Площадь:* {area_display} м²\n"
+        
+        # ИСПРАВЛЕНО: Цена за м² напрямую из метрик лота
+        current_price_per_sqm = getattr(lot, 'current_price_per_sqm', 0)
+        if current_price_per_sqm == 0:
+            current_price_per_sqm = lot.price / lot.area if lot.area > 0 else 0
         message += f"• *Цена за м² (текущая):* {current_price_per_sqm:,.0f} ₽\n"
         
-        # Рыночная цена за м²
+        # ИСПРАВЛЕНО: Рыночная цена за м² из метрик
         market_price_per_sqm = getattr(lot, 'market_price_per_sqm', 0)
+        if market_price_per_sqm == 0:
+            market_price_per_sqm = current_price_per_sqm  # Fallback
         message += f"• *Рыночная цена за м²:* {market_price_per_sqm:,.0f} ₽\n"
         
         # Общие цены
         message += f"• *Текущая цена:* {lot.price:,.0f} ₽\n"
         
-        market_value = getattr(lot, 'market_value', 0)
+        market_value = getattr(lot, 'market_value', lot.price)  # Fallback к текущей цене
         message += f"• *Рыночная оценка:* {market_value:,.0f} ₽\n"
         
-        # ГАП и доходность
+        # ИСПРАВЛЕНО: ГАП напрямую из метрик
         monthly_gap = getattr(lot, 'monthly_gap', 0)
         message += f"• *ГАП:* {monthly_gap:,.0f} ₽/мес\n"
         
-        # ИСПРАВЛЕНО: доходность как процент
-        annual_yield = getattr(lot, 'annual_yield_percent', 0)
-        annual_yield_display = annual_yield * 100 if annual_yield < 1 else annual_yield
-        message += f"• *Доходность:* {annual_yield_display:.1f}%\n"
+        # ИСПРАВЛЕНО: Доходность напрямую из Excel (НЕ ПЕРЕСЧИТЫВАЕМ!)
+        annual_yield_percent = getattr(lot, 'annual_yield_percent', 0)
+        # ИСПРАВЛЕНО: Инициализируем yield_display ДО использования
+        yield_display = 0.0
         
-        # ДОБАВЛЕНО: Капитализация в рублях И процентах
+        # Если в Excel указано 112,89%, то так и показываем
+        if annual_yield_percent > 0:
+            # Если значение больше 1, значит уже в процентах
+            if annual_yield_percent > 1:
+                yield_display = annual_yield_percent
+            else:
+                # Если меньше 1, умножаем на 100
+                yield_display = annual_yield_percent * 100
+            message += f"• *Доходность:* {yield_display:.2f}%\n"
+        else:
+            yield_display = 0.0
+            message += f"• *Доходность:* 0.0%\n"
+        
+        # ИСПРАВЛЕНО: Капитализация напрямую из Excel
         capitalization_rub = getattr(lot, 'capitalization_rub', 0)
         capitalization_percent = getattr(lot, 'capitalization_percent', 0)
-        capitalization_percent_display = capitalization_percent * 100 if capitalization_percent < 1 else capitalization_percent
-        message += f"• *Капитализация:* {capitalization_rub:,.0f} ₽ ({capitalization_percent_display:.1f}%)\n"
         
-        # ИСПРАВЛЕНО: Отклонение от рынка (разница между рыночной и текущей ценой)
-        if market_price_per_sqm > 0:
+        # Форматируем капитализацию в процентах
+        if capitalization_percent > 1:
+            cap_percent_display = capitalization_percent
+        else:
+            cap_percent_display = capitalization_percent * 100
+        
+        message += f"• *Капитализация:* {capitalization_rub:,.0f} ₽ ({cap_percent_display:.2f}%)\n"
+        
+        # ИСПРАВЛЕНО: Отклонение от рынка
+        if market_price_per_sqm > 0 and current_price_per_sqm > 0:
             market_deviation_percent = ((current_price_per_sqm - market_price_per_sqm) / market_price_per_sqm) * 100
             deviation_emoji = "📉" if market_deviation_percent < 0 else "📈"
             message += f"• *Отклонение от рынка:* {deviation_emoji} {market_deviation_percent:.1f}%\n\n"
@@ -72,7 +98,7 @@ class MessageFormatter:
         message += f"• *Аукцион:* {lot.auction_type}\n"
         message += f"• *Документ:* {lot.notice_number}\n\n"
         
-        # ИСПРАВЛЕНО: Рекомендация на основе плюсиков
+        # ИСПРАВЛЕНО: Рекомендации на основе правильных данных
         plus_count = getattr(lot, 'plus_count', 0)
         plus_rental = getattr(lot, 'plus_rental', 0)
         plus_sale = getattr(lot, 'plus_sale', 0)
@@ -80,22 +106,43 @@ class MessageFormatter:
         if plus_count == 2:
             recommendation_emoji = "🔥"
             recommendation_text = "идеальный лот!"
-            recommendation_reason = "Отличные показатели по аренде и продаже"
+            recommendation_reason = (
+                f"Отличные показатели: доходность {yield_display:.1f}%, "
+                f"капитализация {cap_percent_display:.1f}%. "
+                f"Объект значительно выгоднее рынка."
+            )
         elif plus_count == 1:
             recommendation_emoji = "✅"
             if plus_rental:
                 recommendation_text = "хороший лот"
-                recommendation_reason = "Высокая доходность аренды"
+                recommendation_reason = (
+                    f"Высокая доходность аренды {yield_display:.1f}%. "
+                    f"Стоит рассмотреть для инвестиций."
+                )
             else:
                 recommendation_text = "хороший лот"
-                recommendation_reason = "Выгодная цена покупки"
+                recommendation_reason = (
+                    f"Достойные показатели. "
+                    f"Подходит для стабильных инвестиций."
+                )
         else:
             recommendation_emoji = "❌"
             recommendation_text = "НЕ рекомендовано"
-            recommendation_reason = "Показатели ниже пороговых значений"
+            
+            # Детальные причины отказа
+            reasons = []
+            if yield_display < 8:
+                reasons.append(f"низкая доходность {yield_display:.1f}%")
+            if capitalization_rub == 0:
+                reasons.append("нулевая капитализация")
+            
+            if not reasons:
+                reasons.append("показатели ниже пороговых значений")
+            
+            recommendation_reason = f"Проблемы: {', '.join(reasons)}. Высокие риски для инвестора."
         
         message += f"🧠 *Мнение ИИ:* {recommendation_emoji} {recommendation_text}\n"
-        message += f"💡 *Причина:* {recommendation_reason}\n"
+        message += f"💡 *Обоснование:* {recommendation_reason}\n"
         
         # ДОБАВЛЕНО: Показываем плюсики для понимания
         if plus_count > 0:
@@ -107,7 +154,6 @@ class MessageFormatter:
         message += f"🔗 [Лот на torgi.gov.ru]({lot.auction_url})"
         
         return message
-    
     @staticmethod
     def format_analogs_list(offers: List[Offer]) -> str:
         """Форматирует список аналогов"""
@@ -205,3 +251,22 @@ class MessageFormatter:
         except Exception as e:
             logger.error(f"Error formatting lot summary: {e}")
             return f"❌ Ошибка форматирования лота {getattr(lot, 'id', 'unknown')}"
+    @staticmethod
+    def format_analogs_with_lot_info(lot: Lot, offers: List[Offer]) -> str:
+        """Форматирует аналоги с информацией о лоте"""
+        if not lot:
+            return MessageFormatter.format_analogs_list(offers)
+        
+        # Информация о лоте
+        message = f"🏢 **Лот:** {lot.name[:100]}{'...' if len(lot.name) > 100 else ''}\n"
+        message += f"📍 **Адрес:** {lot.address}\n"
+        message += f"📐 **Площадь лота:** {lot.area:,.0f} м²\n"
+        
+        if lot.price > 0:
+            price_per_sqm = lot.price / lot.area if lot.area > 0 else 0
+            message += f"💰 **Цена лота:** {lot.price:,.0f} ₽ ({price_per_sqm:,.0f} ₽/м²)\n"
+        
+        message += "\n" + "─" * 30 + "\n\n"
+        message += MessageFormatter.format_analogs_list(offers)
+        
+        return message

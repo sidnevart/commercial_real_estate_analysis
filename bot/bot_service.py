@@ -14,6 +14,7 @@ class BotService:
     def __init__(self):
         self.bot: Optional[RealEstateBot] = None
         self._initialized = False
+        self._semaphore = asyncio.Semaphore(CONFIG.get('bot_max_concurrent_requests', 10))
     
     def initialize(self, token: str = None):
         """Инициализация бота"""
@@ -22,31 +23,22 @@ class BotService:
         
         bot_token = token or CONFIG.get('telegram_bot_token')
         if not bot_token:
-            logger.warning("Telegram bot token not found in config, bot disabled")
+            logger.warning("Telegram bot token not found, bot disabled")
             return
         
         try:
             self.bot = RealEstateBot(bot_token)
             self._initialized = True
-            
-            # ДОБАВЛЕНО: Загружаем подписчиков сразу после инициализации
-            asyncio.create_task(self._load_subscribers_wrapper())
-            
             logger.info("Telegram bot service initialized")
         except Exception as e:
             logger.error(f"Failed to initialize bot service: {e}")
-
-    async def _load_subscribers_wrapper(self):
-        """Обертка для загрузки подписчиков"""
-        try:
-            if self.bot and hasattr(self.bot, '_load_subscribers'):
-                await self.bot._load_subscribers()
-                logger.info(f"Subscribers loaded: {len(self.bot.subscribers)}")
-        except Exception as e:
-            logger.error(f"Error loading subscribers in wrapper: {e}")
+    
+    def is_enabled(self) -> bool:
+        """Проверяет, включен ли бот"""
+        return self._initialized and self.bot is not None
     
     async def notify_new_lots(self, lots: List[Lot]):
-        """Уведомляет подписчиков о новых лотах"""
+        """Уведомляет о новых лотах"""
         if not self._initialized or not self.bot:
             logger.debug("Bot not initialized, skipping notifications")
             return
@@ -56,8 +48,9 @@ class BotService:
             return
         
         try:
-            await self.bot.notify_new_lots(lots)
-            logger.info(f"Successfully processed notifications for {len(lots)} lots")
+            async with self._semaphore:
+                await self.bot.notify_new_lots(lots)
+                logger.info(f"Successfully processed notifications for {len(lots)} lots")
         except Exception as e:
             logger.error(f"Error sending lot notifications: {e}")
     
@@ -67,47 +60,30 @@ class BotService:
             return
         
         try:
-            from .message_formatter import MessageFormatter
-            summary_text = MessageFormatter.format_subscription_stats(total_lots, recommended_lots)
-            
-            # Отправляем сводку всем подписчикам
-            for chat_id in self.bot.subscribers:
-                try:
-                    await self.bot.bot.send_message(
-                        chat_id=chat_id,
-                        text=summary_text,
-                        parse_mode="Markdown"
-                    )
-                except Exception as e:
-                    logger.error(f"Failed to send daily summary to {chat_id}: {e}")
-                    
+            async with self._semaphore:
+                await self.bot.send_daily_summary(total_lots, recommended_lots)
+                logger.info(f"Daily summary sent: {total_lots} total, {recommended_lots} recommended")
         except Exception as e:
             logger.error(f"Error sending daily summary: {e}")
     
     async def start_bot_polling(self):
-        """Запуск бота в фоновом режиме"""
+        """Запуск бота в режиме polling"""
         if not self._initialized or not self.bot:
-            logger.warning("Cannot start polling: bot not initialized")
-            return
+            logger.error("Bot not initialized, cannot start polling")
+            return None
         
         try:
-            # Запускаем в отдельной задаче
             task = asyncio.create_task(self.bot.start_polling())
-            logger.info("Bot polling task started")
             return task
         except Exception as e:
             logger.error(f"Failed to start bot polling: {e}")
             return None
     
-    def is_enabled(self) -> bool:
-        """Проверяет, включен ли бот"""
-        return self._initialized and self.bot is not None
-    
     async def stop(self):
         """Остановка бота"""
         if self.bot:
             await self.bot.stop()
-            logger.info("Bot service stopped")
+        self._initialized = False
 
-# Глобальный экземпляр сервиса
+# Создаем глобальный экземпляр сервиса
 bot_service = BotService()

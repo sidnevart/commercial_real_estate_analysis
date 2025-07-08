@@ -20,4 +20,10 @@ market_yield_threshold: 10
 min_capitalization_threshold: 500000
 search_area_granularity: "\u0440\u0430\u0439\u043E\u043D"
 telegram_bot_token: 7927196434:AAFFuvxIGSI3IWnkYbyNrEUPUAhdVsvoEnQ
+telegram_group_id: -1002863220161  # ID группы для уведомлений
+telegram_notifications_enabled: true
+
+# Настройки производительности бота
+bot_max_concurrent_requests: 10  # Максимум одновременных запросов
+bot_rate_limit_delay: 0.1  # Задержка между сообщениями (секунды)
 telegram_notifications_enabled: true

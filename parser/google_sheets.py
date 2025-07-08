@@ -1,11 +1,14 @@
 from __future__ import annotations
 import logging
+from datetime import datetime  # ДОБАВЛЕНО: импорт datetime
 from typing import Any, List, Dict, Optional
 from googleapiclient.discovery import build
 from google.oauth2 import service_account
 from core.models import Lot, Offer
 from core.config import CONFIG
 from .config import GSHEET_ID, GSHEET_CREDS_PATH
+# В начале файла parser/google_sheets.py добавляем:
+from uuid import UUID
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +37,156 @@ def _append(range_: str, values: List[List]):
     except Exception as e:
         logger.error(f"Ошибка при добавлении данных в {range_}: {e}", exc_info=True)
         raise
+def find_analogs_in_sheets_optimized(lot_uuid: str, radius_km: float = 3.0) -> List[Offer]:
+    """
+    ОПТИМИЗИРОВАННЫЙ поиск аналогов в Google Sheets
+    Быстро находит все сохраненные аналоги для лота
+    """
+    try:
+        logger.info(f"🔍 Быстрый поиск аналогов для лота {lot_uuid}")
+        analogs = []
+        
+        # Ищем в обеих таблицах одновременно
+        for sheet_name in ["cian_sale_all", "cian_rent_all"]:
+            try:
+                # Читаем данные из таблицы
+                result = _svc.spreadsheets().values().get(
+                    spreadsheetId=GSHEET_ID,
+                    range=f"{sheet_name}!A:J"  # Только нужные колонки
+                ).execute()
+                
+                values = result.get('values', [])
+                if not values or len(values) < 2:
+                    continue
+                
+                # Определяем тип предложения
+                offer_type = "sale" if "sale" in sheet_name else "rent"
+                found_count = 0
+                
+                # Ищем строки с нужным UUID лота (колонка I, индекс 8)
+                for row in values[1:]:  # Пропускаем заголовки
+                    if len(row) > 8 and str(row[8]) == str(lot_uuid):
+                        try:
+                            # Безопасный парсинг чисел
+                            def safe_float(value, default=0.0):
+                                if not value:
+                                    return default
+                                try:
+                                    # Убираем форматирование (₽, м², км)
+                                    clean_value = str(value).replace('₽', '').replace('м²', '').replace('км', '').replace(',', '.').replace(' ', '')
+                                    return float(clean_value) if clean_value else default
+                                except:
+                                    return default
+                            
+                            # Создаем объект Offer
+                            offer = Offer(
+                                id=row[9] if len(row) > 9 else f"unknown_{found_count}",
+                                lot_uuid=lot_uuid,
+                                address=row[1] if len(row) > 1 else "",
+                                district=row[2] if len(row) > 2 else "",
+                                area=safe_float(row[3]),
+                                price=safe_float(row[5]),  # Общая стоимость
+                                distance_to_lot=safe_float(row[6]),
+                                url=row[7] if len(row) > 7 else "",
+                                type=offer_type
+                            )
+                            
+                            analogs.append(offer)
+                            found_count += 1
+                            
+                        except Exception as e:
+                            logger.warning(f"Ошибка парсинга строки в {sheet_name}: {e}")
+                            continue
+                
+                logger.info(f"📊 Найдено {found_count} аналогов в {sheet_name}")
+                
+            except Exception as e:
+                logger.error(f"Ошибка поиска в {sheet_name}: {e}")
+                continue
+        
+        logger.info(f"✅ Всего найдено {len(analogs)} аналогов для лота {lot_uuid}")
+        return analogs
+        
+    except Exception as e:
+        logger.error(f"❌ Ошибка поиска аналогов: {e}")
+        return []
 
+def find_analogs_by_address_in_sheets(address: str, radius_km: float = 3.0) -> List[Offer]:
+    """
+    Поиск аналогов по адресу в сохраненных данных
+    """
+    try:
+        logger.info(f"🔍 Поиск аналогов по адресу: {address}")
+        analogs = []
+        
+        # Нормализуем адрес для поиска
+        normalized_address = address.lower().strip()
+        address_parts = set(normalized_address.split())
+        
+        for sheet_name in ["cian_sale_all", "cian_rent_all"]:
+            try:
+                result = _svc.spreadsheets().values().get(
+                    spreadsheetId=GSHEET_ID,
+                    range=f"{sheet_name}!A:J"
+                ).execute()
+                
+                values = result.get('values', [])
+                if not values or len(values) < 2:
+                    continue
+                
+                offer_type = "sale" if "sale" in sheet_name else "rent"
+                found_count = 0
+                
+                for row in values[1:]:
+                    if len(row) > 1:
+                        # Проверяем совпадение адреса
+                        row_address = str(row[1]).lower().strip()
+                        row_address_parts = set(row_address.split())
+                        
+                        # Если есть пересечение ключевых слов в адресе
+                        common_parts = address_parts.intersection(row_address_parts)
+                        if len(common_parts) >= 2:  # Минимум 2 общих слова
+                            try:
+                                def safe_float(value, default=0.0):
+                                    if not value:
+                                        return default
+                                    try:
+                                        clean_value = str(value).replace('₽', '').replace('м²', '').replace('км', '').replace(',', '.').replace(' ', '')
+                                        return float(clean_value) if clean_value else default
+                                    except:
+                                        return default
+                                
+                                offer = Offer(
+                                    id=row[9] if len(row) > 9 else f"addr_{found_count}",
+                                    lot_uuid="search_by_address",
+                                    address=row[1] if len(row) > 1 else "",
+                                    district=row[2] if len(row) > 2 else "",
+                                    area=safe_float(row[3]),
+                                    price=safe_float(row[5]),
+                                    distance_to_lot=safe_float(row[6]),
+                                    url=row[7] if len(row) > 7 else "",
+                                    type=offer_type
+                                )
+                                
+                                analogs.append(offer)
+                                found_count += 1
+                                
+                            except Exception as e:
+                                continue
+                
+                logger.info(f"📊 Найдено {found_count} аналогов по адресу в {sheet_name}")
+                
+            except Exception as e:
+                logger.error(f"Ошибка поиска по адресу в {sheet_name}: {e}")
+                continue
+        
+        logger.info(f"✅ Всего найдено {len(analogs)} аналогов по адресу")
+        return analogs
+        
+    except Exception as e:
+        logger.error(f"❌ Ошибка поиска аналогов по адресу: {e}")
+        return []
+        
 def _format_cells(sheet_id, start_row, end_row, column, condition, color):
     """Apply conditional formatting with better zero handling."""
     parts = condition.split(' ', 1)
@@ -1161,110 +1313,145 @@ def setup_all_headers():
 
 setup_all_headers()
 
-def find_lot_by_uuid(lot_uuid: str) -> Optional[Lot]:
-    """Находит лот по UUID в таблице Google Sheets"""
+def find_lot_by_uuid(uuid: str) -> Optional[Lot]:
+    """Поиск лота по UUID в Google Sheets с полным парсингом метрик"""
     try:
-        # Читаем данные из таблицы lots_all
         result = _svc.spreadsheets().values().get(
             spreadsheetId=GSHEET_ID,
-            range="lots_all!A2:AC1000"
+            range="lots_all!A2:AC1000"  # Увеличиваем диапазон
         ).execute()
         
         values = result.get('values', [])
         
         for row in values:
-            if len(row) < 18:  # Недостаточно колонок
-                continue
+            if len(row) > 17 and str(row[17]) == str(uuid):
+                logger.info(f"✅ Найден лот по UUID {uuid[:8]}...")
                 
-            try:
-                # UUID находится в колонке R (индекс 17)
-                if len(row) > 17 and row[17] == lot_uuid:
-                    
-                    # ИСПРАВЛЕНО: улучшенный парсинг площади
-                    def parse_area(area_str: str) -> float:
-                        """Парсит площадь из строки"""
-                        if not area_str:
-                            return 0.0
-                        
-                        try:
-                            # Убираем все символы кроме цифр, точек и запятых
-                            import re
-                            area_clean = re.sub(r'[^0-9.,]', '', area_str)
-                            area_clean = area_clean.replace(',', '.')
-                            
-                            # Если несколько точек, берем последнюю как десятичную
-                            if area_clean.count('.') > 1:
-                                parts = area_clean.split('.')
-                                area_clean = ''.join(parts[:-1]) + '.' + parts[-1]
-                            
-                            return float(area_clean) if area_clean else 0.0
-                        except:
-                            return 0.0
-                    
-                    # ИСПРАВЛЕНО: улучшенный парсинг цены
-                    def parse_price(price_str: str) -> float:
-                        """Парсит цену из строки"""
-                        if not price_str:
-                            return 0.0
-                        
-                        try:
-                            # Убираем все символы кроме цифр
-                            import re
-                            price_clean = re.sub(r'[^0-9]', '', price_str)
-                            return float(price_clean) if price_clean else 0.0
-                        except:
-                            return 0.0
-                    
-                    # Парсим данные из строки
-                    area = parse_area(row[5]) if len(row) > 5 else 0.0
-                    price = parse_price(row[8]) if len(row) > 8 else 0.0
-                    
-                    # Создаем объект лота
-                    lot = Lot(
-                        id=row[0] if len(row) > 0 else "",
-                        name=row[1] if len(row) > 1 else "",
-                        address=row[2] if len(row) > 2 else "",
-                        area=area,
-                        price=price,
-                        coords="55.7558,37.6176",  # Значения по умолчанию
-                        notice_number=row[15] if len(row) > 15 else "",
-                        lot_number=1,
-                        auction_type=row[14] if len(row) > 14 else "",
-                        sale_type="Продажа",
-                        law_reference="Федеральный закон №44-ФЗ",
-                        application_start=datetime.now(),
-                        application_end=datetime.now(),
-                        auction_start=datetime.now(),
-                        cadastral_number="",
-                        property_category=row[4] if len(row) > 4 else "",
-                        ownership_type="Государственная собственность",
-                        auction_step=0,
-                        deposit=0,
-                        recipient="",
-                        recipient_inn="",
-                        recipient_kpp="",
-                        bank_name="",
-                        bank_bic="",
-                        bank_account="",
-                        correspondent_account="",
-                        auction_url=row[16] if len(row) > 16 else "",
-                    )
-                    
-                    # Добавляем дополнительные метрики
-                    if len(row) > 25:
-                        lot.plus_rental = int(row[25]) if row[25].isdigit() else 0
-                        lot.plus_sale = int(row[26]) if len(row) > 26 and row[26].isdigit() else 0
-                        lot.plus_count = int(row[27]) if len(row) > 27 and row[27].isdigit() else 0
-                        lot.status = row[28] if len(row) > 28 else "acceptable"
-                    
-                    logger.info(f"✅ Найден лот по UUID {lot_uuid}: {lot.area} м², {lot.price:,.0f} ₽")
-                    return lot
-                    
-            except (ValueError, IndexError) as e:
-                logger.warning(f"Ошибка парсинга строки: {e}")
-                continue
+                # Улучшенная функция парсинга
+                def safe_float(value, default=0.0):
+                    if not value:
+                        return default
+                    try:
+                        import re
+                        # Убираем все символы кроме цифр, точек и запятых
+                        clean_value = re.sub(r'[^0-9.,]', '', str(value))
+                        # Заменяем запятую на точку
+                        clean_value = clean_value.replace(',', '.')
+                        # Если несколько точек, оставляем только последнюю как десятичный разделитель
+                        if clean_value.count('.') > 1:
+                            parts = clean_value.split('.')
+                            clean_value = ''.join(parts[:-1]) + '.' + parts[-1]
+                        return float(clean_value) if clean_value else default
+                    except:
+                        return default
+                
+                def safe_int(value, default=0):
+                    try:
+                        return int(float(safe_float(value, default)))
+                    except:
+                        return default
+                
+                # Основные поля лота
+                lot = Lot(
+                    id=safe_int(row[0], 1) if len(row) > 0 else 1,
+                    name=row[1] if len(row) > 1 else "",
+                    address=row[2] if len(row) > 2 else "",
+                    coords=None,
+                    area=safe_float(row[5]) if len(row) > 5 else 0.0,
+                    price=safe_float(row[8]) if len(row) > 8 else 0.0,  # Общая стоимость (торги)
+                    notice_number=row[15] if len(row) > 15 else "",
+                    lot_number=safe_int(row[0], 1),
+                    auction_type=row[14] if len(row) > 14 else "",
+                    sale_type="",
+                    law_reference="",
+                    application_start=datetime.now(),
+                    application_end=datetime.now(),
+                    auction_start=datetime.now(),
+                    cadastral_number="",
+                    property_category=row[4] if len(row) > 4 else "",
+                    ownership_type="",
+                    auction_step=0.0,
+                    deposit=0.0,
+                    recipient="",
+                    recipient_inn="",
+                    recipient_kpp="",
+                    bank_name="",
+                    bank_bic="",
+                    bank_account="",
+                    correspondent_account="",
+                    auction_url=row[16] if len(row) > 16 else "",
+                    uuid=UUID(uuid),
+                    district=row[3] if len(row) > 3 else ""
+                )
+                
+                # ИСПРАВЛЕНО: Парсим все финансовые метрики
+                if len(row) > 6:  # Текущая ставка, ₽/м²
+                    lot.current_price_per_sqm = safe_float(row[6])
+                
+                if len(row) > 7:  # Рыночная ставка, ₽/м²
+                    lot.market_price_per_sqm = safe_float(row[7])
+                
+                if len(row) > 9:  # Общая стоимость (рыночная), ₽
+                    lot.market_value = safe_float(row[9])
+                
+                if len(row) > 10:  # Капитализация, ₽
+                    lot.capitalization_rub = safe_float(row[10])
+                
+                if len(row) > 11:  # Капитализация, %
+                    lot.capitalization_percent = safe_float(row[11])
+                
+                if len(row) > 12:  # ГАП (рыночный), ₽/мес
+                    lot.monthly_gap = safe_float(row[12])
+                
+                if len(row) > 13:  # Доходность (рыночная), %
+                    lot.annual_yield_percent = safe_float(row[13])
+                
+                # Категория размера
+                if len(row) > 18:
+                    lot.classification.size_category = row[18]
+                
+                # Подвал и верхний этаж
+                if len(row) > 19:
+                    lot.classification.has_basement = str(row[19]).lower() in ['да', 'yes', '1', 'true']
+                
+                if len(row) > 20:
+                    lot.classification.is_top_floor = str(row[20]).lower() in ['да', 'yes', '1', 'true']
+                
+                # Счетчики предложений
+                if len(row) > 21:  # Найдено предл. продажи
+                    lot.sale_offers_count = safe_int(row[21])
+                
+                if len(row) > 22:  # Найдено предл. аренды
+                    lot.rent_offers_count = safe_int(row[22])
+                
+                if len(row) > 23:  # Отфильтровано предл. продажи
+                    lot.filtered_sale_offers_count = safe_int(row[23])
+                
+                if len(row) > 24:  # Отфильтровано предл. аренды
+                    lot.filtered_rent_offers_count = safe_int(row[24])
+                
+                # Плюсики
+                if len(row) > 25:  # Плюсик за аренду
+                    lot.plus_rental = safe_int(row[25])
+                
+                if len(row) > 26:  # Плюсик за продажу
+                    lot.plus_sale = safe_int(row[26])
+                
+                if len(row) > 27:  # Всего плюсиков
+                    lot.plus_count = safe_int(row[27])
+                
+                # Статус
+                if len(row) > 28:
+                    lot.status = row[28]
+                
+                logger.info(f"📊 Лот загружен с метриками: "
+                          f"доходность={lot.annual_yield_percent:.2f}%, "
+                          f"капитализация={lot.capitalization_rub:,.0f}₽, "
+                          f"плюсиков={lot.plus_count}")
+                
+                return lot
         
-        logger.warning(f"❌ Лот с UUID {lot_uuid} не найден")
+        logger.warning(f"❌ Лот с UUID {uuid} не найден")
         return None
         
     except Exception as e:

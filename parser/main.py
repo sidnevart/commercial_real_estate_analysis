@@ -1120,11 +1120,22 @@ async def main(max_pages: int = 8, production_mode: bool = False):
                 
                 # Обновляем статистику по районам
                 for offer in filtered_sale_offers:
+                    offer.lot_uuid = lot.uuid  # ПРИНУДИТЕЛЬНО назначаем UUID лота
                     if not hasattr(offer, 'district') or not offer.district:
                         offer.district = calculate_district(offer.address)
-                    offers_by_district[offer.district].append(offer)
-                    district_offer_count[offer.district] += 1
-                
+
+                for offer in filtered_rent_offers:
+                    offer.lot_uuid = lot.uuid  # ПРИНУДИТЕЛЬНО назначаем UUID лота
+                    if not hasattr(offer, 'district') or not offer.district:
+                        offer.district = calculate_district(offer.address)
+                logging.info(f"🔬 ДИАГНОСТИКА лота {lot.id} (UUID: {lot.uuid}):")
+                logging.info(f"   Отфильтровано продажи: {len(filtered_sale_offers)}")
+                logging.info(f"   Отфильтровано аренды: {len(filtered_rent_offers)}")
+
+                if filtered_sale_offers:
+                    logging.info(f"   Пример продажи: lot_uuid={filtered_sale_offers[0].lot_uuid}")
+                if filtered_rent_offers:
+                    logging.info(f"   Пример аренды: lot_uuid={filtered_rent_offers[0].lot_uuid}")
                 # Добавляем в коллекции
                 current_batch_sale.extend(filtered_sale_offers)
                 current_batch_rent.extend(filtered_rent_offers)
