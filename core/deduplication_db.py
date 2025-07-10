@@ -15,7 +15,7 @@ class DeduplicationDB:
         self._init_db()
     
     def _init_db(self):
-        """Инициализация базы данных"""
+        """Инициализация базы данных с проверкой и обновлением структуры"""
         with sqlite3.connect(self.db_path) as conn:
             # ИСПРАВЛЕНО: убираем INDEX из CREATE TABLE
             conn.execute("""
@@ -37,6 +37,7 @@ class DeduplicationDB:
             conn.execute("CREATE INDEX IF NOT EXISTS idx_address_hash ON lots(address_hash)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_first_seen ON lots(first_seen)")
             
+            # Создаем таблицу processed_lots с правильной структурой
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS processed_lots (
                     lot_id TEXT PRIMARY KEY,
@@ -45,6 +46,48 @@ class DeduplicationDB:
                     sent_to_telegram BOOLEAN DEFAULT FALSE
                 )
             """)
+            
+            # ИСПРАВЛЕНО: Проверяем и добавляем недостающие колонки
+            self._check_and_add_missing_columns(conn)
+    
+    def _check_and_add_missing_columns(self, conn):
+        """Проверяет и добавляет недостающие колонки в существующие таблицы"""
+        try:
+            # Получаем информацию о колонках в таблице processed_lots
+            cursor = conn.execute("PRAGMA table_info(processed_lots)")
+            existing_columns = [column[1] for column in cursor.fetchall()]
+            
+            logger.info(f"Существующие колонки в processed_lots: {existing_columns}")
+            
+            # Проверяем и добавляем недостающие колонки
+            required_columns = {
+                'has_analytics': 'BOOLEAN DEFAULT FALSE',
+                'sent_to_telegram': 'BOOLEAN DEFAULT FALSE'
+            }
+            
+            for column_name, column_definition in required_columns.items():
+                if column_name not in existing_columns:
+                    logger.info(f"Добавляем недостающую колонку: {column_name}")
+                    conn.execute(f"ALTER TABLE processed_lots ADD COLUMN {column_name} {column_definition}")
+                    
+            conn.commit()
+            logger.info("Структура базы данных обновлена")
+            
+        except Exception as e:
+            logger.error(f"Ошибка при обновлении структуры БД: {e}")
+            # В случае ошибки пересоздаем таблицу
+            logger.info("Пересоздаем таблицу processed_lots")
+            conn.execute("DROP TABLE IF EXISTS processed_lots")
+            conn.execute("""
+                CREATE TABLE processed_lots (
+                    lot_id TEXT PRIMARY KEY,
+                    processed_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    has_analytics BOOLEAN DEFAULT FALSE,
+                    sent_to_telegram BOOLEAN DEFAULT FALSE
+                )
+            """)
+            conn.commit()
+            logger.info("Таблица processed_lots пересоздана")
     
     def _get_lot_signature(self, lot) -> str:
         """Создает уникальную подпись лота"""
@@ -110,11 +153,23 @@ class DeduplicationDB:
     def mark_processed(self, lot_id: str, has_analytics: bool = False, sent_to_telegram: bool = False):
         """Отмечает лот как обработанный"""
         with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
-                INSERT OR REPLACE INTO processed_lots 
-                (lot_id, has_analytics, sent_to_telegram)
-                VALUES (?, ?, ?)
-            """, (lot_id, has_analytics, sent_to_telegram))
+            try:
+                conn.execute("""
+                    INSERT OR REPLACE INTO processed_lots 
+                    (lot_id, has_analytics, sent_to_telegram)
+                    VALUES (?, ?, ?)
+                """, (lot_id, has_analytics, sent_to_telegram))
+                conn.commit()
+            except Exception as e:
+                logger.error(f"Ошибка при отметке лота как обработанного: {e}")
+                # Пытаемся обновить структуру и повторить
+                self._check_and_add_missing_columns(conn)
+                conn.execute("""
+                    INSERT OR REPLACE INTO processed_lots 
+                    (lot_id, has_analytics, sent_to_telegram)
+                    VALUES (?, ?, ?)
+                """, (lot_id, has_analytics, sent_to_telegram))
+                conn.commit()
     
     def get_stats(self) -> Dict[str, Any]:
         """Получает статистику базы данных"""
@@ -125,8 +180,19 @@ class DeduplicationDB:
             cursor = conn.execute("SELECT COUNT(*) FROM lots WHERE price_changed = 1")
             price_changed_lots = cursor.fetchone()[0]
             
-            cursor = conn.execute("SELECT COUNT(*) FROM processed_lots")
-            processed_lots = cursor.fetchone()[0]
+            # Проверяем существование таблицы processed_lots
+            cursor = conn.execute("""
+                SELECT name FROM sqlite_master 
+                WHERE type='table' AND name='processed_lots'
+            """)
+            table_exists = cursor.fetchone() is not None
+            
+            if table_exists:
+                cursor = conn.execute("SELECT COUNT(*) FROM processed_lots")
+                processed_lots = cursor.fetchone()[0]
+            else:
+                processed_lots = 0
+                logger.warning("Таблица processed_lots не существует")
             
             return {
                 "total_lots": total_lots,

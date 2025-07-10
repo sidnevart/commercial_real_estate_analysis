@@ -10,6 +10,8 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from typing import List, Optional
 from core.models import Lot, Offer
 from core.config import CONFIG
+from datetime import datetime
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +24,11 @@ class RealEstateBot:
             logger.info(f"Initializing bot with token: {token[:20]}...")
             self.bot = Bot(token=token)
             self.dp = Dispatcher()
-            
+            self.daily_lot_counter = 0
+            self.current_date = datetime.now().date()
+            self.counter_file = Path("data/daily_counter.json")
+            self.counter_file.parent.mkdir(exist_ok=True)
+            self._load_daily_counter()
             # УПРОЩЕНО: Работаем только с группой
             self.group_id = CONFIG.get('telegram_group_id', -1002863220161)
             
@@ -44,7 +50,55 @@ class RealEstateBot:
         except Exception as e:
             logger.error(f"Failed to initialize bot: {e}")
             raise
+    def _load_daily_counter(self):
+        """Загружает счетчик из файла"""
+        try:
+            if self.counter_file.exists():
+                with open(self.counter_file, 'r') as f:
+                    data = json.load(f)
+                    saved_date = datetime.fromisoformat(data['date']).date()
+                    today = datetime.now().date()
+                    
+                    if saved_date == today:
+                        self.daily_lot_counter = data['counter']
+                        self.current_date = today
+                        logger.info(f"📂 Загружен счетчик: {self.daily_lot_counter} лотов за {today}")
+                    else:
+                        # Новый день - сбрасываем
+                        self.daily_lot_counter = 0
+                        self.current_date = today
+                        logger.info(f"🔄 Новый день, счетчик сброшен: {today}")
+            else:
+                self.daily_lot_counter = 0
+                self.current_date = datetime.now().date()
+                
+        except Exception as e:
+            logger.error(f"Ошибка загрузки счетчика: {e}")
+            self.daily_lot_counter = 0
+            self.current_date = datetime.now().date()
     
+    def _save_daily_counter(self):
+        """Сохраняет счетчик в файл"""
+        try:
+            data = {
+                'counter': self.daily_lot_counter,
+                'date': self.current_date.isoformat()
+            }
+            with open(self.counter_file, 'w') as f:
+                json.dump(data, f)
+        except Exception as e:
+            logger.error(f"Ошибка сохранения счетчика: {e}")
+    
+    def _reset_daily_counter_if_needed(self):
+        """Сбрасывает счетчик если наступил новый день"""
+        today = datetime.now().date()
+        if today != self.current_date:
+            self.daily_lot_counter = 0
+            self.current_date = today
+            self._save_daily_counter()
+            logger.info(f"🔄 Сброс счетчика лотов на новый день: {today}")
+
+
     def setup_handlers(self):
         """Настройка обработчиков команд"""
         self.dp.message(Command("start"))(self.start_command)
@@ -286,7 +340,8 @@ class RealEstateBot:
                 await callback.message.edit_text(
                     f"📊 **Аналоги найдены** (запрос от {username})\n\n{analogs_text}",
                     parse_mode="Markdown",
-                    reply_markup=analogs_keyboard
+                    reply_markup=analogs_keyboard,
+                    disable_web_page_preview = True
                 )
             else:
                 no_analogs_text = (
@@ -367,6 +422,9 @@ class RealEstateBot:
         if not self.group_id:
             logger.warning("No group id configured to send lot analysis")
             return
+
+        self.daily_lot_counter += 1
+        self._save_daily_counter()
         
         try:
             from .message_formatter import MessageFormatter
@@ -584,46 +642,73 @@ class RealEstateBot:
         except Exception as e:
             logger.error(f"Error analyzing lot usage with GPT: {e}")
             return ""
-    async def notify_new_lots(self, lots: List[Lot]):
-        """Уведомления о новых лотах в группу"""
-        if not lots or not self.group_id:
+
+
+    def _reset_daily_counter_if_needed(self):
+        """Сбрасывает счетчик если наступил новый день"""
+        today = datetime.now().date()
+        if today != self.current_date:
+            self.daily_lot_counter = 0
+            self.current_date = today
+            logger.info(f"🔄 Сброс счетчика лотов на новый день: {today}")
+    
+    async def send_lot_analysis(self, lot: Lot):
+        """Отправка анализа лота в группу с порядковым номером"""
+        if not self.group_id:
+            logger.warning("No group id configured to send lot analysis")
             return
         
-        logger.info(f"Processing {len(lots)} lots for group {self.group_id}")
+        try:
+            # Сбрасываем счетчик если новый день
+            self._reset_daily_counter_if_needed()
+            
+            # Увеличиваем счетчик лотов за сегодня
+            self.daily_lot_counter += 1
+            
+            from .message_formatter import MessageFormatter
+            # ИСПРАВЛЕНО: Передаем номер лота за сегодня
+            message_text = MessageFormatter.format_lot_analysis(lot, self.daily_lot_counter)
+            
+            logger.info(f"📊 Отправляем лот #{self.daily_lot_counter} за сегодня: {lot.uuid}")
+            
+            # Остальной код отправки остается без изменений...
+            lot_uuid_str = str(lot.uuid)
+            
+            keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="🔗 Открыть торги", url=lot.auction_url)],
+                [InlineKeyboardButton(text="📊 Найти аналоги", callback_data=f"analogs_{lot_uuid_str}")],
+                [InlineKeyboardButton(text="🎯 Использование", callback_data=f"usage_{lot_uuid_str}")]
+            ])
+            
+            await self.bot.send_message(
+                chat_id=self.group_id,
+                text=message_text,
+                parse_mode="Markdown",
+                reply_markup=keyboard
+            )
+            
+            logger.info(f"✅ Лот #{self.daily_lot_counter} отправлен в группу")
+            
+        except Exception as e:
+            logger.error(f"Failed to send lot analysis: {e}")
+
+    async def notify_new_lots(self, lots: List[Lot]):
+        """Уведомления о новых лотах в группу"""
+        if not lots:
+            return
         
-        sent_count = 0
+        # Сбрасываем счетчик если новый день
+        self._reset_daily_counter_if_needed()
+        
         for lot in lots:
             if self._should_notify_about_lot(lot):
-                try:
-                    await self.send_lot_analysis(lot)
-                    sent_count += 1
-                    await asyncio.sleep(1)  # Пауза между лотами
-                except Exception as e:
-                    logger.error(f"Failed to send lot {lot.id}: {e}")
-        
-        logger.info(f"Sent {sent_count}/{len(lots)} lot notifications to group")
+                await self.send_lot_analysis(lot)
+                # Небольшая задержка между отправками
+                await asyncio.sleep(1)
     
     def _should_notify_about_lot(self, lot: Lot) -> bool:
-        """Определяет, стоит ли уведомлять о лоте"""
-        # Уведомляем на основе плюсиков
-        plus_count = getattr(lot, 'plus_count', 0)
-        if plus_count >= 1:
-            return True
-        
-        # Fallback критерии
-        yield_threshold = CONFIG.get('market_yield_threshold', 10)
-        if yield_threshold > 1:
-            yield_threshold = yield_threshold / 100
-        
-        annual_yield = getattr(lot, 'annual_yield_percent', 0)
-        if annual_yield >= yield_threshold:
-            return True
-        
-        capitalization_percent = getattr(lot, 'capitalization_percent', 0)
-        if capitalization_percent >= 0.15:
-            return True
-        
-        return False
+        """ИСПРАВЛЕНО: Отправляем ВСЕ лоты"""
+        return True  # Отправляем все лоты без исключения
     
     async def send_daily_summary(self, total_lots: int, recommended_lots: int):
         """Отправка ежедневной сводки в группу"""

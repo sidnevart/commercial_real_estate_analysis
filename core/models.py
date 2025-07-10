@@ -74,14 +74,17 @@ class Lot:
 
     
 
-@dataclass(slots=True)
+@dataclass
 class Offer:
     id: str
-    lot_uuid: UUID
-    price: float
+    address: str
     area: float
+    price: float
     url: str
     type: str
-    address: str = ""
+    lot_uuid: str  # ОБЯЗАТЕЛЬНЫЙ параметр
+    
+    # Дополнительные атрибуты (необязательные)
     district: str = ""
-    distance_to_lot: float = 0.0  
+    distance_to_lot: float = 0.0
+    price_per_sqm: float = 0.0

@@ -162,7 +162,7 @@ def format_lots_all_table():
                     "booleanRule": {
                         "condition": {
                             "type": "CUSTOM_FORMULA",
-                            "values": [{"userEnteredValue": "=N2>=20%"}]  # ИСПРАВЛЕНО: используем проценты
+                            "values": [{"userEnteredValue": "=AND(N2>=0.2,N2>0)"}]  # ИСПРАВЛЕНО: 20% как 0.2
                         },
                         "format": {
                             "backgroundColor": {"red": 0.7176, "green": 0.8823, "blue": 0.7176}
@@ -173,8 +173,7 @@ def format_lots_all_table():
             }
         })
         
-        # 3. УСЛОВНОЕ ФОРМАТИРОВАНИЕ для капитализации >= 15% (столбец L, индекс 11)
-        # ИСПРАВЛЕНО: Используем правильную формулу для процентов
+        # ИСПРАВЛЕНО: Условное форматирование для капитализации ≥10%
         format_requests.append({
             "addConditionalFormatRule": {
                 "rule": {
@@ -188,7 +187,7 @@ def format_lots_all_table():
                     "booleanRule": {
                         "condition": {
                             "type": "CUSTOM_FORMULA",
-                            "values": [{"userEnteredValue": "=L2>=15%"}]  # ИСПРАВЛЕНО: используем проценты
+                            "values": [{"userEnteredValue": "=AND(L2>=0.1,L2>0)"}]  # ИСПРАВЛЕНО: 10% как 0.1
                         },
                         "format": {
                             "backgroundColor": {"red": 0.7176, "green": 0.8823, "blue": 0.7176}

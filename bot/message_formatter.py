@@ -2,20 +2,33 @@
 Форматирование сообщений для Telegram бота
 """
 import logging
-from typing import List
+from typing import List, Optional
 from core.models import Lot, Offer
+from datetime import datetime
+from pathlib import Path
+
+
 
 logger = logging.getLogger(__name__)
 
 class MessageFormatter:
+
     @staticmethod
-    def format_lot_analysis(lot: Lot) -> str:
+    def format_lot_analysis(lot: Lot, daily_lot_number: Optional[int] = None) -> str:
         """Форматирует анализ лота по образцу из ТЗ"""
         
-        # Основная информация
-        message = f"🔷 *Лот №{lot.id} сегодня*\n\n"
+        # ИСПРАВЛЕНО: Используем порядковый номер лота за сегодня
+        if daily_lot_number:
+            lot_display = f"Лот №{daily_lot_number} сегодня"
+        else:
+            # Fallback к старой логике если номер не передан
+            lot_display_number = lot.notice_number or str(lot.id)
+            lot_display = f"Лот №{lot_display_number} сегодня"
         
-        # Описание объекта
+        # Основная информация
+        message = f"🔷 *{lot_display}*\n\n"
+        
+        # Остальной код остается без изменений...
         message += f"🏢 *Лот:* {lot.name}\n"
         message += f"📍 *Адрес:* {lot.address}\n"
         
@@ -28,63 +41,42 @@ class MessageFormatter:
         # Финансовые показатели
         message += "📊 *Финансовые показатели*\n"
         
-        # ИСПРАВЛЕНО: Берем точную площадь из Excel
+        # Площадь
         area_display = f"{lot.area:,.1f}" if lot.area != int(lot.area) else f"{lot.area:,.0f}"
         message += f"• *Площадь:* {area_display} м²\n"
         
-        # ИСПРАВЛЕНО: Цена за м² напрямую из метрик лота
+        # Цена за м²
         current_price_per_sqm = getattr(lot, 'current_price_per_sqm', 0)
         if current_price_per_sqm == 0:
             current_price_per_sqm = lot.price / lot.area if lot.area > 0 else 0
         message += f"• *Цена за м² (текущая):* {current_price_per_sqm:,.0f} ₽\n"
         
-        # ИСПРАВЛЕНО: Рыночная цена за м² из метрик
+        # Рыночная цена за м²
         market_price_per_sqm = getattr(lot, 'market_price_per_sqm', 0)
         if market_price_per_sqm == 0:
-            market_price_per_sqm = current_price_per_sqm  # Fallback
+            market_price_per_sqm = current_price_per_sqm
         message += f"• *Рыночная цена за м²:* {market_price_per_sqm:,.0f} ₽\n"
         
         # Общие цены
         message += f"• *Текущая цена:* {lot.price:,.0f} ₽\n"
         
-        market_value = getattr(lot, 'market_value', lot.price)  # Fallback к текущей цене
+        market_value = getattr(lot, 'market_value', lot.price)
         message += f"• *Рыночная оценка:* {market_value:,.0f} ₽\n"
         
-        # ИСПРАВЛЕНО: ГАП напрямую из метрик
+        # ГАП
         monthly_gap = getattr(lot, 'monthly_gap', 0)
         message += f"• *ГАП:* {monthly_gap:,.0f} ₽/мес\n"
         
-        # ИСПРАВЛЕНО: Доходность напрямую из Excel (НЕ ПЕРЕСЧИТЫВАЕМ!)
+        # ИСПРАВЛЕНО: Доходность - используем как есть из таблицы (уже проценты)
         annual_yield_percent = getattr(lot, 'annual_yield_percent', 0)
-        # ИСПРАВЛЕНО: Инициализируем yield_display ДО использования
-        yield_display = 0.0
+        message += f"• *Доходность:* {annual_yield_percent:.2f}%\n"
         
-        # Если в Excel указано 112,89%, то так и показываем
-        if annual_yield_percent > 0:
-            # Если значение больше 1, значит уже в процентах
-            if annual_yield_percent > 1:
-                yield_display = annual_yield_percent
-            else:
-                # Если меньше 1, умножаем на 100
-                yield_display = annual_yield_percent * 100
-            message += f"• *Доходность:* {yield_display:.2f}%\n"
-        else:
-            yield_display = 0.0
-            message += f"• *Доходность:* 0.0%\n"
-        
-        # ИСПРАВЛЕНО: Капитализация напрямую из Excel
+        # ИСПРАВЛЕНО: Капитализация - используем как есть из таблицы (уже проценты)
         capitalization_rub = getattr(lot, 'capitalization_rub', 0)
         capitalization_percent = getattr(lot, 'capitalization_percent', 0)
+        message += f"• *Капитализация:* {capitalization_rub:,.0f} ₽ ({capitalization_percent:.2f}%)\n"
         
-        # Форматируем капитализацию в процентах
-        if capitalization_percent > 1:
-            cap_percent_display = capitalization_percent
-        else:
-            cap_percent_display = capitalization_percent * 100
-        
-        message += f"• *Капитализация:* {capitalization_rub:,.0f} ₽ ({cap_percent_display:.2f}%)\n"
-        
-        # ИСПРАВЛЕНО: Отклонение от рынка
+        # Отклонение от рынка
         if market_price_per_sqm > 0 and current_price_per_sqm > 0:
             market_deviation_percent = ((current_price_per_sqm - market_price_per_sqm) / market_price_per_sqm) * 100
             deviation_emoji = "📉" if market_deviation_percent < 0 else "📈"
@@ -98,65 +90,68 @@ class MessageFormatter:
         message += f"• *Аукцион:* {lot.auction_type}\n"
         message += f"• *Документ:* {lot.notice_number}\n\n"
         
-        # ИСПРАВЛЕНО: Рекомендации на основе правильных данных
+        # ИСПРАВЛЕНО: Рекомендации с правильными процентами
         plus_count = getattr(lot, 'plus_count', 0)
         plus_rental = getattr(lot, 'plus_rental', 0)
         plus_sale = getattr(lot, 'plus_sale', 0)
         
-        if plus_count == 2:
+        # ИСПРАВЛЕНО: Используем значения как есть (уже проценты)
+        final_yield = annual_yield_percent
+        final_cap = capitalization_percent
+        
+        # Логика рекомендаций
+        if final_yield >= 20 and final_cap >= 10:
             recommendation_emoji = "🔥"
             recommendation_text = "идеальный лот!"
             recommendation_reason = (
-                f"Отличные показатели: доходность {yield_display:.1f}%, "
-                f"капитализация {cap_percent_display:.1f}%. "
+                f"Превосходные показатели: доходность {final_yield:.1f}% (≥20%), "
+                f"капитализация {final_cap:.1f}% (≥10%). "
                 f"Объект значительно выгоднее рынка."
             )
-        elif plus_count == 1:
+        elif final_yield >= 20:
             recommendation_emoji = "✅"
-            if plus_rental:
-                recommendation_text = "хороший лот"
-                recommendation_reason = (
-                    f"Высокая доходность аренды {yield_display:.1f}%. "
-                    f"Стоит рассмотреть для инвестиций."
-                )
-            else:
-                recommendation_text = "хороший лот"
-                recommendation_reason = (
-                    f"Достойные показатели. "
-                    f"Подходит для стабильных инвестиций."
-                )
+            recommendation_text = "хороший лот"
+            recommendation_reason = (
+                f"Высокая доходность {final_yield:.1f}% (≥20%). "
+                f"Отличный объект для получения арендного дохода."
+            )
+        elif final_cap >= 10:
+            recommendation_emoji = "✅"
+            recommendation_text = "хороший лот"
+            recommendation_reason = (
+                f"Хорошая капитализация {final_cap:.1f}% (≥10%). "
+                f"Выгодная покупка для перепродажи."
+            )
         else:
             recommendation_emoji = "❌"
             recommendation_text = "НЕ рекомендовано"
             
-            # Детальные причины отказа
             reasons = []
-            if yield_display < 8:
-                reasons.append(f"низкая доходность {yield_display:.1f}%")
-            if capitalization_rub == 0:
-                reasons.append("нулевая капитализация")
+            if final_yield < 20:
+                reasons.append(f"доходность {final_yield:.1f}% (<20%)")
+            if final_cap < 10:
+                reasons.append(f"капитализация {final_cap:.1f}% (<10%)")
             
-            if not reasons:
-                reasons.append("показатели ниже пороговых значений")
-            
-            recommendation_reason = f"Проблемы: {', '.join(reasons)}. Высокие риски для инвестора."
+            recommendation_reason = f"Показатели ниже порогов: {', '.join(reasons)}. Требует дополнительного анализа."
         
         message += f"🧠 *Мнение ИИ:* {recommendation_emoji} {recommendation_text}\n"
         message += f"💡 *Обоснование:* {recommendation_reason}\n"
         
-        # ДОБАВЛЕНО: Показываем плюсики для понимания
+        # Показываем фактические плюсики
         if plus_count > 0:
             message += f"⭐ *Плюсы:* {plus_count}/2 (аренда: {'✅' if plus_rental else '❌'}, продажа: {'✅' if plus_sale else '❌'})\n"
         
         message += "\n"
         
-        # Ссылка на торги (будет добавлена как кнопка)
+        # Ссылка на торги
         message += f"🔗 [Лот на torgi.gov.ru]({lot.auction_url})"
         
         return message
+
+
     @staticmethod
     def format_analogs_list(offers: List[Offer]) -> str:
-        """Форматирует список аналогов"""
+        """ИСПРАВЛЕНО: Форматирует список аналогов с правильными ценами"""
         if not offers:
             return "❌ Аналоги не найдены"
         
@@ -170,12 +165,25 @@ class MessageFormatter:
         if sale_offers:
             message += "🔷 *Продажа:*\n"
             for i, offer in enumerate(sale_offers[:3], 1):  # Максимум 3 объявления
-                price_per_sqm = offer.price / offer.area if offer.area > 0 else 0
+                # ИСПРАВЛЕНО: Правильный расчет цены за м²
+                if hasattr(offer, 'price_per_sqm') and offer.price_per_sqm > 0:
+                    price_per_sqm = offer.price_per_sqm
+                else:
+                    price_per_sqm = offer.price / offer.area if offer.area > 0 else 0
                 
                 message += f"{i}. 📍 {offer.address}\n"
                 message += f"   • {offer.area:,.0f} м²\n"
-                message += f"   • {price_per_sqm:,.0f} ₽/м²\n"
-                message += f"   • *Цена:* {offer.price:,.0f} ₽\n"
+                
+                # ИСПРАВЛЕНО: Проверяем что цены больше 0
+                if price_per_sqm > 0:
+                    message += f"   • {price_per_sqm:,.0f} ₽/м²\n"
+                else:
+                    message += f"   • Цена не указана\n"
+                    
+                if offer.price > 0:
+                    message += f"   • *Цена:* {offer.price:,.0f} ₽\n"
+                else:
+                    message += f"   • *Цена:* Не указана\n"
                 
                 # Расстояние если есть
                 if hasattr(offer, 'distance_to_lot') and offer.distance_to_lot:
@@ -191,12 +199,25 @@ class MessageFormatter:
         if rent_offers:
             message += "🔷 *Аренда:*\n"
             for i, offer in enumerate(rent_offers[:3], 1):  # Максимум 3 объявления
-                price_per_sqm = offer.price / offer.area if offer.area > 0 else 0
+                # ИСПРАВЛЕНО: Правильный расчет цены за м²
+                if hasattr(offer, 'price_per_sqm') and offer.price_per_sqm > 0:
+                    price_per_sqm = offer.price_per_sqm
+                else:
+                    price_per_sqm = offer.price / offer.area if offer.area > 0 else 0
                 
                 message += f"{i}. 📍 {offer.address}\n"
                 message += f"   • {offer.area:,.0f} м²\n"
-                message += f"   • {price_per_sqm:,.0f} ₽/м²/мес\n"
-                message += f"   • *Общая аренда:* {offer.price:,.0f} ₽/мес\n"
+                
+                # ИСПРАВЛЕНО: Проверяем что цены больше 0
+                if price_per_sqm > 0:
+                    message += f"   • {price_per_sqm:,.0f} ₽/м²/мес\n"
+                else:
+                    message += f"   • Цена не указана\n"
+                    
+                if offer.price > 0:
+                    message += f"   • *Общая аренда:* {offer.price:,.0f} ₽/мес\n"
+                else:
+                    message += f"   • *Общая аренда:* Не указана\n"
                 
                 # Расстояние если есть
                 if hasattr(offer, 'distance_to_lot') and offer.distance_to_lot:

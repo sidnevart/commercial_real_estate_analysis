@@ -670,18 +670,29 @@ def calculate_lot_metrics(lot: Lot, all_sale_offers: List[Offer], all_rent_offer
     
     # 2. Рассчитываем доходность ТОЛЬКО если есть объявления об аренде
     if valid_rent_offers:
+        # Извлекаем цены за м² из аренды
         rent_prices_per_sqm = [offer.price / offer.area for offer in valid_rent_offers]
         
         if rent_prices_per_sqm:
-            lot.average_rent_price_per_sqm = statistics.median(rent_prices_per_sqm)
-            lot.monthly_gap = lot.average_rent_price_per_sqm * lot.area
-            net_monthly_income = lot.monthly_gap * (1 - expense_ratio)
-            lot.annual_income = net_monthly_income * months_rented_per_year
+            # МАП = медианное значение арендных ставок
+            map_value = statistics.median(rent_prices_per_sqm)
             
-            # ИСПРАВЛЕНО: доходность как ДРОБЬ (0.256 для 25.6%)
+            # ГАП = МАП * площадь лота * 12 месяцев
+            lot.monthly_gap = map_value * lot.area  # МАП в месяц
+            lot.annual_income = lot.monthly_gap * 12  # ГАП в год
+            
+            # Доходность = ГАП / текущая цена лота * 100%
             lot.annual_yield_percent = (lot.annual_income / lot.price) if lot.price > 0 else 0
+            
+            lot.average_rent_price_per_sqm = map_value
+            
+            logger.info(f"Расчет доходности для лота {lot.id}:")
+            logger.info(f"  МАП: {map_value:,.0f} ₽/м²")
+            logger.info(f"  ГАП месячный: {lot.monthly_gap:,.0f} ₽/мес")
+            logger.info(f"  ГАП годовой: {lot.annual_income:,.0f} ₽/год")
+            logger.info(f"  Доходность: {lot.annual_yield_percent*100:.1f}%")
     else:
-        # НЕТ объявлений об аренде - НЕ можем посчитать доходность
+        # Нет данных об аренде
         lot.monthly_gap = 0
         lot.annual_yield_percent = 0
         lot.annual_income = 0
@@ -861,14 +872,57 @@ async def filter_offers_by_distance(lot_address: str, offers: List[Offer], max_d
     return filtered_offers
 
 
-async def main(max_pages: int = 8, production_mode: bool = False):
-    """
-    Основная функция программы с поддержкой production режима и дедупликации.
+async def soft_restart():
+    """Мягкий перезапуск без удаления данных БД"""
+    logger.info("🔄 МЯГКИЙ ПЕРЕЗАПУСК СИСТЕМЫ")
     
-    Args:
-        max_pages: Количество страниц для парсинга (10 для тестов, 40 для production)
-        production_mode: Режим production с полной обработкой и дедупликацией
+    try:
+        # 1. Сбрасываем кеши парсера
+        from parser.cian_minimal import get_parser
+        parser = get_parser()
+        if hasattr(parser, '_address_filter_cache'):
+            parser._address_filter_cache.clear()
+            logger.info("✅ Очищен кеш адресных фильтров")
+        
+        # 2. Обновляем заголовки таблиц (без удаления данных)
+        from parser.google_sheets import setup_all_headers
+        setup_all_headers()
+        logger.info("✅ Обновлены заголовки таблиц")
+        
+        # 3. Перезапускаем драйвер браузера
+        parser.refresh_session()
+        logger.info("✅ Перезапущен драйвер браузера")
+        
+        # 4. Очищаем геокодировочные кеши
+        try:
+            from parser.geo_utils import clear_cache
+            clear_cache()
+            logger.info("✅ Очищены кеши геокодирования")
+        except:
+            pass
+        
+        # 5. НЕ трогаем deduplication.db - оставляем как есть
+        stats = dedup_db.get_stats()
+        logger.info(f"📊 Сохранена БД дедупликации: {stats}")
+        
+        logger.info("✅ МЯГКИЙ ПЕРЕЗАПУСК ЗАВЕРШЕН")
+        return True
+        
+    except Exception as e:
+        logger.error(f"❌ Ошибка мягкого перезапуска: {e}")
+        return False
+
+# Обновляем основную функцию
+async def main(max_pages: int = 8, production_mode: bool = False, soft_restart_mode: bool = False):
     """
+    Основная функция с поддержкой мягкого перезапуска
+    """
+    if soft_restart_mode:
+        success = await soft_restart()
+        if not success:
+            logger.error("Мягкий перезапуск неудачен, запускаем обычный режим")
+        else:
+            logger.info("Мягкий перезапуск успешен, продолжаем обычную работу")
     try:
         # Инициализируем Telegram бота
         bot_service.initialize()
@@ -1187,15 +1241,13 @@ async def main(max_pages: int = 8, production_mode: bool = False):
                 processed_indices.add(i)
                 
                 # === СОХРАНЕНИЕ ПАКЕТОВ ОБЪЯВЛЕНИЙ ===
-                if len(current_batch_sale) >= batch_size:
-                    logging.info(f"Сохраняем пакет из {len(current_batch_sale)} объявлений о продаже")
-                    push_offers("cian_sale_all", current_batch_sale)
-                    current_batch_sale = []
-                    
-                if len(current_batch_rent) >= batch_size:
-                    logging.info(f"Сохраняем пакет из {len(current_batch_rent)} объявлений об аренде")
-                    push_offers("cian_rent_all", current_batch_rent)
-                    current_batch_rent = []
+                if filtered_sale_offers:
+                    logger.info(f"💾 Немедленно сохраняем {len(filtered_sale_offers)} объявлений о продаже для лота {lot.uuid}")
+                    push_offers("cian_sale_all", filtered_sale_offers)
+
+                if filtered_rent_offers:
+                    logger.info(f"💾 Немедленно сохраняем {len(filtered_rent_offers)} объявлений об аренде для лота {lot.uuid}")
+                    push_offers("cian_rent_all", filtered_rent_offers)
                 
                 # === ПЕРИОДИЧЕСКОЕ СОХРАНЕНИЕ ЧЕКПОИНТА ===
                 if not production_mode and (i % lot_save_interval == 0 or i == len(lots) - 1):

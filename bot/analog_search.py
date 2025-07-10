@@ -4,6 +4,8 @@
 import logging
 from typing import List, Optional
 from core.models import Lot, Offer
+from datetime.datetime import datetime
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -61,28 +63,55 @@ class AnalogSearchService:
     @staticmethod
     async def find_analogs_for_lot_uuid(lot_uuid: str, radius_km: float = 3.0) -> List[Offer]:
         """
-        БЫСТРЫЙ поиск аналогов для лота по его UUID в Google Sheets
-        Использует уже сохраненные данные вместо повторного парсинга
+        ИСПРАВЛЕНО: Быстрый поиск аналогов с подробной отладкой
         """
         logger.info(f"🚀 Быстрый поиск аналогов для лота UUID: {lot_uuid}")
         
         try:
-            # Ищем аналоги только в Google Sheets (БЕЗ повторного парсинга)
+            # ИСПРАВЛЕНО: Импортируем правильную функцию
             from parser.google_sheets import find_analogs_in_sheets_optimized
             
+            # Проверяем что UUID не пустой
+            if not lot_uuid or lot_uuid.strip() == "":
+                logger.error("UUID лота пустой или None")
+                return []
+            
+            logger.info(f"Ищем аналоги для UUID: '{lot_uuid}'")
             analogs = find_analogs_in_sheets_optimized(lot_uuid, radius_km)
             
             if analogs:
+                # ДОБАВЛЕНО: Отладочная информация о ценах
                 logger.info(f"✅ Найдено {len(analogs)} аналогов в базе для лота {lot_uuid}")
+                
+                # Проверяем первые несколько аналогов
+                for i, analog in enumerate(analogs[:3]):
+                    price_per_sqm = analog.price / analog.area if analog.area > 0 else 0
+                    logger.info(f"   Аналог {i+1}: {analog.address[:50]}, "
+                            f"{analog.area} м², {analog.price:,.0f} ₽, "
+                            f"{price_per_sqm:,.0f} ₽/м², тип: {getattr(analog, 'type', 'unknown')}")
+                
                 return AnalogSearchService._sort_offers_by_relevance(analogs)
             else:
-                logger.info(f"❌ Аналоги в базе не найдены для лота {lot_uuid}")
-                return []
+                logger.warning(f"❌ Аналоги в базе не найдены для лота {lot_uuid}")
+                
+                # ДОБАВЛЕНО: Fallback поиск через старую функцию
+                logger.info("Пробуем альтернативный поиск...")
+                from parser.google_sheets import find_analogs_in_sheets
+                fallback_analogs = find_analogs_in_sheets(lot_uuid, radius_km)
+                
+                if fallback_analogs:
+                    logger.info(f"✅ Найдено {len(fallback_analogs)} аналогов через fallback поиск")
+                    return AnalogSearchService._sort_offers_by_relevance(fallback_analogs)
+                else:
+                    logger.warning("❌ Fallback поиск тоже не дал результатов")
+                    return []
             
         except Exception as e:
             logger.error(f"❌ Ошибка поиска аналогов для лота UUID {lot_uuid}: {e}")
+            import traceback
+            logger.error(f"Трейсбек: {traceback.format_exc()}")
             return []
-    
+
     @staticmethod
     def _sort_offers_by_relevance(offers: List[Offer]) -> List[Offer]:
         """Сортировка предложений по релевантности"""

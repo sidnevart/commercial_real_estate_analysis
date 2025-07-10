@@ -6,6 +6,9 @@ import logging
 from typing import List, Optional
 from .telegram_bot import RealEstateBot
 from core.models import Lot
+from datetime import datetime
+from pathlib import Path
+
 from core.config import CONFIG
 
 logger = logging.getLogger(__name__)
