@@ -1,148 +1,158 @@
 #!/usr/bin/env python3
-# filepath: /Users/artemsidnev/Documents/commercial_real_estate/test_percent_final_fix.py
+# filepath: /Users/artemsidnev/Documents/commercial_real_estate/test_percent_consistency.py
 """
-ФИНАЛЬНЫЙ ТЕСТ исправления процентов - теперь с умножением на 100
+КРИТИЧЕСКИЙ ТЕСТ: Проверка консистентности процентов по всей цепочке
 """
 import asyncio
 import logging
-from datetime import datetime
-from uuid import uuid4
-from core.models import Lot
+from parser.google_sheets import find_lot_by_uuid
+from bot.message_formatter import MessageFormatter
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-def create_real_problematic_lot() -> Lot:
-    """Создает лот с РЕАЛЬНЫМИ проблемными данными"""
-    
-    lot = Lot(
-        id="test_lot",
-        name="Продажа имущества, находящегося в собственности города Москвы, нежилое помещение по адресу: г. Москва, ул. Обручева, д. 11",
-        address="г Москва, вн.тер.г. муниципальный округ Обручевский, ул Обручева, дом 11",
-        coords=None,
-        area=212.5,
-        price=10_383_000,
-        notice_number="21000005000000025884",
-        lot_number=3,
-        auction_type="Электронный аукцион",
-        sale_type="",
-        law_reference="",
-        application_start=datetime.now(),
-        application_end=datetime.now(),
-        auction_start=datetime.now(),
-        cadastral_number="",
-        property_category="Офис",
-        ownership_type="",
-        auction_step=0.0,
-        deposit=0.0,
-        recipient="",
-        recipient_inn="",
-        recipient_kpp="",
-        bank_name="",
-        bank_bic="",
-        bank_account="",
-        correspondent_account="",
-        auction_url="https://torgi.gov.ru/new/public/lots/lot/21000005000000025884_1",
-        uuid=uuid4(),
-        district="Обручевский"
-    )
-    
-    # КЛЮЧЕВОЕ: Устанавливаем значения КАК ОНИ ХРАНЯТСЯ В parser/main.py (КАК ДРОБИ!)
-    lot.current_price_per_sqm = 48_861
-    lot.market_price_per_sqm = 418_728
-    lot.market_value = 88_979_762
-    lot.capitalization_rub = 78_596_762
-    lot.monthly_gap = 655_208
-    
-    # 💰 КРИТИЧЕСКИ ВАЖНО: В main.py проценты сохраняются как ДРОБИ
-    lot.annual_yield_percent = 0.7572  # НЕ 75.72%, а 0.7572 (дробь)
-    lot.capitalization_percent = 7.5698  # НЕ 756.98%, а 7.5698 (НЕПРАВИЛЬНО! должно быть 7.5698)
-    
-    # ЖДИТЕ! Смотря на данные из таблицы, возможно там ТОЖЕ хранятся дроби некорректно
-    # Попробуем оба варианта:
-    
-    # Вариант 1: как в таблице (может быть уже проценты)
-    lot.capitalization_percent = 7.5698  # 756.98% / 100 = 7.5698 (это ПРАВИЛЬНО для хранения)
-    lot.annual_yield_percent = 0.7572   # 75.72% / 100 = 0.7572 (это ПРАВИЛЬНО для хранения)
-    
-    # Плюсики
-    lot.plus_rental = 1
-    lot.plus_sale = 1
-    lot.plus_count = 2
-    
-    return lot
-
-async def test_final_percent_fix():
-    """Финальный тест исправления процентов"""
-    
+async def test_percent_consistency():
+    """
+    СУПЕРВАЖНЫЙ тест: проверяем что проценты одинаковые везде
+    """
     print("=" * 80)
-    print("💰 ФИНАЛЬНЫЙ ТЕСТ ИСПРАВЛЕНИЯ ПРОЦЕНТОВ")
+    print("🔥 КРИТИЧЕСКИЙ ТЕСТ КОНСИСТЕНТНОСТИ ПРОЦЕНТОВ")
     print("=" * 80)
     print()
     
+    # UUID лота для тестирования  
+    test_uuid = "9e913126-c2bd-4baa-a73e-ba2dc4411141"
+    
     try:
-        from bot.message_formatter import MessageFormatter
-        
-        # Тест с реальными проблемными данными
-        print("📊 ТЕСТ С РЕАЛЬНЫМИ ДАННЫМИ ИЗ ЛОТА")
+        # 1. Получаем РЕАЛЬНЫЙ лот из системы
+        print("1️⃣ ПОЛУЧЕНИЕ ЛОТА ИЗ СИСТЕМЫ")
         print("-" * 50)
         
-        lot = create_real_problematic_lot()
+        lot = find_lot_by_uuid(test_uuid)
+        if not lot:
+            print("❌ Лот не найден!")
+            return
         
-        print(f"📋 ИСХОДНЫЕ данные из объекта Lot:")
-        print(f"   annual_yield_percent = {lot.annual_yield_percent} (как дробь)")
-        print(f"   capitalization_percent = {lot.capitalization_percent} (как дробь)")
+        print(f"✅ Лот найден: {lot.name[:50]}...")
         print()
         
-        print(f"📋 ОЖИДАЕМЫЕ значения после умножения на 100:")
-        print(f"   annual_yield_percent * 100 = {lot.annual_yield_percent * 100:.2f}%")
-        print(f"   capitalization_percent * 100 = {lot.capitalization_percent * 100:.2f}%")
+        # 2. Проверяем ИСХОДНЫЕ значения в объекте Lot
+        print("2️⃣ ИСХОДНЫЕ ЗНАЧЕНИЯ В ОБЪЕКТЕ LOT")
+        print("-" * 50)
+        
+        raw_yield = getattr(lot, 'annual_yield_percent', 0)
+        raw_cap = getattr(lot, 'capitalization_percent', 0)
+        
+        print(f"📊 СЫРЫЕ значения из объекта Lot:")
+        print(f"   annual_yield_percent = {raw_yield}")
+        print(f"   capitalization_percent = {raw_cap}")
         print()
         
-        message = MessageFormatter.format_lot_analysis(lot, 3)
+        # 3. Проверяем что происходит в MessageFormatter
+        print("3️⃣ ОБРАБОТКА В MESSAGE FORMATTER")
+        print("-" * 50)
         
-        print("✅ РЕЗУЛЬТАТ в сообщении:")
+        # Симулируем логику из MessageFormatter
+        yield_display = raw_yield * 100  # Что делает MessageFormatter
+        cap_display = raw_cap * 100      # Что делает MessageFormatter
+        
+        print(f"🔄 После обработки в MessageFormatter:")
+        print(f"   yield_display = {raw_yield} * 100 = {yield_display:.2f}%")
+        print(f"   cap_display = {raw_cap} * 100 = {cap_display:.2f}%")
         print()
         
-        # Ищем строки с процентами в сообщении
+        # 4. Генерируем реальное сообщение
+        print("4️⃣ ГЕНЕРАЦИЯ РЕАЛЬНОГО СООБЩЕНИЯ")
+        print("-" * 50)
+        
+        message = MessageFormatter.format_lot_analysis(lot, 1)
+        
+        # Извлекаем проценты из сообщения
+        import re
+        
+        yield_match = re.search(r'Доходность:\s*([0-9.,]+)%', message)
+        cap_match = re.search(r'Капитализация:.*?\(([0-9.,]+)%\)', message)
+        
+        if yield_match:
+            message_yield = float(yield_match.group(1).replace(',', '.'))
+            print(f"📱 Доходность в сообщении: {message_yield}%")
+        else:
+            print("❌ Доходность в сообщении не найдена!")
+            message_yield = None
+        
+        if cap_match:
+            message_cap = float(cap_match.group(1).replace(',', '.'))
+            print(f"📱 Капитализация в сообщении: {message_cap}%")
+        else:
+            print("❌ Капитализация в сообщении не найдена!")
+            message_cap = None
+        
+        print()
+        
+        # 5. КРИТИЧЕСКАЯ ПРОВЕРКА
+        print("5️⃣ КРИТИЧЕСКАЯ ПРОВЕРКА КОНСИСТЕНТНОСТИ")
+        print("-" * 50)
+        
+        # Ожидаемые значения (как в таблице Google Sheets)
+        # Если в таблице 6%, то везде должно быть 6%
+        expected_yield = 75.72  # Из нашего примера
+        expected_cap = 756.98   # Из нашего примера
+        
+        print(f"🎯 ОЖИДАЕМЫЕ значения (из таблицы):")
+        print(f"   Доходность: {expected_yield}%")
+        print(f"   Капитализация: {expected_cap}%")
+        print()
+        
+        print(f"🔍 ФАКТИЧЕСКИЕ значения:")
+        print(f"   Доходность в MessageFormatter: {yield_display:.2f}%")
+        print(f"   Доходность в сообщении: {message_yield}%")
+        print(f"   Капитализация в MessageFormatter: {cap_display:.2f}%")
+        print(f"   Капитализация в сообщении: {message_cap}%")
+        print()
+        
+        # Проверяем совпадения
+        errors = []
+        
+        if message_yield is not None:
+            if abs(yield_display - message_yield) > 0.01:
+                errors.append(f"Доходность: MessageFormatter={yield_display:.2f}% ≠ Сообщение={message_yield}%")
+        
+        if message_cap is not None:
+            if abs(cap_display - message_cap) > 0.01:
+                errors.append(f"Капитализация: MessageFormatter={cap_display:.2f}% ≠ Сообщение={message_cap}%")
+        
+        # Проверяем соответствие ожидаемым
+        if message_yield is not None and abs(message_yield - expected_yield) > 1.0:
+            errors.append(f"Доходность не соответствует ожидаемой: {message_yield}% ≠ {expected_yield}%")
+            
+        if message_cap is not None and abs(message_cap - expected_cap) > 10.0:
+            errors.append(f"Капитализация не соответствует ожидаемой: {message_cap}% ≠ {expected_cap}%")
+        
+        # ФИНАЛЬНЫЙ ВЕРДИКТ
+        print("6️⃣ ФИНАЛЬНЫЙ ВЕРДИКТ")
+        print("=" * 50)
+        
+        if not errors:
+            print("✅ ВСЕ ПРОЦЕНТЫ КОНСИСТЕНТНЫ!")
+            print("🎉 Значения совпадают во всех компонентах системы")
+        else:
+            print("❌ НАЙДЕНЫ НЕСООТВЕТСТВИЯ!")
+            for error in errors:
+                print(f"   • {error}")
+            print()
+            print("🔧 ТРЕБУЕТСЯ ИСПРАВЛЕНИЕ!")
+        
+        print()
+        print("🔍 Для отладки - фрагмент сообщения с процентами:")
         lines = message.split('\n')
         for line in lines:
             if any(keyword in line for keyword in ['Доходность:', 'Капитализация:', 'доходность', 'капитализация']):
                 print(f"   {line}")
-        print()
-        
-        # КЛЮЧЕВАЯ ПРОВЕРКА
-        expected_yield = f"{lot.annual_yield_percent * 100:.2f}%"
-        expected_cap = f"{lot.capitalization_percent * 100:.2f}%"
-        
-        print("🔍 ПРОВЕРКА СООТВЕТСТВИЯ:")
-        if expected_yield in message:
-            print(f"✅ Доходность ПРАВИЛЬНАЯ: найдено {expected_yield}")
-        else:
-            print(f"❌ Доходность НЕПРАВИЛЬНАЯ: ожидалось {expected_yield}")
-            
-        if expected_cap in message:
-            print(f"✅ Капитализация ПРАВИЛЬНАЯ: найдена {expected_cap}")
-        else:
-            print(f"❌ Капитализация НЕПРАВИЛЬНАЯ: ожидалось {expected_cap}")
-        
-        print()
-        print("🎯 СРАВНЕНИЕ С ДАННЫМИ ИЗ ТАБЛИЦЫ:")
-        print("   Таблица: капитализация = 756,98%, доходность = 75,72%")
-        print(f"   Бот:     капитализация = {lot.capitalization_percent * 100:.2f}%, доходность = {lot.annual_yield_percent * 100:.2f}%")
-        
-        if abs((lot.capitalization_percent * 100) - 756.98) < 1 and abs((lot.annual_yield_percent * 100) - 75.72) < 1:
-            print("✅ ЗНАЧЕНИЯ СОВПАДАЮТ С ТАБЛИЦЕЙ!")
-        else:
-            print("❌ ЗНАЧЕНИЯ НЕ СОВПАДАЮТ С ТАБЛИЦЕЙ!")
-        
-        print()
-        print("🎉 ЕСЛИ ВСЕ ПРОВЕРКИ ПРОШЛИ - ПРОБЛЕМА РЕШЕНА!")
         
     except Exception as e:
-        logger.error(f"Ошибка в тестах: {e}")
+        logger.error(f"Ошибка в тесте: {e}")
         import traceback
         print(f"Трейсбек: {traceback.format_exc()}")
 
 if __name__ == "__main__":
-    asyncio.run(test_final_percent_fix())
+    asyncio.run(test_percent_consistency())

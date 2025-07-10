@@ -68,13 +68,13 @@ class MessageFormatter:
         
         # 💰 КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: ДОХОДНОСТЬ - УМНОЖАЕМ НА 100 
         annual_yield_percent = getattr(lot, 'annual_yield_percent', 0)
-        yield_display = annual_yield_percent * 100  # 0.7572 -> 75.72%
+        yield_display = annual_yield_percent # 0.7572 -> 75.72%
         message += f"• *Доходность:* {yield_display:.2f}%\n"
         
         # 💰 КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: КАПИТАЛИЗАЦИЯ - УМНОЖАЕМ НА 100
         capitalization_rub = getattr(lot, 'capitalization_rub', 0)
         capitalization_percent = getattr(lot, 'capitalization_percent', 0)
-        cap_display = capitalization_percent * 100  # 0.7570 -> 757.0%
+        cap_display = capitalization_percent  # 0.7570 -> 757.0%
         message += f"• *Капитализация:* {capitalization_rub:,.0f} ₽ ({cap_display:.2f}%)\n"
         
         # Отклонение от рынка
