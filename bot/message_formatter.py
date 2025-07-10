@@ -12,7 +12,6 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 class MessageFormatter:
-
     @staticmethod
     def format_lot_analysis(lot: Lot, daily_lot_number: Optional[int] = None) -> str:
         """Форматирует анализ лота по образцу из ТЗ"""
@@ -67,14 +66,16 @@ class MessageFormatter:
         monthly_gap = getattr(lot, 'monthly_gap', 0)
         message += f"• *ГАП:* {monthly_gap:,.0f} ₽/мес\n"
         
-        # ИСПРАВЛЕНО: Доходность - используем как есть из таблицы (уже проценты)
+        # 💰 КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: ДОХОДНОСТЬ - УМНОЖАЕМ НА 100 
         annual_yield_percent = getattr(lot, 'annual_yield_percent', 0)
-        message += f"• *Доходность:* {annual_yield_percent:.2f}%\n"
+        yield_display = annual_yield_percent * 100  # 0.7572 -> 75.72%
+        message += f"• *Доходность:* {yield_display:.2f}%\n"
         
-        # ИСПРАВЛЕНО: Капитализация - используем как есть из таблицы (уже проценты)
+        # 💰 КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: КАПИТАЛИЗАЦИЯ - УМНОЖАЕМ НА 100
         capitalization_rub = getattr(lot, 'capitalization_rub', 0)
         capitalization_percent = getattr(lot, 'capitalization_percent', 0)
-        message += f"• *Капитализация:* {capitalization_rub:,.0f} ₽ ({capitalization_percent:.2f}%)\n"
+        cap_display = capitalization_percent * 100  # 0.7570 -> 757.0%
+        message += f"• *Капитализация:* {capitalization_rub:,.0f} ₽ ({cap_display:.2f}%)\n"
         
         # Отклонение от рынка
         if market_price_per_sqm > 0 and current_price_per_sqm > 0:
@@ -90,36 +91,32 @@ class MessageFormatter:
         message += f"• *Аукцион:* {lot.auction_type}\n"
         message += f"• *Документ:* {lot.notice_number}\n\n"
         
-        # ИСПРАВЛЕНО: Рекомендации с правильными процентами
+        # 💰 ИСПРАВЛЕНО: Рекомендации с правильными процентами (используем уже умноженные)
         plus_count = getattr(lot, 'plus_count', 0)
         plus_rental = getattr(lot, 'plus_rental', 0)
         plus_sale = getattr(lot, 'plus_sale', 0)
         
-        # ИСПРАВЛЕНО: Используем значения как есть (уже проценты)
-        final_yield = annual_yield_percent
-        final_cap = capitalization_percent
-        
-        # Логика рекомендаций
-        if final_yield >= 20 and final_cap >= 10:
+        # Логика рекомендаций (используем умноженные значения)
+        if yield_display >= 20 and cap_display >= 10:
             recommendation_emoji = "🔥"
             recommendation_text = "идеальный лот!"
             recommendation_reason = (
-                f"Превосходные показатели: доходность {final_yield:.1f}% (≥20%), "
-                f"капитализация {final_cap:.1f}% (≥10%). "
+                f"Превосходные показатели: доходность {yield_display:.1f}% (≥20%), "
+                f"капитализация {cap_display:.1f}% (≥10%). "
                 f"Объект значительно выгоднее рынка."
             )
-        elif final_yield >= 20:
+        elif yield_display >= 20:
             recommendation_emoji = "✅"
             recommendation_text = "хороший лот"
             recommendation_reason = (
-                f"Высокая доходность {final_yield:.1f}% (≥20%). "
+                f"Высокая доходность {yield_display:.1f}% (≥20%). "
                 f"Отличный объект для получения арендного дохода."
             )
-        elif final_cap >= 10:
+        elif cap_display >= 10:
             recommendation_emoji = "✅"
             recommendation_text = "хороший лот"
             recommendation_reason = (
-                f"Хорошая капитализация {final_cap:.1f}% (≥10%). "
+                f"Хорошая капитализация {cap_display:.1f}% (≥10%). "
                 f"Выгодная покупка для перепродажи."
             )
         else:
@@ -127,10 +124,10 @@ class MessageFormatter:
             recommendation_text = "НЕ рекомендовано"
             
             reasons = []
-            if final_yield < 20:
-                reasons.append(f"доходность {final_yield:.1f}% (<20%)")
-            if final_cap < 10:
-                reasons.append(f"капитализация {final_cap:.1f}% (<10%)")
+            if yield_display < 20:
+                reasons.append(f"доходность {yield_display:.1f}% (<20%)")
+            if cap_display < 10:
+                reasons.append(f"капитализация {cap_display:.1f}% (<10%)")
             
             recommendation_reason = f"Показатели ниже порогов: {', '.join(reasons)}. Требует дополнительного анализа."
         

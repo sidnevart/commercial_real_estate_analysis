@@ -66,7 +66,7 @@ async def daily_production_run():
 def schedule_daily_runs():
     """Настройка ежедневного расписания"""
     # ИСПРАВЛЕНО: Время на 12:45 как просил
-    schedule.every().day.at("02:10").do(lambda: asyncio.run(daily_production_run()))
+    schedule.every().day.at("19:00").do(lambda: asyncio.run(daily_production_run()))
     
     logger.info("⏰ Запланирован ежедневный запуск в 23:35 МСК")
     

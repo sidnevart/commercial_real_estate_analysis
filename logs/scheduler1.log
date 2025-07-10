@@ -1,0 +1,12 @@
+2025-07-10 18:26:41,166 INFO: file_cache is only supported with oauth2client<4.0.0
+2025-07-10 18:26:41,173 INFO: Настраиваем заголовки во всех таблицах...
+2025-07-10 18:26:41,173 INFO: Настройка заголовков для таблицы lots_all
+2025-07-10 18:26:43,888 INFO: Лист lots_all существует, обновляем заголовки
+2025-07-10 18:26:48,318 INFO: Заголовки для таблицы lots_all успешно настроены
+2025-07-10 18:26:48,327 INFO: Настройка заголовков для таблицы cian_sale_all
+2025-07-10 18:26:48,966 INFO: Лист cian_sale_all существует, обновляем заголовки
+2025-07-10 18:26:51,603 INFO: Заголовки для таблицы cian_sale_all успешно настроены
+2025-07-10 18:26:51,609 INFO: Настройка заголовков для таблицы cian_rent_all
+2025-07-10 18:26:52,671 INFO: Лист cian_rent_all существует, обновляем заголовки
+/Library/Frameworks/Python.framework/Versions/3.10/lib/python3.10/multiprocessing/resource_tracker.py:224: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '

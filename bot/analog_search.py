@@ -4,7 +4,7 @@
 import logging
 from typing import List, Optional
 from core.models import Lot, Offer
-from datetime.datetime import datetime
+from datetime import datetime
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
