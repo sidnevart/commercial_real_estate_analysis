@@ -1,0 +1,603 @@
+{
+  "test_name": "Yandex Geocoding + CIAN Parsing Test (RAW addresses)",
+  "start_time": "2025-07-11T21:09:55.250227",
+  "yandex_api_key": "57a8cc50-0...",
+  "geocoding_mode": "RAW - без нормализации адресов",
+  "max_lots": 5,
+  "max_offers_per_lot": 10,
+  "lots_tested": 5,
+  "lots_successful": 5,
+  "total_lot_geocoding_success": 5,
+  "total_offers_found": 28,
+  "total_offers_geocoded": 28,
+  "overall_geocoding_success_rate": 100.0,
+  "lot_results": [
+    {
+      "lot_id": "21000005000000025886_1",
+      "lot_name": "Продажа имущества, находящегося в собственности города Москвы, нежилое помещение по адресу: г. Москва, ул. Стромынка, д. 5, площадью 62,3 кв. м (Подвал № 0), кадастровый номер: 77:03:0003010:5046",
+      "lot_address_original": "г Москва, вн.тер.г. муниципальный округ Сокольники, ул Стромынка, дом 5",
+      "lot_area": 62.3,
+      "lot_price": 5438000.0,
+      "lot_category": "Нежилые помещения",
+      "start_time": "2025-07-11T21:17:34.887201",
+      "lot_coordinates": {
+        "lon": 37.684218,
+        "lat": 55.79101
+      },
+      "lot_reverse_address": "Россия, Москва, улица Стромынка, 5",
+      "district": "Стромынка",
+      "search_filter": "street[0]=2189",
+      "cian_parsing": {
+        "sale_offers_found": 17,
+        "rent_offers_found": 17,
+        "sale_offers_filtered": 2,
+        "rent_offers_filtered": 6,
+        "parsing_time": 631.0894310474396
+      },
+      "geocoding_results": {
+        "lot_geocoded": true,
+        "offers_geocoded": 7,
+        "offers_total": 7,
+        "geocoding_success_rate": 100.0,
+        "geocoding_mode": "RAW - без нормализации"
+      },
+      "distance_analysis": {
+        "distances_calculated": 7,
+        "avg_distance": 3.4571308655510564,
+        "min_distance": 0.6358389496121246,
+        "max_distance": 15.853498609075437,
+        "within_1km": 1,
+        "within_3km": 5,
+        "within_5km": 6
+      },
+      "offers_with_distances": [
+        {
+          "offer_id": "283399472",
+          "offer_address_original": "Москва,ЦАО,р-н Мещанский,Астраханский пер.,1/15На карте",
+          "offer_area": 100.0,
+          "offer_price": 0,
+          "offer_type": "sale",
+          "offer_coords": {
+            "lon": 37.640021,
+            "lat": 55.777682
+          },
+          "distance_km": 3.1357690849658586,
+          "url": "https://www.cian.ru/sale/commercial/283399472/"
+        },
+        {
+          "offer_id": "316729671",
+          "offer_address_original": "Москва,ЮВАО,р-н Выхино-Жулебино,ул. Авиаконструктора Миля,8к1На карте",
+          "offer_area": 75.0,
+          "offer_price": 0,
+          "offer_type": "sale",
+          "offer_coords": {
+            "lon": 37.85294,
+            "lat": 55.684686
+          },
+          "distance_km": 15.853498609075437,
+          "url": "https://www.cian.ru/sale/commercial/316729671/"
+        },
+        {
+          "offer_id": "316567949",
+          "offer_address_original": "Москва,ВАО,р-н Сокольники,ул. Стромынка,25С1На карте",
+          "offer_area": 101.8,
+          "offer_price": 0,
+          "offer_type": "rent",
+          "offer_coords": {
+            "lon": 37.700406,
+            "lat": 55.795803
+          },
+          "distance_km": 1.1437023538009938,
+          "url": "https://www.cian.ru/rent/commercial/316567949/"
+        },
+        {
+          "offer_id": "316567948",
+          "offer_address_original": "Москва,ВАО,р-н Сокольники,ул. Стромынка,25С1На карте",
+          "offer_area": 69.0,
+          "offer_price": 0,
+          "offer_type": "rent",
+          "offer_coords": {
+            "lon": 37.700406,
+            "lat": 55.795803
+          },
+          "distance_km": 1.1437023538009938,
+          "url": "https://www.cian.ru/rent/commercial/316567948/"
+        },
+        {
+          "offer_id": "316278762",
+          "offer_address_original": "Москва,ВАО,р-н Сокольники,ул. Стромынка,25С1На карте",
+          "offer_area": 65.0,
+          "offer_price": 0,
+          "offer_type": "rent",
+          "offer_coords": {
+            "lon": 37.700406,
+            "lat": 55.795803
+          },
+          "distance_km": 1.1437023538009938,
+          "url": "https://www.cian.ru/rent/commercial/316278762/"
+        },
+        {
+          "offer_id": "316567954",
+          "offer_address_original": "Москва,ВАО,р-н Сокольники,ул. Стромынка,25С1На карте",
+          "offer_area": 71.1,
+          "offer_price": 0,
+          "offer_type": "rent",
+          "offer_coords": {
+            "lon": 37.700406,
+            "lat": 55.795803
+          },
+          "distance_km": 1.1437023538009938,
+          "url": "https://www.cian.ru/rent/commercial/316567954/"
+        },
+        {
+          "offer_id": "317824024",
+          "offer_address_original": "Москва,ВАО,р-н Сокольники,ул. Стромынка,16На карте",
+          "offer_area": 60.0,
+          "offer_price": 0,
+          "offer_type": "rent",
+          "offer_coords": {
+            "lon": 37.693426,
+            "lat": 55.793439
+          },
+          "distance_km": 0.6358389496121246,
+          "url": "https://www.cian.ru/rent/commercial/317824024/"
+        }
+      ],
+      "errors": [],
+      "success": true,
+      "end_time": "2025-07-11T21:28:40.947225"
+    },
+    {
+      "lot_id": "21000005000000025885_1",
+      "lot_name": "Продажа имущества, находящегося в собственности города Москвы, нежилые помещения по адресу: г. Москва, ул. Михневская, д. 4, общей площадью 561,2 кв. м (техническое подполье № 0, технический этаж № 0), кадастровые номера: 77:05:0010004:31740, 77:05:0010004:31741, 77:05:0010004:31742.",
+      "lot_address_original": "г Москва, вн.тер.г. муниципальный округ Бирюлево Восточное, ул Михневская, дом 4",
+      "lot_area": 561.2,
+      "lot_price": 27612000.0,
+      "lot_category": "Нежилые помещения",
+      "start_time": "2025-07-11T21:28:45.956229",
+      "lot_coordinates": {
+        "lon": 37.665345,
+        "lat": 55.57863
+      },
+      "lot_reverse_address": "Россия, Москва, Михневская улица, 4",
+      "district": "Михневская",
+      "search_filter": "street[0]=396",
+      "cian_parsing": {
+        "sale_offers_found": 0,
+        "rent_offers_found": 21,
+        "sale_offers_filtered": 0,
+        "rent_offers_filtered": 14,
+        "parsing_time": 357.1100080013275
+      },
+      "geocoding_results": {
+        "lot_geocoded": true,
+        "offers_geocoded": 5,
+        "offers_total": 5,
+        "geocoding_success_rate": 100.0,
+        "geocoding_mode": "RAW - без нормализации"
+      },
+      "distance_analysis": {
+        "distances_calculated": 5,
+        "avg_distance": 0.3802277622949366,
+        "min_distance": 0.3802277622949366,
+        "max_distance": 0.3802277622949366,
+        "within_1km": 5,
+        "within_3km": 5,
+        "within_5km": 5
+      },
+      "offers_with_distances": [
+        {
+          "offer_id": "307140986",
+          "offer_address_original": "Москва,ЮАО,р-н Бирюлево Восточное,Михневская ул.,8На карте",
+          "offer_area": 858.9,
+          "offer_price": 0,
+          "offer_type": "rent",
+          "offer_coords": {
+            "lon": 37.671094,
+            "lat": 55.579694
+          },
+          "distance_km": 0.3802277622949366,
+          "url": "https://www.cian.ru/rent/commercial/307140986/"
+        },
+        {
+          "offer_id": "307141027",
+          "offer_address_original": "Москва,ЮАО,р-н Бирюлево Восточное,Михневская ул.,8На карте",
+          "offer_area": 1073.7,
+          "offer_price": 0,
+          "offer_type": "rent",
+          "offer_coords": {
+            "lon": 37.671094,
+            "lat": 55.579694
+          },
+          "distance_km": 0.3802277622949366,
+          "url": "https://www.cian.ru/rent/commercial/307141027/"
+        },
+        {
+          "offer_id": "299026276",
+          "offer_address_original": "Москва,ЮАО,р-н Бирюлево Восточное,Михневская ул.,8На карте",
+          "offer_area": 414.1,
+          "offer_price": 0,
+          "offer_type": "rent",
+          "offer_coords": {
+            "lon": 37.671094,
+            "lat": 55.579694
+          },
+          "distance_km": 0.3802277622949366,
+          "url": "https://www.cian.ru/rent/commercial/299026276/"
+        },
+        {
+          "offer_id": "299026282",
+          "offer_address_original": "Москва,ЮАО,р-н Бирюлево Восточное,Михневская ул.,8На карте",
+          "offer_area": 449.2,
+          "offer_price": 0,
+          "offer_type": "rent",
+          "offer_coords": {
+            "lon": 37.671094,
+            "lat": 55.579694
+          },
+          "distance_km": 0.3802277622949366,
+          "url": "https://www.cian.ru/rent/commercial/299026282/"
+        },
+        {
+          "offer_id": "307140926",
+          "offer_address_original": "Москва,ЮАО,р-н Бирюлево Восточное,Михневская ул.,8На карте",
+          "offer_area": 830.3,
+          "offer_price": 0,
+          "offer_type": "rent",
+          "offer_coords": {
+            "lon": 37.671094,
+            "lat": 55.579694
+          },
+          "distance_km": 0.3802277622949366,
+          "url": "https://www.cian.ru/rent/commercial/307140926/"
+        }
+      ],
+      "errors": [],
+      "success": true,
+      "end_time": "2025-07-11T21:34:57.137879"
+    },
+    {
+      "lot_id": "21000005000000025884_1",
+      "lot_name": "Продажа имущества, находящегося в собственности города Москвы, нежилое помещение по адресу: г. Москва, ул. Обручева, д. 11, площадью 212,5 кв. м (Этаж № 1, подвал № 0), кадастровый номер: 77:06:0003013:16815",
+      "lot_address_original": "г Москва, вн.тер.г. муниципальный округ Обручевский, ул Обручева, дом 11",
+      "lot_area": 212.5,
+      "lot_price": 10383000.0,
+      "lot_category": "Нежилые помещения",
+      "start_time": "2025-07-11T21:35:02.142032",
+      "lot_coordinates": {
+        "lon": 37.515146,
+        "lat": 55.660226
+      },
+      "lot_reverse_address": "Россия, Москва, улица Обручева, 11",
+      "district": "Обручева",
+      "search_filter": "street[0]=1683",
+      "cian_parsing": {
+        "sale_offers_found": 23,
+        "rent_offers_found": 20,
+        "sale_offers_filtered": 16,
+        "rent_offers_filtered": 10,
+        "parsing_time": 791.1072018146515
+      },
+      "geocoding_results": {
+        "lot_geocoded": true,
+        "offers_geocoded": 10,
+        "offers_total": 10,
+        "geocoding_success_rate": 100.0,
+        "geocoding_mode": "RAW - без нормализации"
+      },
+      "distance_analysis": {
+        "distances_calculated": 10,
+        "avg_distance": 2.017591977128416,
+        "min_distance": 0.8094091079800995,
+        "max_distance": 3.1695504384631703,
+        "within_1km": 2,
+        "within_3km": 6,
+        "within_5km": 10
+      },
+      "offers_with_distances": [
+        {
+          "offer_id": "319555826",
+          "offer_address_original": "Москва,ЮЗАО,р-н Обручевский,ул. Обручева,Вл23На карте",
+          "offer_area": 114.0,
+          "offer_price": 0,
+          "offer_type": "sale",
+          "offer_coords": {
+            "lon": 37.531424,
+            "lat": 55.657286
+          },
+          "distance_km": 1.0721323523171047,
+          "url": "https://www.cian.ru/sale/commercial/319555826/"
+        },
+        {
+          "offer_id": "313324729",
+          "offer_address_original": "Москва,ЮЗАО,р-н Черемушки,ул. Обручева,55АНа карте",
+          "offer_area": 344.0,
+          "offer_price": 0,
+          "offer_type": "sale",
+          "offer_coords": {
+            "lon": 37.560197,
+            "lat": 55.650729
+          },
+          "distance_km": 3.0170167266169496,
+          "url": "https://www.cian.ru/sale/commercial/313324729/"
+        },
+        {
+          "offer_id": "315787666",
+          "offer_address_original": "Москва,ЮЗАО,р-н Коньково,ул. Обручева,вл30На карте",
+          "offer_area": 107.0,
+          "offer_price": 0,
+          "offer_type": "sale",
+          "offer_coords": {
+            "lon": 37.525989,
+            "lat": 55.65628
+          },
+          "distance_km": 0.8094091079800995,
+          "url": "https://www.cian.ru/sale/commercial/315787666/"
+        },
+        {
+          "offer_id": "319510571",
+          "offer_address_original": "Москва,ЮЗАО,р-н Обручевский,ул. Обручева,23На карте",
+          "offer_area": 114.0,
+          "offer_price": 0,
+          "offer_type": "sale",
+          "offer_coords": {
+            "lon": 37.530139,
+            "lat": 55.657377
+          },
+          "distance_km": 0.9923922861701656,
+          "url": "https://www.cian.ru/sale/commercial/319510571/"
+        },
+        {
+          "offer_id": "319555836",
+          "offer_address_original": "Москва,ЮЗАО,р-н Обручевский,ул. Обручева,Вл23На карте",
+          "offer_area": 252.6,
+          "offer_price": 0,
+          "offer_type": "sale",
+          "offer_coords": {
+            "lon": 37.531424,
+            "lat": 55.657286
+          },
+          "distance_km": 1.0721323523171047,
+          "url": "https://www.cian.ru/sale/commercial/319555836/"
+        },
+        {
+          "offer_id": "319006880",
+          "offer_address_original": "Москва,ЮЗАО,р-н Коньково,ул. Обручева,52с3На карте",
+          "offer_area": 181.0,
+          "offer_price": 0,
+          "offer_type": "rent",
+          "offer_coords": {
+            "lon": 37.561068,
+            "lat": 55.648341
+          },
+          "distance_km": 3.1695504384631703,
+          "url": "https://www.cian.ru/rent/commercial/319006880/"
+        },
+        {
+          "offer_id": "319385674",
+          "offer_address_original": "Москва,ЮЗАО,р-н Коньково,ул. Обручева,52с3На карте",
+          "offer_area": 145.0,
+          "offer_price": 0,
+          "offer_type": "rent",
+          "offer_coords": {
+            "lon": 37.561068,
+            "lat": 55.648341
+          },
+          "distance_km": 3.1695504384631703,
+          "url": "https://www.cian.ru/rent/commercial/319385674/"
+        },
+        {
+          "offer_id": "319455643",
+          "offer_address_original": "Москва,ЮЗАО,р-н Коньково,ул. Обручева,52с3На карте",
+          "offer_area": 326.0,
+          "offer_price": 0,
+          "offer_type": "rent",
+          "offer_coords": {
+            "lon": 37.561068,
+            "lat": 55.648341
+          },
+          "distance_km": 3.1695504384631703,
+          "url": "https://www.cian.ru/rent/commercial/319455643/"
+        },
+        {
+          "offer_id": "318897950",
+          "offer_address_original": "Москва,ЮЗАО,р-н Коньково,ул. Обручева,36К1На карте",
+          "offer_area": 230.0,
+          "offer_price": 0,
+          "offer_type": "rent",
+          "offer_coords": {
+            "lon": 37.542356,
+            "lat": 55.653761
+          },
+          "distance_km": 1.8520928152466103,
+          "url": "https://www.cian.ru/rent/commercial/318897950/"
+        },
+        {
+          "offer_id": "319000274",
+          "offer_address_original": "Москва,ЮЗАО,р-н Коньково,ул. Обручева,36К1На карте",
+          "offer_area": 266.0,
+          "offer_price": 0,
+          "offer_type": "rent",
+          "offer_coords": {
+            "lon": 37.542356,
+            "lat": 55.653761
+          },
+          "distance_km": 1.8520928152466103,
+          "url": "https://www.cian.ru/rent/commercial/319000274/"
+        }
+      ],
+      "errors": [],
+      "success": true,
+      "end_time": "2025-07-11T21:48:35.197167"
+    },
+    {
+      "lot_id": "21000005000000025894_1",
+      "lot_name": "Продажа имущества, находящегося в собственности города Москвы, нежилые помещения по адресу: г. Москва, пер. 1-й Гончарный, д. 7, общей площадью 457,6 кв. м (Подвал № 0), кадастровые номера: 77:01:0002023:3495, 77:01:0002023:4708",
+      "lot_address_original": "г Москва, вн.тер.г. муниципальный округ Таганский, пер 1-й Гончарный, дом 7",
+      "lot_area": 457.6,
+      "lot_price": 34084000.0,
+      "lot_category": "Нежилые помещения",
+      "start_time": "2025-07-11T21:48:40.212301",
+      "lot_coordinates": {
+        "lon": 37.649552,
+        "lat": 55.740304
+      },
+      "lot_reverse_address": "Россия, Москва, 1-й Гончарный переулок, 7",
+      "district": "1-й Гончарный",
+      "search_filter": "region=4593",
+      "cian_parsing": {
+        "sale_offers_found": 24,
+        "rent_offers_found": 25,
+        "sale_offers_filtered": 3,
+        "rent_offers_filtered": 1,
+        "parsing_time": 691.9292190074921
+      },
+      "geocoding_results": {
+        "lot_geocoded": true,
+        "offers_geocoded": 4,
+        "offers_total": 4,
+        "geocoding_success_rate": 100.0,
+        "geocoding_mode": "RAW - без нормализации"
+      },
+      "distance_analysis": {
+        "distances_calculated": 4,
+        "avg_distance": 37.33005608740186,
+        "min_distance": 32.028875537527014,
+        "max_distance": 51.63759060512065,
+        "within_1km": 0,
+        "within_3km": 0,
+        "within_5km": 0
+      },
+      "offers_with_distances": [
+        {
+          "offer_id": "318900360",
+          "offer_address_original": "Московская область,Раменский муниципальный округ,Михайловская Слобода село,272На карте",
+          "offer_area": 746.0,
+          "offer_price": 0,
+          "offer_type": "sale",
+          "offer_coords": {
+            "lon": 38.066955,
+            "lat": 55.554898
+          },
+          "distance_km": 33.330763449872194,
+          "url": "https://www.cian.ru/sale/commercial/318900360/"
+        },
+        {
+          "offer_id": "312605943",
+          "offer_address_original": "Московская область,Раменский муниципальный округ,Зеленая Слобода селоНа карте",
+          "offer_area": 720.0,
+          "offer_price": 0,
+          "offer_type": "sale",
+          "offer_coords": {
+            "lon": 37.99765,
+            "lat": 55.526088
+          },
+          "distance_km": 32.322994757087585,
+          "url": "https://www.cian.ru/sale/commercial/312605943/"
+        },
+        {
+          "offer_id": "316384871",
+          "offer_address_original": "Московская область,Солнечногорск городской округ,Есипово индустриальный парк,6На карте",
+          "offer_area": 606.4,
+          "offer_price": 0,
+          "offer_type": "sale",
+          "offer_coords": {
+            "lon": 37.090019,
+            "lat": 56.082813
+          },
+          "distance_km": 51.63759060512065,
+          "url": "https://solnechnogorsk.cian.ru/sale/commercial/316384871/"
+        },
+        {
+          "offer_id": "312605989",
+          "offer_address_original": "Московская область,Домодедово городской округ,Заболотье деревня,ул. Весенняя,2На карте",
+          "offer_area": 853.0,
+          "offer_price": 0,
+          "offer_type": "rent",
+          "offer_coords": {
+            "lon": 37.677059,
+            "lat": 55.452681
+          },
+          "distance_km": 32.028875537527014,
+          "url": "https://domodedovo.cian.ru/rent/commercial/312605989/"
+        }
+      ],
+      "errors": [],
+      "success": true,
+      "end_time": "2025-07-11T22:00:24.674420"
+    },
+    {
+      "lot_id": "21000005000000025893_1",
+      "lot_name": "Продажа имущества, находящегося в собственности города Москвы, нежилое помещение по адресу: г. Москва, кв-л Капотня 2-й, д. 11, площадью 302,5 кв. м, подвал № 0, кадастровый номер: 77:04:0000000:5113, посредством публичного предложения",
+      "lot_address_original": "г Москва, вн.тер.г. муниципальный округ Капотня, кв-л Капотня 2-й, дом 11",
+      "lot_area": 302.5,
+      "lot_price": 7466000.0,
+      "lot_category": "Нежилые помещения",
+      "start_time": "2025-07-11T22:00:29.686621",
+      "lot_coordinates": {
+        "lon": 37.796858,
+        "lat": 55.640563
+      },
+      "lot_reverse_address": "Россия, Москва, район Капотня, 2-й квартал, 11",
+      "district": "Капотня",
+      "search_filter": "region=4593",
+      "cian_parsing": {
+        "sale_offers_found": 24,
+        "rent_offers_found": 25,
+        "sale_offers_filtered": 2,
+        "rent_offers_filtered": 0,
+        "parsing_time": 628.8243930339813
+      },
+      "geocoding_results": {
+        "lot_geocoded": true,
+        "offers_geocoded": 2,
+        "offers_total": 2,
+        "geocoding_success_rate": 100.0,
+        "geocoding_mode": "RAW - без нормализации"
+      },
+      "distance_analysis": {
+        "distances_calculated": 2,
+        "avg_distance": 31.52282223080784,
+        "min_distance": 30.883845274072403,
+        "max_distance": 32.161799187543274,
+        "within_1km": 0,
+        "within_3km": 0,
+        "within_5km": 0
+      },
+      "offers_with_distances": [
+        {
+          "offer_id": "317146773",
+          "offer_address_original": "Московская область,Мытищи,просп. Астрахова,14На карте",
+          "offer_area": 180.0,
+          "offer_price": 0,
+          "offer_type": "sale",
+          "offer_coords": {
+            "lon": 37.731021,
+            "lat": 55.927422
+          },
+          "distance_km": 32.161799187543274,
+          "url": "https://mytishchi.cian.ru/sale/commercial/317146773/"
+        },
+        {
+          "offer_id": "316041319",
+          "offer_address_original": "Московская область,Мытищи городской округ,Нагорное поселок,Датский квартал жилой комплекс,ул. Полковника Романова,13На карте",
+          "offer_area": 160.0,
+          "offer_price": 0,
+          "offer_type": "sale",
+          "offer_coords": {
+            "lon": 37.636931,
+            "lat": 55.903337
+          },
+          "distance_km": 30.883845274072403,
+          "url": "https://mytishchi.cian.ru/sale/commercial/316041319/"
+        }
+      ],
+      "errors": [],
+      "success": true,
+      "end_time": "2025-07-11T22:11:07.236616"
+    }
+  ],
+  "summary": {},
+  "errors": [],
+  "end_time": "2025-07-11T22:11:07.239050"
+}

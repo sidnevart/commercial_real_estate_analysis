@@ -27,3 +27,10 @@ telegram_notifications_enabled: true
 bot_max_concurrent_requests: 10  # Максимум одновременных запросов
 bot_rate_limit_delay: 0.1  # Задержка между сообщениями (секунды)
 telegram_notifications_enabled: true
+
+
+bot_max_concurrent_requests: 5  # Уменьшено для стабильности
+bot_rate_limit_delay: 0.5  # Увеличено для предотвращения rate limit
+bot_request_timeout: 15  # Таймаут запросов (секунды)
+bot_polling_timeout: 20  # Таймаут polling (секунды)
+bot_retry_attempts: 3  # Количество попыток при ошибках

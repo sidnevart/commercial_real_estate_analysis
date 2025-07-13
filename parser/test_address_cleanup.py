@@ -143,9 +143,7 @@ def standardize_address_format(address: str) -> str:
 
 def simplify_address_for_geocoding(address: str) -> str:
     """
-    Упрощает адрес до минимально необходимого для геокодирования:
-    - Область + Город + Улица/Объект + Дом
-    - Убирает все лишнее
+    ИСПРАВЛЕНО: Упрощает адрес БЕЗ потери улиц и районов
     """
     logger.info(f"🎯 УПРОЩЕНИЕ: '{address}'")
     
@@ -156,31 +154,24 @@ def simplify_address_for_geocoding(address: str) -> str:
     components = {
         'region': '',
         'city': '',
+        'district': '',
         'street_object': '',
         'house': ''
     }
     
     # Регион
-    region_patterns = [
-        r'(Московская область)',
-        r'(московская область)',
-        r'область (Московская)',
-    ]
-    
-    for pattern in region_patterns:
-        match = re.search(pattern, cleaned, re.IGNORECASE)
-        if match:
-            components['region'] = 'Московская область'
-            break
+    if 'московская область' in cleaned.lower():
+        components['region'] = 'Московская область'
+    elif 'москва' in cleaned.lower():
+        components['region'] = 'Москва'
     
     # Город/населенный пункт
     city_patterns = [
-        r'городской округ\s+([А-Яа-яё\-]+)',
         r'г\s+([А-Яа-яё\-]+)',
         r'город\s+([А-Яа-яё\-]+)',
+        r'городской округ\s+([А-Яа-яё\-]+)',
         r'пгт\s+([А-Яа-яё\s\-]+?)(?:,|$)',
         r'село\s+([А-Яа-яё\s\-]+?)(?:,|$)',
-        r'с\s+([А-Яа-яё\s\-]+?)(?:,|$)',
     ]
     
     for pattern in city_patterns:
@@ -189,51 +180,145 @@ def simplify_address_for_geocoding(address: str) -> str:
             components['city'] = match.group(1).strip()
             break
     
-    # Улица или специальный объект
-    street_object_patterns = [
-        r'ул\.?\s+([А-Яа-яё\s\-]+?)(?:,|\s+д|\s*$)',
-        r'улица\s+([А-Яа-яё\s\-]+?)(?:,|\s+д|\s*$)',
-        r'(Логистический Центр[^,]*)',
-        r'([А-Яа-яё\s]+(?:Центр|центр)[^,]*)',
-        r'тер\.?\s+([А-Яа-яё\s\-]+?)(?:,|\s*$)',
-        r'территория\s+([А-Яа-яё\s\-]+?)(?:,|\s*$)',
+    # РАСШИРЕННЫЕ ПАТТЕРНЫ для районов/микрорайонов/кварталов
+    district_patterns = [
+        r'муниципальный округ\s+([А-Яа-яё\s\-]+?)(?:,|$)',
+        r'([А-Яа-яё\s\-]+?)\s+район(?:,|$)',
+        r'район\s+([А-Яа-яё\s\-]+?)(?:,|$)',
+        r'р-н\s+([А-Яа-яё\s\-]+?)(?:,|$)',
+        r'мкр\.?\s+([А-Яа-яё\s\-]+?)(?:,|$)',
+        r'микрорайон\s+([А-Яа-яё\s\-]+?)(?:,|$)',
+        r'кв-л\s+([А-Яа-яё\s\-0-9]+?)(?:,|$)',  # "кв-л Капотня 2-й"
+        r'квартал\s+([А-Яа-яё\s\-0-9]+?)(?:,|$)',
+        # НОВЫЕ специальные паттерны
+        r'(Соколиная\s+гора)(?:,|$)',  # "Соколиная гора" как единое целое
+        r'(Соколиная\s+Гора)(?:,|$)',  # С заглавной
+        r'(Капотня\s+\d+-й)(?:,|$)',   # "Капотня 2-й"
+        r'(Капотня)(?:,|$)',            # Просто "Капотня"
+        r'(Перово)(?:,|$)',             # Просто "Перово"
     ]
     
-    for pattern in street_object_patterns:
+    for pattern in district_patterns:
         match = re.search(pattern, cleaned, re.IGNORECASE)
         if match:
-            components['street_object'] = match.group(1).strip()
+            district = match.group(1).strip()
+            # Очищаем от лишних слов
+            district = re.sub(r'^(муниципальный\s+округ\s+)', '', district, flags=re.IGNORECASE)
+            components['district'] = district
             break
     
-    # Номер дома
-    house_patterns = [
-        r'дом\s+(\d+[А-Яа-яёM]*)',
-        r'д\.?\s+(\d+[А-Яа-яёM]*)',
-        r',\s*(\d+[А-Яа-яёM]*)\s*$',
+    # РАСШИРЕННЫЕ ПАТТЕРНЫ для улиц/проспектов/переулков
+    street_patterns = [
+        r'ул\.?\s+([А-Яа-яё\s\-0-9]+?)(?:,|\s+д|\s*$)',
+        r'улица\s+([А-Яа-яё\s\-0-9]+?)(?:,|\s+д|\s*$)',
+        r'пер\.?\s+([А-Яа-яё\s\-0-9]+?)(?:,|\s+д|\s*$)',
+        r'переулок\s+([А-Яа-яё\s\-0-9]+?)(?:,|\s+д|\s*$)',
+        r'пр-т\.?\s+([А-Яа-яё\s\-0-9]+?)(?:,|\s+д|\s*$)',     # "пр-кт Будённого"
+        r'пр-кт\.?\s+([А-Яа-яё\s\-0-9]+?)(?:,|\s+д|\s*$)',    # НОВОЕ: "пр-кт Будённого"
+        r'проспект\s+([А-Яа-яё\s\-0-9]+?)(?:,|\s+д|\s*$)',
+        r'б-р\.?\s+([А-Яа-яё\s\-0-9]+?)(?:,|\s+д|\s*$)',
+        r'бульвар\s+([А-Яа-яё\s\-0-9]+?)(?:,|\s+д|\s*$)',
+        r'наб\.?\s+([А-Яа-яё\s\-0-9]+?)(?:,|\s+д|\s*$)',
+        r'набережная\s+([А-Яа-яё\s\-0-9]+?)(?:,|\s+д|\s*$)',
+        r'ш\.?\s+([А-Яа-яё\s\-0-9]+?)(?:,|\s+д|\s*$)',
+        r'шоссе\s+([А-Яа-яё\s\-0-9]+?)(?:,|\s+д|\s*$)',
+        # НОВОЕ: Обратный порядок (Будённого проспект)
+        r'([А-Яа-яё\s\-0-9]+?)\s+(?:улица|пер|переулок|пр-т|пр-кт|проспект|б-р|бульвар|наб|набережная|ш|шоссе)(?:,|\s+д|\s*$)',
     ]
     
-    for pattern in house_patterns:
+    for pattern in street_patterns:
         match = re.search(pattern, cleaned, re.IGNORECASE)
         if match:
-            components['house'] = match.group(1)
-            break
+            street = match.group(1).strip()
+            # КРИТИЧЕСКАЯ ПРОВЕРКА: это не номер дома
+            if not re.match(r'^\d+[а-яА-Я]*$', street) and len(street) > 2:
+                components['street_object'] = street
+                break
     
-    # Собираем упрощенный адрес
+    # Номер дома (ТОЛЬКО если есть улица или район!)
+    if components['street_object'] or components['district']:
+        house_patterns = [
+            r'дом\s+(\d+[А-Яа-яёM]*)',
+            r'д\.?\s+(\d+[А-Яа-яёM]*)',
+            r',\s*(\d+[А-Яа-яёM]*)\s*$',
+        ]
+        
+        for pattern in house_patterns:
+            match = re.search(pattern, cleaned, re.IGNORECASE)
+            if match:
+                components['house'] = match.group(1)
+                break
+    
+    # ИСПРАВЛЕННАЯ ЛОГИКА СБОРКИ - БЕЗ УПРОЩЕНИЯ ДО НОМЕРА ДОМА
     simplified_parts = []
     
+    # 1. Регион (если есть)
     if components['region']:
         simplified_parts.append(components['region'])
     
+    # 2. Город (если есть)
     if components['city']:
         simplified_parts.append(components['city'])
     
+    # 3. ПРИОРИТЕТ: Улица > Район > Город
     if components['street_object']:
-        simplified_parts.append(components['street_object'])
+        # УЛИЦА - самое локальное, добавляем её
+        street_with_type = components['street_object']
         
-    if components['house']:
-        simplified_parts.append(components['house'])
+        # Добавляем тип улицы если его нет
+        street_types = ['улица', 'проспект', 'переулок', 'бульвар', 'набережная', 'шоссе']
+        has_type = any(st in street_with_type.lower() for st in street_types)
+        
+        if not has_type:
+            # Определяем тип из исходного адреса
+            if any(marker in cleaned for marker in ['пр-т', 'пр-кт', 'проспект']):
+                street_with_type = f"проспект {street_with_type}"
+            elif any(marker in cleaned for marker in ['пер', 'переулок']):
+                street_with_type = f"переулок {street_with_type}"
+            else:
+                street_with_type = f"улица {street_with_type}"
+        
+        simplified_parts.append(street_with_type)
+        
+        # Добавляем номер дома если есть
+        if components['house']:
+            simplified_parts.append(f"дом {components['house']}")
+            
+    elif components['district']:
+        # РАЙОН - если нет улицы, используем район
+        simplified_parts.append(components['district'])
+        # НЕ добавляем номер дома без улицы!
+        
+    elif components['city'] and components['city'] != components['region']:
+        # ГОРОД - если нет ни улицы, ни района
+        simplified_parts.append(components['city'])
+        
+    else:
+        # Если нет значимых компонентов - возвращаем исходный
+        logger.warning(f"⚠️ Не удалось извлечь значимые компоненты из '{address}'")
+        return address
     
     simplified = ', '.join(simplified_parts)
+    
+    # КРИТИЧЕСКАЯ ПРОВЕРКА: НЕ ДОПУСКАЕМ упрощение до номера дома!
+    if (len(simplified_parts) == 1 and 
+        (simplified_parts[0].isdigit() or 
+         re.match(r'^\d+[а-яА-Я]*$', simplified_parts[0]) or
+         simplified_parts[0] in ['7', '11', '17'])):  # Конкретные проблемные случаи
+        
+        logger.error(f"❌ КРИТИЧЕСКАЯ ОШИБКА: упрощение до номера дома '{simplified_parts[0]}'!")
+        
+        # ПРИНУДИТЕЛЬНО возвращаем район или улицу
+        if components['district']:
+            simplified = f"{components['region']}, {components['district']}" if components['region'] else components['district']
+            logger.info(f"🔧 ИСПРАВЛЕНО на район: '{simplified}'")
+        elif components['street_object']:
+            simplified = f"{components['region']}, {components['street_object']}" if components['region'] else components['street_object']
+            logger.info(f"🔧 ИСПРАВЛЕНО на улицу: '{simplified}'")
+        else:
+            # Последний резерв - возвращаем исходный адрес
+            simplified = address
+            logger.info(f"🔧 ИСПРАВЛЕНО: возвращаем исходный адрес")
     
     logger.info(f"✅ УПРОЩЕН: '{simplified}'")
     return simplified

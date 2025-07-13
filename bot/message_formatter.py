@@ -6,6 +6,7 @@ from typing import List, Optional
 from core.models import Lot, Offer
 from datetime import datetime
 from pathlib import Path
+import json
 
 
 
@@ -67,13 +68,13 @@ class MessageFormatter:
         message += f"• *ГАП:* {monthly_gap:,.0f} ₽/мес\n"
         
         # 💰 КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: ДОХОДНОСТЬ - УМНОЖАЕМ НА 100 
-        annual_yield_percent = getattr(lot, 'annual_yield_percent', 0)
+        annual_yield_percent = getattr(lot, 'annual_yield_percent', 0)*100
         yield_display = annual_yield_percent # 0.7572 -> 75.72%
         message += f"• *Доходность:* {yield_display:.2f}%\n"
         
         # 💰 КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: КАПИТАЛИЗАЦИЯ - УМНОЖАЕМ НА 100
         capitalization_rub = getattr(lot, 'capitalization_rub', 0)
-        capitalization_percent = getattr(lot, 'capitalization_percent', 0)
+        capitalization_percent = getattr(lot, 'capitalization_percent', 0)*100
         cap_display = capitalization_percent  # 0.7570 -> 757.0%
         message += f"• *Капитализация:* {capitalization_rub:,.0f} ₽ ({cap_display:.2f}%)\n"
         

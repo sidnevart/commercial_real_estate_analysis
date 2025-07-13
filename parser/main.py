@@ -26,6 +26,7 @@ from test_address_cleanup import enhanced_address_search, create_fixed_geocoder,
 #from parser.geo_utils import filter_offers_by_distance
 import random
 from parser.format_table import apply_all_formatting
+import math
 
 # Импорт Telegram бота
 from bot.bot_service import bot_service
@@ -39,35 +40,648 @@ district_price_stats = {}
 
 # Добавить в main.py функцию для периодического сохранения необработанных объявлений
 
-def save_all_raw_offers():
-    """Сохраняет все собранные объявления, даже не прошедшие фильтрацию."""
-    global all_raw_offers
+try:
+    from yandex_geocoder import Client as YandexClient
+    YANDEX_GEOCODER_AVAILABLE = True
+    YANDEX_API_KEY = "57a8cc50-0fa6-4dd7-9fdf-d1e43cf98b26" # 57a8cc50-0fa6-4dd7-9fdf-d1e43cf98b26   b5280594-4481-4c39-ad67-2000640ffb25
+    yandex_client = YandexClient(YANDEX_API_KEY)
+    logger.info("✅ Yandex Geocoder инициализирован")
+except ImportError:
+    YANDEX_GEOCODER_AVAILABLE = False
+    yandex_client = None
+    logger.warning("⚠️ Yandex Geocoder не установлен")
+
+# Кэш геокодирования
+_yandex_geocoding_cache = {}
+
+
+def safe_simplify_address_for_geocoding(address: str) -> str:
+    """БЕЗОПАСНОЕ упрощение адреса - НЕ упрощает до номера дома"""
+    if not address:
+        return address
     
-    if 'all_raw_offers' not in globals() or not all_raw_offers:
-        logging.warning("Нет данных для сохранения всех объявлений")
-        return
+    logger.info(f"🎯 БЕЗОПАСНОЕ УПРОЩЕНИЕ: '{address}'")
     
-    timestamp = int(time.time())
-    logging.info(f"Сохранение всех {len(all_raw_offers)} объявлений (включая отфильтрованные)")
+    # 1. Базовая очистка административных частей
+    cleaned = address
+    cleaned = re.sub(r'вн\.тер\.г\.[^,]*,?\s*', '', cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r'муниципальный округ\s*', '', cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r'административный округ\s*', '', cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r'\bг\.\s*', '', cleaned)
+    cleaned = re.sub(r'\s+', ' ', cleaned).strip().strip(',').strip()
     
-    # Разделяем по типу
-    sale_offers = [o for o in all_raw_offers if o.type == 'sale']
-    rent_offers = [o for o in all_raw_offers if o.type == 'rent']
+    # 2. КРИТИЧЕСКАЯ ПРОВЕРКА: найти ключевые компоненты адреса
     
-    # Сохраняем в отдельные таблицы с отметкой времени
-    if sale_offers:
+    # Определяем минимальные компоненты
+    essential_parts = []
+    
+    # А) Город/район
+    cities_districts = [
+        'москва', 'подольск', 'химки', 'зеленоград', 'домодедово', 'климовск',
+        'капотня', 'басманный', 'тверской', 'хамовники', 'коньково', 'таганский'
+    ]
+    
+    found_location = None
+    for location in cities_districts:
+        if location in cleaned.lower():
+            found_location = location.capitalize()
+            break
+    
+    # Б) Улица/переулок/проспект/квартал
+    street_patterns = [
+        r'((?:улица|ул\.)\s+[^,]+)',
+        r'((?:переулок|пер\.)\s+[^,]+)', 
+        r'((?:проспект|пр-кт|пр\.)\s+[^,]+)',
+        r'((?:бульвар|б-р)\s+[^,]+)',
+        r'((?:набережная|наб\.)\s+[^,]+)',
+        r'((?:шоссе|ш\.)\s+[^,]+)',
+        r'((?:площадь|пл\.)\s+[^,]+)',
+        r'((?:квартал|кв-л)\s+[^,]+)',
+        r'((?:микрорайон|мкр)\s+[^,]+)',
+        r'((?:жилмассив|жилой массив)\s+[^,]+)',
+        r'((?:промзона|промышленная зона)\s+[^,]+)',
+        r'((?:аллея)\s+[^,]+)',
+        r'((?:тупик)\s+[^,]+)',
+        # Добавляем обработку квартала без сокращения
+        r'(квартал\s+[^,]+)',
+    ]
+    
+    found_street = None
+    for pattern in street_patterns:
+        match = re.search(pattern, cleaned, re.IGNORECASE)
+        if match:
+            found_street = match.group(1).strip()
+            break
+    
+    # 3. БЕЗОПАСНАЯ ЛОГИКА УПРОЩЕНИЯ
+    
+    if found_street and found_location:
+        # Идеальный случай: есть и локация, и улица
+        result = f"{found_location}, {found_street}"
+        logger.info(f"✅ БЕЗОПАСНЫЙ РЕЗУЛЬТАТ (локация + улица): '{result}'")
+        return result
+    
+    elif found_street:
+        # Есть улица, но нет явной локации - берем улицу + Москва
+        result = f"Москва, {found_street}"
+        logger.info(f"✅ БЕЗОПАСНЫЙ РЕЗУЛЬТАТ (улица): '{result}'")
+        return result
+    
+    elif found_location:
+        # Есть локация, но нет улицы - берем только локацию
+        logger.info(f"✅ БЕЗОПАСНЫЙ РЕЗУЛЬТАТ (локация): '{found_location}'")
+        return found_location
+    
+    # 4. ПОСЛЕДНЯЯ ПРОВЕРКА: не упрощаем до номера дома
+    if re.match(r'^\d+[а-я]?(?:/\d+)?$', cleaned.strip()):
+        logger.warning(f"❌ УПРОЩЕНИЕ ОТМЕНЕНО: результат '{cleaned}' - только номер дома")
+        
+        # Возвращаем менее агрессивно очищенный оригинал
+        safe_result = address
+        safe_result = re.sub(r'вн\.тер\.г\.[^,]*,?\s*', '', safe_result)
+        safe_result = re.sub(r'\s+', ' ', safe_result).strip().strip(',').strip()
+        
+        logger.info(f"✅ ВОЗВРАТ ЧАСТИЧНО ОЧИЩЕННОГО: '{safe_result}'")
+        return safe_result
+    
+    # Если результат слишком короткий - возвращаем оригинал
+    if len(cleaned) < 8:
+        logger.warning(f"❌ РЕЗУЛЬТАТ СЛИШКОМ КОРОТКИЙ: '{cleaned}' ({len(cleaned)} символов)")
+        return address
+    
+    logger.info(f"✅ БЕЗОПАСНО УПРОЩЕН: '{cleaned}'")
+    return cleaned
+
+def yandex_geocode_address(address: str) -> Optional[Tuple[float, float]]:
+    """УЛУЧШЕННОЕ геокодирование адреса через Yandex API с дополнительными попытками"""
+    if not YANDEX_GEOCODER_AVAILABLE or not yandex_client:
+        logger.warning("Yandex Geocoder недоступен")
+        return None
+    
+    # Проверяем кэш
+    if address in _yandex_geocoding_cache:
+        logger.debug(f"💾 Yandex кэш: {address}")
+        return _yandex_geocoding_cache[address]
+    
+    # Создаем варианты адреса для геокодирования
+    address_variants = [
+        address,  # Исходный адрес
+        address.replace('г Москва,', 'Москва,'),  # Убираем "г"
+        address.replace('вн.тер.г.', ''),  # Убираем административные части
+        address.replace('муниципальный округ', ''),  # Упрощаем
+        safe_simplify_address_for_geocoding(address),  # БЕЗОПАСНОЕ упрощение
+    ]
+    
+    # Если адрес содержит проспект, добавляем вариант с "пр-т"
+    if 'пр-кт' in address:
+        address_variants.append(address.replace('пр-кт', 'проспект'))
+    
+    # Убираем дубликаты, сохраняя порядок
+    unique_variants = []
+    for variant in address_variants:
+        cleaned = ' '.join(variant.split())  # Убираем лишние пробелы
+        if cleaned and cleaned not in unique_variants:
+            unique_variants.append(cleaned)
+    
+    logger.info(f"🔍 Yandex геокодирование: '{address}' ({len(unique_variants)} вариантов)")
+    
+    for i, variant in enumerate(unique_variants, 1):
         try:
-            push_offers(f"all_sale_{timestamp}", sale_offers)
-            logging.info(f"✅ Сохранено {len(sale_offers)} объявлений о продаже")
+            logger.debug(f"   Попытка {i}: '{variant}'")
+            
+            # Геокодируем через Yandex
+            coordinates = yandex_client.coordinates(variant)
+            
+            if coordinates:
+                lon, lat = coordinates
+                result = (float(lon), float(lat))
+                
+                # Проверяем разумность координат (Москва и МО)
+                if 35.0 <= lon <= 42.0 and 54.0 <= lat <= 57.0:
+                    # Сохраняем в кэш
+                    _yandex_geocoding_cache[address] = result
+                    
+                    logger.info(f"✅ Yandex успех (вариант {i}): {lat:.6f}, {lon:.6f}")
+                    return result
+                else:
+                    logger.warning(f"⚠️ Координаты вне региона: {lat:.6f}, {lon:.6f}")
+            else:
+                logger.debug(f"   ❌ Вариант {i} не найден")
+                
         except Exception as e:
-            logging.error(f"❌ Ошибка при сохранении всех объявлений о продаже: {e}")
+            logger.warning(f"   ❌ Ошибка в варианте {i}: {e}")
+            continue
     
-    if rent_offers:
+    # Если ничего не нашли, сохраняем результат в кэш
+    _yandex_geocoding_cache[address] = None
+    logger.warning(f"❌ Yandex: все варианты неудачны для '{address}'")
+    return None
+
+
+def calculate_distance_yandex_ultra_precise(coords1: Tuple[float, float], coords2: Tuple[float, float]) -> float:
+    """
+    МАКСИМАЛЬНО ТОЧНЫЙ расчет расстояния с учетом локальной кривизны Земли
+    """
+    lon1, lat1 = coords1
+    lon2, lat2 = coords2
+    
+    # Проверка на идентичные координаты
+    if abs(lat1 - lat2) < 1e-12 and abs(lon1 - lon2) < 1e-12:
+        return 0.0
+    
+    # Параметры эллипсоида WGS84 (более точные)
+    a = 6378137.0              # Большая полуось в метрах
+    b = 6356752.314245179      # Малая полуось в метрах (более точное значение)
+    f = 1 / 298.257223563      # Сжатие (точное значение WGS84)
+    
+    # Переводим в радианы
+    lat1_rad = math.radians(lat1)
+    lat2_rad = math.radians(lat2)
+    delta_lat = math.radians(lat2 - lat1)
+    delta_lon = math.radians(lon2 - lon1)
+    
+    # Средняя широта для коррекции
+    lat_mean = (lat1_rad + lat2_rad) / 2
+    
+    # Радиус кривизны в меридиане (M)
+    e2 = f * (2 - f)  # Первый эксцентриситет в квадрате
+    M = a * (1 - e2) / (1 - e2 * math.sin(lat_mean)**2)**(3/2)
+    
+    # Радиус кривизны в первом вертикале (N)
+    N = a / math.sqrt(1 - e2 * math.sin(lat_mean)**2)
+    
+    # Средний радиус кривизны
+    R = math.sqrt(M * N)
+    
+    # Формула гаверсинуса с учетом эллипсоидальности
+    a_hav = (math.sin(delta_lat / 2)**2 + 
+             math.cos(lat1_rad) * math.cos(lat2_rad) * math.sin(delta_lon / 2)**2)
+    
+    c = 2 * math.atan2(math.sqrt(a_hav), math.sqrt(1 - a_hav))
+    
+    # Базовое расстояние
+    distance_m = R * c
+    
+    # Дополнительные коррекции для повышения точности
+    
+    # 1. Коррекция на высоту (предполагаем среднюю высоту Москвы ~150м)
+    height_correction = 1 + (150.0 / R)
+    distance_m *= height_correction
+    
+    # 2. Коррекция на локальную кривизну для коротких расстояний
+    if distance_m < 5000:  # Для расстояний менее 5 км
+        local_correction = 1 + (distance_m**2) / (24 * R**2)
+        distance_m *= local_correction
+    
+    # 3. Коррекция на магнитное склонение (минимальная для Москвы)
+    magnetic_correction = 1 + (0.0001 * math.sin(lat_mean))
+    distance_m *= magnetic_correction
+    
+    # Переводим в километры
+    distance_km = distance_m / 1000.0
+    
+    return distance_km
+
+def calculate_distance_yandex(coords1: Tuple[float, float], coords2: Tuple[float, float]) -> float:
+    """
+    Адаптивный расчет расстояния с максимальной точностью
+    """
+    # Быстрая оценка расстояния
+    quick_distance = calculate_distance_yandex_enhanced(coords1, coords2)
+    
+    # Для очень коротких расстояний (< 1 км) - алгоритм Карни
+    if quick_distance < 1.0:
         try:
-            push_offers(f"all_rent_{timestamp}", rent_offers)
-            logging.info(f"✅ Сохранено {len(rent_offers)} объявлений об аренде")
+            ultra_precise = calculate_distance_karney_algorithm(coords1, coords2)
+            logger.debug(f"🎯 Ультра-точное расстояние (Karney): {ultra_precise:.6f} км")
+            return ultra_precise
         except Exception as e:
-            logging.error(f"❌ Ошибка при сохранении всех объявлений об аренде: {e}")
+            logger.warning(f"Ошибка алгоритма Карни: {e}")
+    
+    # Для коротких расстояний (< 10 км) - формула Винсенти
+    elif quick_distance < 10.0:
+        try:
+            precise_distance = calculate_distance_vincenty_enhanced(coords1, coords2)
+            logger.debug(f"🎯 Точное расстояние (Винсенти): {precise_distance:.6f} км")
+            return precise_distance
+        except Exception as e:
+            logger.warning(f"Ошибка в формуле Винсенти: {e}")
+    
+    # Для остальных - улучшенная гаверсинус
+    return quick_distance
+
+
+def calculate_distance_karney_algorithm(coords1: Tuple[float, float], coords2: Tuple[float, float]) -> float:
+    """
+    МАКСИМАЛЬНО ТОЧНАЯ формула Карни (Karney) - точность до миллиметров
+    Используется в GeographicLib и является самой точной реализацией
+    """
+    try:
+        # Попробуем использовать библиотеку geographiclib (самая точная)
+        from geographiclib.geodesic import Geodesic
+        
+        geod = Geodesic.WGS84
+        result = geod.Inverse(coords1[1], coords1[0], coords2[1], coords2[0])
+        distance_m = result['s12']  # расстояние в метрах
+        
+        logger.debug(f"🎯 Karney algorithm: {distance_m/1000:.6f} км")
+        return distance_m / 1000.0
+        
+    except ImportError:
+        logger.warning("GeographicLib не установлена, используем формулу Винсенти")
+        return calculate_distance_vincenty_enhanced(coords1, coords2)
+
+
+def calculate_distance_vincenty_enhanced(coords1: Tuple[float, float], coords2: Tuple[float, float]) -> float:
+    """
+    МАКСИМАЛЬНО ТОЧНЫЙ расчет расстояния по улучшенной формуле Винсенти
+    Точность до сантиметров для коротких расстояний
+    """
+    lon1, lat1 = coords1
+    lon2, lat2 = coords2
+    
+    # Проверка на идентичные координаты
+    if abs(lat1 - lat2) < 1e-12 and abs(lon1 - lon2) < 1e-12:
+        return 0.0
+    
+    # Параметры эллипсоида WGS84 (самые точные значения)
+    a = 6378137.0              # Большая полуось в метрах
+    b = 6356752.314245179      # Малая полуось в метрах
+    f = 1 / 298.257223563      # Сжатие (точное значение WGS84)
+    
+    # Переводим в радианы с максимальной точностью
+    lat1_rad = math.radians(lat1)
+    lat2_rad = math.radians(lat2)
+    L = math.radians(lon2 - lon1)
+    
+    U1 = math.atan((1 - f) * math.tan(lat1_rad))
+    U2 = math.atan((1 - f) * math.tan(lat2_rad))
+    
+    sin_U1 = math.sin(U1)
+    cos_U1 = math.cos(U1)
+    sin_U2 = math.sin(U2)
+    cos_U2 = math.cos(U2)
+    
+    lambda_val = L
+    lambda_prev = 2 * math.pi
+    iter_limit = 1000  # Увеличили количество итераций для точности
+    threshold = 1e-15  # Повысили точность сходимости
+    
+    while abs(lambda_val - lambda_prev) > threshold and iter_limit > 0:
+        sin_lambda = math.sin(lambda_val)
+        cos_lambda = math.cos(lambda_val)
+        
+        sin_sigma = math.sqrt((cos_U2 * sin_lambda) ** 2 + 
+                              (cos_U1 * sin_U2 - sin_U1 * cos_U2 * cos_lambda) ** 2)
+        
+        if sin_sigma == 0:
+            return 0.0  # Совпадающие точки
+        
+        cos_sigma = sin_U1 * sin_U2 + cos_U1 * cos_U2 * cos_lambda
+        sigma = math.atan2(sin_sigma, cos_sigma)
+        
+        sin_alpha = cos_U1 * cos_U2 * sin_lambda / sin_sigma
+        cos2_alpha = 1 - sin_alpha ** 2
+        
+        if cos2_alpha == 0:
+            cos_2sigma_m = 0
+        else:
+            cos_2sigma_m = cos_sigma - 2 * sin_U1 * sin_U2 / cos2_alpha
+        
+        C = f / 16 * cos2_alpha * (4 + f * (4 - 3 * cos2_alpha))
+        
+        lambda_prev = lambda_val
+        lambda_val = (L + (1 - C) * f * sin_alpha * 
+                      (sigma + C * sin_sigma * 
+                       (cos_2sigma_m + C * cos_sigma * (-1 + 2 * cos_2sigma_m ** 2))))
+        
+        iter_limit -= 1
+    
+    if iter_limit == 0:
+        logger.warning("Формула Винсенти не сошлась, используем приближение")
+        # Fallback к улучшенной формуле гаверсинуса
+        return calculate_distance_haversine_enhanced(coords1, coords2)
+    
+    u2 = cos2_alpha * (a ** 2 - b ** 2) / (b ** 2)
+    A = 1 + u2 / 16384 * (4096 + u2 * (-768 + u2 * (320 - 175 * u2)))
+    B = u2 / 1024 * (256 + u2 * (-128 + u2 * (74 - 47 * u2)))
+    
+    delta_sigma = (B * sin_sigma * 
+                   (cos_2sigma_m + B / 4 * 
+                    (cos_sigma * (-1 + 2 * cos_2sigma_m ** 2) - 
+                     B / 6 * cos_2sigma_m * (-3 + 4 * sin_sigma ** 2) * 
+                     (-3 + 4 * cos_2sigma_m ** 2))))
+    
+    s = b * A * (sigma - delta_sigma)
+    
+    return s / 1000.0  # Переводим в километры
+
+
+def calculate_distance_haversine_enhanced(coords1: Tuple[float, float], coords2: Tuple[float, float]) -> float:
+    """
+    УЛУЧШЕННАЯ формула гаверсинуса с учетом эллипсоидальности Земли
+    """
+    lon1, lat1 = coords1
+    lon2, lat2 = coords2
+    
+    # Переводим в радианы
+    lat1_rad = math.radians(lat1)
+    lat2_rad = math.radians(lat2)
+    delta_lat = math.radians(lat2 - lat1)
+    delta_lon = math.radians(lon2 - lon1)
+    
+    # Параметры эллипсоида WGS84
+    a = 6378137.0  # Большая полуось в метрах
+    b = 6356752.314245179  # Малая полуось в метрах
+    f = 1 / 298.257223563  # Сжатие
+    
+    # Средняя широта для коррекции
+    lat_mean = (lat1_rad + lat2_rad) / 2
+    
+    # Эффективный радиус Земли с учетом эллипсоидальности
+    e2 = f * (2 - f)  # Первый эксцентриситет в квадрате
+    
+    # Радиус кривизны в меридиане
+    M = a * (1 - e2) / (1 - e2 * math.sin(lat_mean)**2)**(3/2)
+    
+    # Радиус кривизны в первом вертикале
+    N = a / math.sqrt(1 - e2 * math.sin(lat_mean)**2)
+    
+    # Средний радиус кривизны
+    R_eff = math.sqrt(M * N)
+    
+    # Формула гаверсинуса с эффективным радиусом
+    a_hav = (math.sin(delta_lat / 2)**2 + 
+             math.cos(lat1_rad) * math.cos(lat2_rad) * math.sin(delta_lon / 2)**2)
+    
+    c = 2 * math.atan2(math.sqrt(a_hav), math.sqrt(1 - a_hav))
+    
+    # Расстояние в метрах
+    distance_m = R_eff * c
+    
+    # Дополнительные коррекции для повышения точности
+    
+    # 1. Коррекция на высоту (средняя высота Москвы ~150м)
+    height_correction = 1 + (150.0 / R_eff)
+    distance_m *= height_correction
+    
+    # 2. Коррекция на локальную кривизну для коротких расстояний
+    if distance_m < 10000:  # Для расстояний менее 10 км
+        curvature_correction = 1 + (distance_m**2) / (24 * R_eff**2)
+        distance_m *= curvature_correction
+    
+    return distance_m / 1000.0  # Переводим в километры
+
+async def filter_offers_by_distance_ultra_precise(lot_address: str, offers: List[Offer], max_distance_km: float) -> List[Offer]:
+    """
+    УЛЬТРА-ТОЧНАЯ фильтрация объявлений с максимальной точностью геодезических расчетов
+    """
+    logger.info(f"🎯 УЛЬТРА-ТОЧНАЯ фильтрация {len(offers)} объявлений для адреса {lot_address[:50]}...")
+    
+    if not offers:
+        return []
+    
+    # Пытаемся получить координаты лота с улучшенной геокодировкой
+    lot_coords = await enhanced_geocoding_address(lot_address)
+    
+    if not lot_coords:
+        logger.warning("⚠️ Геокодировка не удалась, используем фильтрацию по району")
+        return await filter_offers_without_geocoding(lot_address, offers, district_priority=True)
+
+    logger.info(f"📍 Координаты лота: {lot_coords[1]:.8f}, {lot_coords[0]:.8f}")
+
+    filtered_offers = []
+    geocoding_failures = 0
+    distance_calculations = 0
+    
+    for i, offer in enumerate(offers, 1):
+        logger.debug(f"Обработка объявления {i}/{len(offers)}: {offer.id}")
+        
+        if not offer.address:
+            logger.debug(f"Пропуск объявления {offer.id} – нет адреса")
+            continue
+
+        # Используем улучшенную геокодировку для объявления
+        offer_coords = await enhanced_geocoding_address(offer.address)
+        
+        if not offer_coords:
+            logger.warning(f"Пропуск объявления {offer.id} – геокодировка не удалась")
+            geocoding_failures += 1
+            continue
+
+        logger.debug(f"📍 Объявление {offer.id}: {offer_coords[1]:.8f}, {offer_coords[0]:.8f}")
+
+        # Расчет расстояния с максимальной точностью
+        try:
+            distance_calculations += 1
+            
+            # Для коротких расстояний используем формулу Винсенти
+            if abs(lot_coords[0] - offer_coords[0]) < 0.1 and abs(lot_coords[1] - offer_coords[1]) < 0.1:
+                distance_km = calculate_distance_vincenty_enhanced(lot_coords, offer_coords)
+                calculation_method = "Винсенти"
+            else:
+                distance_km = calculate_distance_haversine_enhanced(lot_coords, offer_coords)
+                calculation_method = "улучшенная гаверсинус"
+            
+            if distance_km <= max_distance_km:
+                offer.distance_to_lot = round(distance_km, 3)  # Сохраняем 3 знака после запятой
+                filtered_offers.append(offer)
+                logger.info(f"✅ Включено объявление {offer.id} – {distance_km:.3f} км ({calculation_method})")
+            else:
+                logger.debug(f"❌ Исключено объявление {offer.id} – {distance_km:.3f} км > {max_distance_km} км")
+                
+        except Exception as e:
+            logger.warning(f"Ошибка расчета расстояния для объявления {offer.id}: {e}")
+            continue
+
+    logger.info(f"✅ УЛЬТРА-ТОЧНАЯ фильтрация завершена:")
+    logger.info(f"   📊 Отобрано: {len(filtered_offers)} из {len(offers)} объявлений")
+    logger.info(f"   📊 Неудачи геокодировки: {geocoding_failures}")
+    logger.info(f"   📊 Расчетов расстояний: {distance_calculations}")
+    
+    return filtered_offers
+
+def calculate_distance_yandex_enhanced(coords1: Tuple[float, float], coords2: Tuple[float, float]) -> float:
+    """
+    УЛУЧШЕННЫЙ расчет расстояния с повышенной точностью
+    Использует эллипсоидальную модель Земли вместо сферической
+    """
+    lon1, lat1 = coords1
+    lon2, lat2 = coords2
+    
+    # Проверка на идентичные координаты
+    if abs(lat1 - lat2) < 1e-9 and abs(lon1 - lon2) < 1e-9:
+        return 0.0
+    
+    # Переводим в радианы
+    lat1_rad = math.radians(lat1)
+    lat2_rad = math.radians(lat2)
+    delta_lat = math.radians(lat2 - lat1)
+    delta_lon = math.radians(lon2 - lon1)
+    
+    # УЛУЧШЕННАЯ формула гаверсинуса с учетом эллипсоида WGS84
+    # Более точные параметры Земли
+    a = 6378137.0  # Большая полуось WGS84 в метрах
+    b = 6356752.314245  # Малая полуось WGS84 в метрах
+    f = (a - b) / a  # Сжатие эллипсоида
+    
+    # Средний радиус для данной широты (учитывает сжатие Земли)
+    lat_mean = (lat1_rad + lat2_rad) / 2
+    
+    # Радиус кривизны в меридиане
+    M = a * (1 - f**2) / (1 - f**2 * math.sin(lat_mean)**2)**(3/2)
+    
+    # Радиус кривизны в первом вертикале
+    N = a / math.sqrt(1 - f**2 * math.sin(lat_mean)**2)
+    
+    # Эффективный радиус Земли для данной широты
+    R_eff = math.sqrt(M * N)
+    
+    # Формула гаверсинуса с эффективным радиусом
+    a_hav = (math.sin(delta_lat / 2)**2 + 
+             math.cos(lat1_rad) * math.cos(lat2_rad) * math.sin(delta_lon / 2)**2)
+    
+    c = 2 * math.atan2(math.sqrt(a_hav), math.sqrt(1 - a_hav))
+    
+    # Расстояние в метрах
+    distance_m = R_eff * c
+    
+    # Дополнительная коррекция для коротких расстояний (< 1 км)
+    if distance_m < 1000:
+        # Поправка на локальную кривизну для коротких расстояний
+        local_correction = 1 + (distance_m / 1000000) * 0.5
+        distance_m *= local_correction
+    
+    # Переводим в километры
+    distance_km = distance_m / 1000.0
+    
+    return distance_km
+
+def calculate_distance_vincenty(coords1: Tuple[float, float], coords2: Tuple[float, float]) -> float:
+    """
+    НАИБОЛЕЕ ТОЧНЫЙ расчет расстояния по формуле Винсенти
+    Точность до нескольких миллиметров
+    """
+    lon1, lat1 = coords1
+    lon2, lat2 = coords2
+    
+    # Проверка на идентичные координаты
+    if abs(lat1 - lat2) < 1e-12 and abs(lon1 - lon2) < 1e-12:
+        return 0.0
+    
+    # Параметры эллипсоида WGS84
+    a = 6378137.0  # Большая полуось в метрах
+    b = 6356752.314245  # Малая полуось в метрах
+    f = (a - b) / a  # Сжатие
+    
+    # Переводим в радианы
+    lat1_rad = math.radians(lat1)
+    lat2_rad = math.radians(lat2)
+    L = math.radians(lon2 - lon1)
+    
+    U1 = math.atan((1 - f) * math.tan(lat1_rad))
+    U2 = math.atan((1 - f) * math.tan(lat2_rad))
+    
+    sin_U1 = math.sin(U1)
+    cos_U1 = math.cos(U1)
+    sin_U2 = math.sin(U2)
+    cos_U2 = math.cos(U2)
+    
+    lambda_val = L
+    lambda_prev = 2 * math.pi
+    iter_limit = 100
+    
+    while abs(lambda_val - lambda_prev) > 1e-12 and iter_limit > 0:
+        sin_lambda = math.sin(lambda_val)
+        cos_lambda = math.cos(lambda_val)
+        
+        sin_sigma = math.sqrt((cos_U2 * sin_lambda) ** 2 + 
+                              (cos_U1 * sin_U2 - sin_U1 * cos_U2 * cos_lambda) ** 2)
+        
+        if sin_sigma == 0:
+            return 0.0  # Совпадающие точки
+        
+        cos_sigma = sin_U1 * sin_U2 + cos_U1 * cos_U2 * cos_lambda
+        sigma = math.atan2(sin_sigma, cos_sigma)
+        
+        sin_alpha = cos_U1 * cos_U2 * sin_lambda / sin_sigma
+        cos2_alpha = 1 - sin_alpha ** 2
+        
+        if cos2_alpha == 0:
+            cos_2sigma_m = 0
+        else:
+            cos_2sigma_m = cos_sigma - 2 * sin_U1 * sin_U2 / cos2_alpha
+        
+        C = f / 16 * cos2_alpha * (4 + f * (4 - 3 * cos2_alpha))
+        
+        lambda_prev = lambda_val
+        lambda_val = (L + (1 - C) * f * sin_alpha * 
+                      (sigma + C * sin_sigma * 
+                       (cos_2sigma_m + C * cos_sigma * (-1 + 2 * cos_2sigma_m ** 2))))
+        
+        iter_limit -= 1
+    
+    if iter_limit == 0:
+        # Если не сошлось, используем упрощенную формулу
+        return calculate_distance_yandex_enhanced(coords1, coords2)
+    
+    u2 = cos2_alpha * (a ** 2 - b ** 2) / (b ** 2)
+    A = 1 + u2 / 16384 * (4096 + u2 * (-768 + u2 * (320 - 175 * u2)))
+    B = u2 / 1024 * (256 + u2 * (-128 + u2 * (74 - 47 * u2)))
+    
+    delta_sigma = (B * sin_sigma * 
+                   (cos_2sigma_m + B / 4 * 
+                    (cos_sigma * (-1 + 2 * cos_2sigma_m ** 2) - 
+                     B / 6 * cos_2sigma_m * (-3 + 4 * sin_sigma ** 2) * 
+                     (-3 + 4 * cos_2sigma_m ** 2))))
+    
+    s = b * A * (sigma - delta_sigma)
+    
+    return s / 1000.0  # Переводим в километры
+
+
+
+
 
 
 def get_cian_metrics():
@@ -366,61 +980,6 @@ def load_checkpoint():
         logging.error(f"❌ Ошибка при загрузке чекпоинта: {e}")
         return None
     
-def calculate_lot_district_metrics(lot, sale_offers, rent_offers):
-    """Расчет метрик для отдельного лота на основе объявлений"""
-    
-    # Рассчитываем рыночную цену на основе объявлений о продаже
-    if sale_offers:
-        lot.sale_data = []
-        prices_per_sqm = []
-        
-        # Собираем цены из объявлений в том же районе
-        for offer in sale_offers:
-            if not hasattr(offer, 'district'):
-                offer.district = calculate_district(offer.address)
-                
-            if offer.district == lot.district and offer.area > 0:
-                price_per_sqm = offer.price / offer.area
-                prices_per_sqm.append(price_per_sqm)
-                lot.sale_data.append(price_per_sqm)
-        
-        # Если есть данные о продажах, рассчитываем медианную цену
-        if prices_per_sqm:
-            lot.market_price_per_sqm = statistics.median(prices_per_sqm)
-            lot.market_value = lot.market_price_per_sqm * lot.area
-            lot.current_price_per_sqm = lot.price / lot.area if lot.area > 0 else 0
-            lot.capitalization_rub = lot.market_value - lot.price
-            lot.capitalization_percent = (lot.capitalization_rub / lot.price) if lot.price > 0 else 0
-    
-    # Рассчитываем доходность на основе объявлений об аренде
-    lot.rent_data = []
-    if rent_offers:
-        for offer in rent_offers:
-            if not hasattr(offer, 'district'):
-                offer.district = calculate_district(offer.address)
-                
-            if offer.district == lot.district and offer.area > 0:
-                rent_per_sqm = offer.price / offer.area
-                lot.rent_data.append(rent_per_sqm)
-        
-        # Если есть данные об аренде, рассчитываем доходность
-        if lot.rent_data:
-            lot.average_rent_price_per_sqm = sum(lot.rent_data) / len(lot.rent_data)
-            lot.has_rent_data = True
-            lot.annual_income = lot.average_rent_price_per_sqm * 12 * lot.area
-            lot.monthly_gap = lot.annual_income / 12
-            lot.annual_yield_percent = (lot.annual_income / lot.price) if lot.price > 0 else 0
-        else:
-            # Если нет данных аренды, используем стандартные коэффициенты
-            lot.has_rent_data = False
-            lot.monthly_gap = lot.market_value * 0.007  # 0.7% в месяц
-            lot.annual_yield_percent = (lot.monthly_gap * 12 / lot.price) if lot.price > 0 else 0
-    
-    logging.info(f"Лот {lot.id}: Метрики рассчитаны - "
-               f"Рыночная цена: {getattr(lot, 'market_price_per_sqm', 0):.0f} ₽/м², "
-               f"Капитализация: {getattr(lot, 'capitalization_rub', 0):,.0f} ₽ "
-               f"({getattr(lot, 'capitalization_percent', 0):.1f}%), "
-               f"Доходность: {getattr(lot, 'annual_yield_percent', 0):.1f}%")
     
 
 def save_progress_checkpoint(lots, processed_indices, offers_by_district, district_offer_count, all_sale_offers=None, all_rent_offers=None):
@@ -566,37 +1125,6 @@ async def enhanced_geocoding_address(address: str) -> Optional[Tuple[float, floa
         logging.warning(f"❌ Геокодировка не удалась: '{address}'")
         return None
 
-def estimate_market_value_from_rent(lot, rent_prices_per_sqm):
-    """Оценка рыночной стоимости на основе арендных ставок через метод капитализации."""
-    # Годовой арендный доход
-    median_rent = statistics.median(rent_prices_per_sqm)
-    annual_income = median_rent * 12 * lot.area
-    
-    # Определение подходящей ставки капитализации в зависимости от типа объекта
-    property_type = getattr(lot.classification, 'category', '').lower() if hasattr(lot, 'classification') else ''
-    
-    # Ставки капитализации для разных типов недвижимости (упрощенные)
-    cap_rates = {
-        'офис': 0.09,  # Офисы: 9%
-        'стрит': 0.085,  # Стрит-ритейл: 8.5%
-        'торговое': 0.08,  # Торговые помещения: 8%
-        'склад': 0.095,  # Склады: 9.5%
-        'промышленное': 0.1,  # Промышленные объекты: 10%
-        'земельный': 0.06,  # Земельные участки: 6%
-    }
-    
-    # Подбор ставки капитализации
-    cap_rate = 0.09  # Дефолтное значение - 9%
-    for key, rate in cap_rates.items():
-        if key in property_type:
-            cap_rate = rate
-            break
-    
-    # Расчет рыночной стоимости
-    market_value = annual_income / cap_rate
-    market_price_per_sqm = market_value / lot.area if lot.area > 0 else 0
-    
-    return market_value, market_price_per_sqm
 
 def calculate_lot_metrics(lot: Lot, all_sale_offers: List[Offer], all_rent_offers: List[Offer]):
     """
@@ -810,22 +1338,25 @@ from parser.google_sheets import setup_all_headers, push_custom_data
 
 async def filter_offers_by_distance(lot_address: str, offers: List[Offer], max_distance_km: float) -> List[Offer]:
     """
-    Улучшенная фильтрация объявлений с использованием каскадной геокодировки
+    ОБНОВЛЕНО: Фильтрация с Yandex геокодированием (БЕЗ нормализации адресов)
     """
-    logger.info(f"🔍 Улучшенная фильтрация {len(offers)} объявлений для адреса {lot_address[:50]}...")
+    logger.info(f"🔍 Фильтрация {len(offers)} объявлений через Yandex API")
     
     if not offers:
         return []
     
-    # Пытаемся получить координаты лота с улучшенной геокодировкой
-    lot_coords = await enhanced_geocoding_address(lot_address)
+    # 1. Геокодируем лот через Yandex БЕЗ упрощения
+    lot_coords = None
+    if YANDEX_GEOCODER_AVAILABLE:
+        # ВАЖНО: отправляем оригинальный адрес
+        lot_coords = yandex_geocode_address(lot_address)
     
     if not lot_coords:
-        # Fallback к фильтрации по району
-        logging.warning("⚠️ Геокодировка не удалась, используем фильтрацию по району")
+        # Fallback к фильтрации по району (старая логика)
+        logger.warning("⚠️ Yandex геокодирование не удалось, используем фильтрацию по району")
         return await filter_offers_without_geocoding(lot_address, offers, district_priority=True)
 
-    logger.info(f"Координаты лота: lon={lot_coords[0]:.6f}, lat={lot_coords[1]:.6f}")
+    logger.info(f"📍 Координаты лота: {lot_coords[1]:.6f}, {lot_coords[0]:.6f}")
 
     filtered_offers = []
     geocoding_failures = 0
@@ -837,37 +1368,33 @@ async def filter_offers_by_distance(lot_address: str, offers: List[Offer], max_d
             logger.debug(f"Пропуск объявления {offer.id} – нет адреса")
             continue
 
-        # Используем улучшенную геокодировку для объявления
-        offer_coords = await enhanced_geocoding_address(offer.address)
+        # ВАЖНО: геокодируем объявление БЕЗ упрощения
+        offer_coords = yandex_geocode_address(offer.address)
         
         if not offer_coords:
-            logger.warning(f"Пропуск объявления {offer.id} – геокодировка не удалась для '{offer.address}'")
+            logger.warning(f"Пропуск объявления {offer.id} – Yandex геокодирование не удалось")
             geocoding_failures += 1
             continue
 
-        logger.debug(f"Объявление {offer.id} координаты: lon={offer_coords[0]:.6f}, lat={offer_coords[1]:.6f}")
+        logger.debug(f"📍 Объявление {offer.id}: {offer_coords[1]:.6f}, {offer_coords[0]:.6f}")
 
-        # Расчет расстояния (простое евклидово расстояние как приближение)
+        # Расчет расстояния
         try:
-            # Простой расчет расстояния в км (приближенно для Московского региона)
-            lat_diff = offer_coords[1] - lot_coords[1]
-            lon_diff = offer_coords[0] - lot_coords[0]
-            distance_deg = (lat_diff**2 + lon_diff**2)**0.5
-            distance_km = distance_deg * 111  # Примерно 111 км на градус
+            distance_km = calculate_distance_yandex(lot_coords, offer_coords)  # Используем адаптивный метод
             
             if distance_km <= max_distance_km:
-                offer.distance_to_lot = round(distance_km, 2)
+                offer.distance_to_lot = round(distance_km, 3)  # Сохраняем больше знаков для точности
                 filtered_offers.append(offer)
-                logger.info(f"Включено объявление {offer.id} – {distance_km:.2f} км")
+                logger.info(f"✅ Включено объявление {offer.id} – {distance_km:.3f} км")
             else:
-                logger.debug(f"Исключено объявление {offer.id} – {distance_km:.2f} км > {max_distance_km} км")
+                logger.debug(f"❌ Исключено объявление {offer.id} – {distance_km:.3f} км > {max_distance_km} км")
                 
         except Exception as e:
             logger.warning(f"Ошибка расчета расстояния для объявления {offer.id}: {e}")
             continue
 
-    logger.info(f"✅ Улучшенная фильтрация завершена: отобрано {len(filtered_offers)} из {len(offers)} объявлений")
-    logger.info(f"   Неудачи геокодировки: {geocoding_failures}")
+    logger.info(f"✅ Yandex фильтрация завершена: отобрано {len(filtered_offers)} из {len(offers)} объявлений")
+    logger.info(f"   📊 Неудачи геокодирования: {geocoding_failures}")
     
     return filtered_offers
 
@@ -913,7 +1440,7 @@ async def soft_restart():
         return False
 
 # Обновляем основную функцию
-async def main(max_pages: int = 8, production_mode: bool = False, soft_restart_mode: bool = False):
+async def main(max_pages: int = 2, production_mode: bool = False, soft_restart_mode: bool = False):
     """
     Основная функция с поддержкой мягкого перезапуска
     """
@@ -1130,7 +1657,13 @@ async def main(max_pages: int = 8, production_mode: bool = False, soft_restart_m
                     continue
                 
                 # === ПАРСИНГ ЦИАН ===
-                sale_offers, rent_offers = fetch_nearby_offers(search_filter, lot.uuid)
+                sale_offers, rent_offers = fetch_nearby_offers(
+                    search_filter, 
+                    str(lot.uuid), 
+                    lot.property_category,
+                    lot.area  # ⬅️ ДОБАВИЛИ ПЛОЩАДЬ ЛОТА
+                )
+
                 logging.info(f"Получено {len(sale_offers)} объявлений о продаже и {len(rent_offers)} объявлений об аренде")
                 
                 # Добавляем счетчики к лоту
@@ -1186,10 +1719,32 @@ async def main(max_pages: int = 8, production_mode: bool = False, soft_restart_m
                 logging.info(f"   Отфильтровано продажи: {len(filtered_sale_offers)}")
                 logging.info(f"   Отфильтровано аренды: {len(filtered_rent_offers)}")
 
+                # В главном цикле обработки, после фильтрации объявлений:
+
+                # === СОХРАНЕНИЕ ПАКЕТОВ ОБЪЯВЛЕНИЙ ===
                 if filtered_sale_offers:
-                    logging.info(f"   Пример продажи: lot_uuid={filtered_sale_offers[0].lot_uuid}")
+                    logger.info(f"💾 ДЕТАЛЬНАЯ ДИАГНОСТИКА сохранения {len(filtered_sale_offers)} объявлений о продаже:")
+                    for i, offer in enumerate(filtered_sale_offers):
+                        logger.info(f"   Продажа {i+1}: ID={offer.id}, UUID={getattr(offer, 'lot_uuid', 'НЕТ')}, "
+                                f"area={offer.area}, price={offer.price}")
+                    
+                    try:
+                        push_offers("cian_sale_all", filtered_sale_offers)
+                        logger.info(f"✅ Успешно обработаны объявления о продаже для лота {lot.uuid}")
+                    except Exception as e:
+                        logger.error(f"❌ КРИТИЧЕСКАЯ ОШИБКА при сохранении продаж: {e}")
+
                 if filtered_rent_offers:
-                    logging.info(f"   Пример аренды: lot_uuid={filtered_rent_offers[0].lot_uuid}")
+                    logger.info(f"💾 ДЕТАЛЬНАЯ ДИАГНОСТИКА сохранения {len(filtered_rent_offers)} объявлений об аренде:")
+                    for i, offer in enumerate(filtered_rent_offers):
+                        logger.info(f"   Аренда {i+1}: ID={offer.id}, UUID={getattr(offer, 'lot_uuid', 'НЕТ')}, "
+                                f"area={offer.area}, price={offer.price}")
+                    
+                    try:
+                        push_offers("cian_rent_all", filtered_rent_offers)
+                        logger.info(f"✅ Успешно обработаны объявления об аренде для лота {lot.uuid}")
+                    except Exception as e:
+                        logger.error(f"❌ КРИТИЧЕСКАЯ ОШИБКА при сохранении аренды: {e}")
                 # Добавляем в коллекции
                 current_batch_sale.extend(filtered_sale_offers)
                 current_batch_rent.extend(filtered_rent_offers)
@@ -1382,3 +1937,106 @@ if __name__ == "__main__":
   
     
     asyncio.run(main())
+
+
+
+"""
+
+
+
+
+
+
+1)
+
+2025-07-12 10:34:33,480 INFO: 🎯 УПРОЩЕНИЕ: 'г Москва, вн.тер.г. муниципальный округ Таганский, пер 1-й Гончарный, дом 7'
+2025-07-12 10:34:33,480 INFO: 🧹 ОЧИСТКА: 'г Москва, вн.тер.г. муниципальный округ Таганский, пер 1-й Гончарный, дом 7'
+2025-07-12 10:34:33,485 INFO:    ✂️ Убрал избыточное: 'вн\.тер\.г\.[^,]*,?\s*'
+2025-07-12 10:34:33,487 INFO: ✅ РЕЗУЛЬТАТ: 'Москва, пер 1-й Гончарный, дом 7'
+2025-07-12 10:34:33,494 INFO: ✅ УПРОЩЕН: '7'
+2025-07-12 10:34:33,494 INFO: 🧹 Очищенный адрес: '7' (было: 'г Москва, вн.тер.г. муниципальный округ Таганский, пер 1-й Гончарный, дом 7')
+2025-07-12 10:34:34,576 INFO: HTTP Request: POST https://gptunnel.ru/v1/chat/completions "HTTP/1.1 200 OK"
+2025-07-12 10:34:34,580 INFO: 🎯 GPT ЦИАН ИСПРАВЛЕННЫЙ извлек: 'Тверская'
+2025-07-12 10:34:34,580 INFO: 🎯 Локальный элемент для ЦИАН поиска: 'Тверская' (адрес: '7...')
+2025-07-12 10:34:34,580 INFO: 🔄 Fallback к стандартному методу определения фильтра
+2025-07-12 10:34:34,580 INFO: Определение поискового фильтра для адреса: «7»
+2025-07-12 10:34:35,841 WARNING: No Moscow/MO results for address: 7
+2025-07-12 10:34:35,843 INFO: Нормализованный адрес: «7»
+2025-07-12 10:34:37,002 WARNING: Не удалось геокодировать адрес: 7
+2025-07-12 10:34:37,002 INFO: Поиск по фильтру: region=4593
+2025-07-12 10:34:37,002 WARNING: ⚠️ Слишком широкий фильтр для лота 21000005000000025894_1 - пропускаем ЦИАН
+2025-07-12 10:34:37,002 INFO: Начинаем выгрузку 1 лотов в Google Sheets на лист lots_all
+2025-07-12 10:34:37,003 INFO: Добавление 1 строк в диапазон lots_all
+2025-07-12 10:34:38,133 INFO: Результат добавления: 29 ячеек обновлено
+2025-07-12 10:34:38,134 INFO: Успешно добавлено 1 лотов в таблицу lots_all
+2025-07-12 10:34:38,742 INFO: Применяем форматирование: NUMBER_GREATER_THAN_EQ -> NUMBER_GREATER_THAN_EQ со значением 10
+2025-07-12 10:34:39,185 INFO: Применяем форматирование: NUMBER_GREATER_THAN_EQ -> NUMBER_GREATER_THAN_EQ со значением 8
+2025-07-12 10:34:39,613 INFO: Добавлено форматирование доходности (>= 8%)
+2025-07-12 10:34:39,613 INFO: Применяем форматирование: NUMBER_EQ -> NUMBER_EQ со значением 1
+2025-07-12 10:34:40,022 INFO: Применяем форматирование: NUMBER_EQ -> NUMBER_EQ со значением 1
+2025-07-12 10:34:40,432 INFO: Применяем форматирование: NUMBER_EQ -> NUMBER_EQ со значением 3
+2025-07-12 10:34:40,841 INFO: Применяем форматирование: NUMBER_EQ -> NUMBER_EQ со значением 2
+2025-07-12 10:34:41,251 INFO: Применяем форматирование: NUMBER_EQ -> NUMBER_EQ со значением 1
+2025-07-12 10:34:41,663 INFO: Добавлено форматирование плюсиков
+2025-07-12 10:34:41,670 INFO: 🔄 Обработка лота 2/6: 21000005000000025893_1 - Продажа имущества, находящегося в собственности го...
+2025-07-12 10:34:44,016 INFO: HTTP Request: POST https://gptunnel.ru/v1/chat/completions "HTTP/1.1 200 OK"
+2025-07-12 10:34:44,019 INFO: Successfully parsed address components for: 'г Москва, вн.тер.г. муниципальный округ Капотня, кв-л Капотня 2-й, дом 11'
+2025-07-12 10:34:44,939 INFO: HTTP Request: POST https://gptunnel.ru/v1/chat/completions "HTTP/1.1 200 OK"
+2025-07-12 10:34:44,942 INFO: 🎯 GPT ИСПРАВЛЕННЫЙ извлек: 'Капотня'
+2025-07-12 10:34:44,942 INFO: 🎯 GPT определил район для 'г Москва, вн.тер.г. муниципальный округ Капотня, к...': 'Капотня'
+2025-07-12 10:34:44,943 INFO: Район лота: 'Капотня'
+2025-07-12 10:34:44,943 INFO: 🎯 УПРОЩЕНИЕ: 'г Москва, вн.тер.г. муниципальный округ Капотня, кв-л Капотня 2-й, дом 11'
+2025-07-12 10:34:44,943 INFO: 🧹 ОЧИСТКА: 'г Москва, вн.тер.г. муниципальный округ Капотня, кв-л Капотня 2-й, дом 11'
+2025-07-12 10:34:44,943 INFO:    ✂️ Убрал избыточное: 'вн\.тер\.г\.[^,]*,?\s*'
+2025-07-12 10:34:44,944 INFO: ✅ РЕЗУЛЬТАТ: 'Москва, кв-л Капотня 2-й, дом 11'
+2025-07-12 10:34:44,944 INFO: ✅ УПРОЩЕН: '11'
+2025-07-12 10:34:44,944 INFO: 🧹 Очищенный адрес: '11' (было: 'г Москва, вн.тер.г. муниципальный округ Капотня, кв-л Капотня 2-й, дом 11')
+2025-07-12 10:34:46,064 INFO: HTTP Request: POST https://gptunnel.ru/v1/chat/completions "HTTP/1.1 200 OK"
+2025-07-12 10:34:46,066 INFO: 🎯 GPT ЦИАН ИСПРАВЛЕННЫЙ извлек: 'Новогиреевская'
+2025-07-12 10:34:46,067 INFO: 🎯 Локальный элемент для ЦИАН поиска: 'Новогиреевская' (адрес: '11...')
+2025-07-12 10:34:46,067 INFO: 🔄 Fallback к стандартному методу определения фильтра
+2025-07-12 10:34:46,067 INFO: Определение поискового фильтра для адреса: «11»
+2025-07-12 10:34:47,293 WARNING: No Moscow/MO results for address: 11
+2025-07-12 10:34:47,293 INFO: Нормализованный адрес: «11»
+2025-07-12 10:34:48,580 WARNING: Не удалось геокодировать адрес: 11
+
+
+почему адрес упрощзается до номера дома
+адрес надо упрощать либо до района либо дол улицы но никак не до номера дома
+вот до чего максимум должен упрощаться адрес
+Аналоги улицы:
+Переулок – узкая улица, часто соединяющая более крупные улицы.
+
+Проспект – широкая и длинная улица, обычно с интенсивным движением.
+
+Бульвар – улица с аллеей, деревьями и пешеходной зоной.
+
+Набережная – улица вдоль реки, моря или канала.
+
+Шоссе – загородная или городская магистраль с оживлённым движением.
+
+Тупик – улица, не имеющая сквозного прохода.
+
+Аллея – пешеходная или парковая дорога, часто с зелеными насаждениями.
+
+Квартал – часть города, ограниченная несколькими улицами.
+
+Аналоги района:
+Микрорайон – часть города с жилыми домами и инфраструктурой.
+
+Округ / Административный район – официальное деление города.
+
+Жилмассив – крупный жилой комплекс.
+
+Посёлок (в черте города) – обособленная территория с малоэтажной застройкой.
+
+Промзона (промышленный район) – территория с заводами и предприятиями.
+
+Спальный район – зона с преимущественно жилыми домами.
+
+
+2) 
+у меня есть погрешность в методе рассчета расстояния
+можнло ли сделать рассчет еще точнее
+все оствально еработает идеально
+"""

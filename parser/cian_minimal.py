@@ -1331,8 +1331,8 @@ class CianParser:
         
         return True
 
-    def extract_offer_data(self, offer_page, offer_url, lot_uuid, offer_type):
-        """Извлекает данные о предложении с улучшенным извлечением площади"""
+    def extract_offer_data(self, offer_page, offer_url, lot_uuid, offer_type, lot_area=None):
+        """Извлекает данные о предложении с улучшенным извлечением цены за м²"""
         try:
             offer_soup = BeautifulSoup(offer_page, 'lxml')
             
@@ -1373,19 +1373,49 @@ class CianParser:
                 log.warning(f"Площадь {area} м² меньше минимальной (60 м²) для {offer_url}")
                 return None
             
-            # Извлекаем адрес и цену
+            # НОВОЕ: Фильтрация по площади лота [x/2, x*2]
+            if lot_area:
+                min_area = lot_area / 2
+                max_area = lot_area * 2
+                
+                if not (min_area <= area <= max_area):
+                    log.info(f"Пропуск объявления: площадь {area} м² не в диапазоне [{min_area:.0f}, {max_area:.0f}] м²")
+                    return None
+                else:
+                    log.info(f"✅ Площадь {area} м² подходит для лота {lot_area} м² (диапазон [{min_area:.0f}, {max_area:.0f}])")
+            
+            # Извлекаем адрес, цену и ЦЕНУ ЗА М²
             address = ""
             price = 0
+            price_per_sqm = 0  # НОВОЕ: цена за м²
             
             if offer_info:
                 try:
-                    address = offer_info["adfoxOffer"]["response"]["data"]["unicomLinkParams"]["puid14"]
-                    price = offer_info["offerData"]["offer"].get(
-                        "priceTotalRur",
-                        offer_info["offerData"]["offer"].get("priceTotalPerMonthRur", 0)
-                    )
+                    offer_data = offer_info.get("offerData", {}).get("offer", {})
+                    
+                    # Адрес
+                    address = offer_info.get("adfoxOffer", {}).get("response", {}).get("data", {}).get("unicomLinkParams", {}).get("puid14", "")
+                    
+                    # Общая цена
+                    price = offer_data.get("priceTotalRur", offer_data.get("priceTotalPerMonthRur", 0))
+                    
+                    # НОВОЕ: Цена за м² напрямую из JSON
+                    price_per_sqm = offer_data.get("pricePerMeterRur", offer_data.get("pricePerMeterPerMonthRur", 0))
+                    
+                    # Если цена за м² не найдена в JSON, рассчитываем
+                    if not price_per_sqm and price > 0 and area > 0:
+                        price_per_sqm = price / area
+                        
+                    log.info(f"Цены из JSON: общая={price:,.0f} ₽, за м²={price_per_sqm:,.0f} ₽/м²")
+                    
                 except Exception as e:
-                    log.warning(f"Ошибка при извлечении адреса/цены из JSON: {e}")
+                    log.warning(f"Ошибка при извлечении цен из JSON: {e}")
+            
+            # ДОПОЛНИТЕЛЬНЫЙ поиск цены за м² в HTML (если не нашли в JSON)
+            if not price_per_sqm:
+                price_per_sqm = self._extract_price_per_sqm_from_html(offer_soup)
+                if price_per_sqm:
+                    log.info(f"Цена за м² найдена в HTML: {price_per_sqm:,.0f} ₽/м²")
             
             # Если адрес не найден в JSON, пытаемся найти в HTML
             if not address:
@@ -1406,7 +1436,7 @@ class CianParser:
             # Создаем объект Offer
             offer = Offer(
                 id=offer_url.split('/')[-2] if offer_url.endswith('/') else offer_url.split('/')[-1],
-                lot_uuid=lot_uuid,
+                lot_uuid=str(lot_uuid),  # ПРИНУДИТЕЛЬНО конвертируем в строку
                 address=address or "Адрес не указан",
                 area=area,
                 price=price,
@@ -1414,16 +1444,103 @@ class CianParser:
                 type=offer_type
             )
             
-            log.info(f"✅ Успешно создано объявление {offer_url} (площадь: {area} м²)")
+            # ВАЖНО: Добавляем цену за м² как атрибут
+            offer.price_per_sqm = price_per_sqm
+            
+            # КРИТИЧЕСКИ ВАЖНО: Тройная проверка UUID
+            if not offer.lot_uuid:
+                log.error(f"❌ КРИТИЧЕСКАЯ ОШИБКА: UUID пустой!")
+                offer.lot_uuid = str(lot_uuid)
+                
+            if str(offer.lot_uuid) != str(lot_uuid):
+                log.error(f"❌ КРИТИЧЕСКАЯ ОШИБКА: UUID не совпадает!")
+                log.error(f"   Ожидался: {lot_uuid} (тип: {type(lot_uuid)})")
+                log.error(f"   Получен: {offer.lot_uuid} (тип: {type(offer.lot_uuid)})")
+                offer.lot_uuid = str(lot_uuid)  # Принудительно переустанавливаем
+                
+            # НОВАЯ ПРОВЕРКА: убеждаемся что UUID не равен типу
+            if str(offer.lot_uuid) == offer_type:
+                log.error(f"❌ КРИТИЧЕСКАЯ ОШИБКА: UUID равен типу объявления!")
+                log.error(f"   UUID: {offer.lot_uuid}")
+                log.error(f"   Type: {offer_type}")
+                log.error(f"   Исправляем на: {lot_uuid}")
+                offer.lot_uuid = str(lot_uuid)
+            
+            # Дополнительная информация для отладки
+            log.info(f"✅ СОЗДАНО объявление {offer.id}:")
+            log.info(f"   lot_uuid: '{offer.lot_uuid}' (тип: {type(offer.lot_uuid)})")
+            log.info(f"   address: {offer.address}")
+            log.info(f"   area: {offer.area} м²")
+            log.info(f"   price: {offer.price:,.0f} ₽")
+            log.info(f"   price_per_sqm: {offer.price_per_sqm:,.0f} ₽/м²")
+            log.info(f"   type: '{offer.type}'")
+            
+            # ФИНАЛЬНАЯ ПРОВЕРКА
+            if not offer.lot_uuid or len(str(offer.lot_uuid)) < 10:
+                log.error(f"❌ ФИНАЛЬНАЯ ПРОВЕРКА ПРОВАЛЕНА: некорректный UUID '{offer.lot_uuid}'")
+                return None
+            
             return offer
             
         except Exception as e:
-            log.error(f"Общая ошибка при обработке объявления {offer_url}: {e}")
+            log.error(f"❌ Ошибка создания объявления {offer_url}: {e}")
             return None
 
+    def _extract_price_per_sqm_from_html(self, soup):
+        """Извлекает цену за м² из HTML, если не найдена в JSON"""
+        log.debug("--- Поиск цены за м² в HTML ---")
+        
+        # Селекторы для поиска цены за м²
+        price_selectors = [
+            '[data-testid="price-per-meter"]',           # Основной селектор
+            '.price-per-meter',                          # По классу
+            '[data-name="PricePerMeter"]',              # По data-name
+            '.object-summary-description-price',         # В описании цены
+        ]
+        
+        for selector in price_selectors:
+            elements = soup.select(selector)
+            for element in elements:
+                text = element.get_text().strip()
+                log.debug(f"Проверка {selector}: {text}")
+                
+                # Ищем цену в формате "123 456 ₽/м²"
+                price_match = re.search(r'([\d\s]+)\s*₽\s*/\s*м²', text.replace('\u00a0', ' '))
+                if price_match:
+                    try:
+                        price_str = price_match.group(1).replace(' ', '').replace('\u00a0', '')
+                        price_per_sqm = float(price_str)
+                        if 1000 <= price_per_sqm <= 1000000:  # Разумные пределы
+                            log.info(f"Цена за м² из HTML {selector}: {price_per_sqm:,.0f}")
+                            return price_per_sqm
+                    except ValueError:
+                        continue
+        
+        # Поиск в тексте страницы (более общий подход)
+        page_text = soup.get_text()
+        price_patterns = [
+            r'(\d+(?:\s+\d+)*)\s*₽\s*/\s*м²',
+            r'(\d+(?:\s+\d+)*)\s*₽/м²',
+            r'(\d+(?:\s+\d+)*)\s*руб\./м²',
+        ]
+        
+        for pattern in price_patterns:
+            matches = re.findall(pattern, page_text)
+            for match in matches:
+                try:
+                    price_str = match.replace(' ', '').replace('\u00a0', '')
+                    price_per_sqm = float(price_str)
+                    if 1000 <= price_per_sqm <= 1000000:  # Разумные пределы
+                        log.info(f"Цена за м² из текста: {price_per_sqm:,.0f}")
+                        return price_per_sqm
+                except ValueError:
+                    continue
+        
+        log.debug("Цена за м² в HTML не найдена")
+        return 0
 
-    def parse_nearby_offers(self, search_filter: str, lot_uuid: str, property_category: str = "") -> Tuple[List[Offer], List[Offer]]:
-        """Оптимизированная функция получения объявлений о продаже и аренде с учетом категории лота"""
+    def parse_nearby_offers(self, search_filter: str, lot_uuid: str, property_category: str = "", lot_area: Optional[float] = None) -> Tuple[List[Offer], List[Offer]]:
+        """Оптимизированная функция получения объявлений с учетом площади лота"""
         sale_offers = []
         rent_offers = []
         unique_sales = {}
@@ -1432,6 +1549,10 @@ class CianParser:
         # Получаем типы недвижимости для поиска на основе категории лота
         property_types, property_codes = get_property_types_for_category(property_category)
         log.info(f"Выбраны типы недвижимости для поиска: {', '.join(property_types)}")
+        
+        # Логируем площадь лота для фильтрации
+        if lot_area:
+            log.info(f"Фильтрация по площади лота: {lot_area} м² (диапазон: {lot_area/2:.0f}-{lot_area*2:.0f} м²)")
         
         # Формируем URL параметры для типов недвижимости
         types_url_param = "&".join([f"office_type[{i}]={code}" for i, code in enumerate(property_codes)])
@@ -1490,8 +1611,8 @@ class CianParser:
                     if not offer_page:
                         continue
                     
-                    # Стандартная обработка страницы объявления
-                    offer = self.extract_offer_data(offer_page, offer_url, lot_uuid, offer_type)
+                    # ОБНОВЛЕНО: Передаем площадь лота для фильтрации
+                    offer = self.extract_offer_data(offer_page, offer_url, lot_uuid, offer_type, lot_area)
                     if offer:
                         offers_list.append(offer)
                         
@@ -1499,7 +1620,7 @@ class CianParser:
                     log.error(f"Ошибка при обработке объявления {offer_url}: {e}")
                     continue
         
-        # Дедупликация и завершение
+        # Дедупликация (без изменений)
         for offer in sale_offers:
             signature = f"{offer.address}|{offer.area}|{offer.price}"
             if offer.id not in unique_sales and signature not in unique_sales.values():
@@ -1526,9 +1647,9 @@ def get_parser() -> CianParser:
         _parser_instance = CianParser()
     return _parser_instance
 
-def fetch_nearby_offers(search_filter: str, lot_uuid: str, property_category: str = "") -> Tuple[List[Offer], List[Offer]]:
-    """Обертка для получения объявлений по фильтру"""
-    return get_parser().parse_nearby_offers(search_filter, lot_uuid, property_category)
+def fetch_nearby_offers(search_filter: str, lot_uuid: str, property_category: str = "", lot_area: Optional[float] = None) -> Tuple[List[Offer], List[Offer]]:
+    """Обертка для получения объявлений с передачей площади лота"""
+    return get_parser().parse_nearby_offers(search_filter, lot_uuid, property_category, lot_area)
 
 def unformatted_address_to_cian_search_filter(address: str) -> str:
     """
