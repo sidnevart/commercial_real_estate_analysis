@@ -1,0 +1,852 @@
+2025-07-27 11:08:32,622 INFO googleapiclient.discovery_cache: file_cache is only supported with oauth2client<4.0.0
+2025-07-27 11:08:32,628 INFO parser.main_v2: ✅ Yandex Geocoder инициализирован
+2025-07-27 11:08:32,654 INFO __main__: 🚀 ЗАПУСК PRODUCTION ПЛАНИРОВЩИКА V2
+2025-07-27 11:08:32,655 INFO __main__: 🔧 Используется main_v2 с CianParserV2
+2025-07-27 11:08:32,655 INFO __main__: 📁 Рабочая директория: /Users/artemsidnev/Documents/commercial_real_estate_analysis
+2025-07-27 11:08:32,655 INFO __main__: 🐍 Python path: ['/Users/artemsidnev/Documents/commercial_real_estate_analysis', '/Users/artemsidnev/Documents/commercial_real_estate_analysis']
+2025-07-27 11:08:32,655 INFO __main__: 🧪 Тестируем импорт parser.main_v2...
+2025-07-27 11:08:32,655 INFO __main__: ✅ Импорт parser.main_v2 успешен
+2025-07-27 11:08:32,655 INFO __main__: 🧪 Тестируем импорт CianParserV2...
+2025-07-27 11:08:32,655 INFO __main__: ✅ Импорт CianParserV2 успешен
+2025-07-27 11:08:32,655 INFO __main__: 🧪 Тестируем импорт deduplication_db...
+2025-07-27 11:08:32,655 INFO __main__: ✅ Импорт deduplication_db успешен
+2025-07-27 11:08:32,659 INFO bot.telegram_bot: Initializing bot with token: 7927196434:AAFFuvxIG...
+2025-07-27 11:08:32,670 INFO bot.telegram_bot: 📂 Загружен счетчик: 14 лотов за 2025-07-27
+2025-07-27 11:08:32,671 INFO bot.telegram_bot: Bot initialized successfully for group -1002863220161
+2025-07-27 11:08:32,671 INFO bot.bot_service: Telegram bot service initialized
+2025-07-27 11:08:32,671 INFO __main__: ⏰ Запуск общего планировщика...
+2025-07-27 11:08:32,671 INFO __main__: ⏰ Запланирована ежедневная отправка лотов за вчерашний день в 13:00 МСК
+2025-07-27 11:08:32,671 INFO __main__: ⏰ Запланирован ежедневный запуск main_v2 в 14:00 МСК
+2025-07-27 11:10:33,656 INFO bot.bot_service: 📊 Найдено 14 лотов за 26.07.2025 для отправки
+2025-07-27 11:10:33,659 INFO bot.telegram_bot: 📊 Отправляем лот #15 за сегодня: 8cc59578-a2a8-4ac2-bed6-1b8d5d563b4e
+2025-07-27 11:10:34,071 INFO bot.telegram_bot: ✅ Лот #15 отправлен в группу
+2025-07-27 11:10:35,076 INFO bot.telegram_bot: 📊 Отправляем лот #16 за сегодня: 2c8b3887-f32e-43ae-ab6e-fddfcba56dd3
+2025-07-27 11:10:35,219 INFO bot.telegram_bot: ✅ Лот #16 отправлен в группу
+2025-07-27 11:10:36,222 INFO bot.telegram_bot: 📊 Отправляем лот #17 за сегодня: 068891b6-a955-4d7c-87f3-8221c2b2a54b
+2025-07-27 11:10:36,323 INFO bot.telegram_bot: ✅ Лот #17 отправлен в группу
+2025-07-27 11:10:37,325 INFO bot.telegram_bot: 📊 Отправляем лот #18 за сегодня: 6657f385-c426-4d60-9c36-08b4db4dff23
+2025-07-27 11:10:37,463 INFO bot.telegram_bot: ✅ Лот #18 отправлен в группу
+2025-07-27 11:10:38,464 INFO bot.telegram_bot: 📊 Отправляем лот #19 за сегодня: 30f4f408-36a6-4f5f-b7b0-61a87a10134f
+2025-07-27 11:10:38,652 INFO bot.telegram_bot: ✅ Лот #19 отправлен в группу
+2025-07-27 11:10:39,654 INFO bot.telegram_bot: 📊 Отправляем лот #20 за сегодня: d2b8b3b1-bf71-4d8e-bbaf-0af77041aa1c
+2025-07-27 11:10:39,821 INFO bot.telegram_bot: ✅ Лот #20 отправлен в группу
+2025-07-27 11:10:40,823 INFO bot.telegram_bot: 📊 Отправляем лот #21 за сегодня: 58edd08d-686a-4a73-b75d-b038b99c9b97
+2025-07-27 11:10:40,954 INFO bot.telegram_bot: ✅ Лот #21 отправлен в группу
+2025-07-27 11:10:41,957 INFO bot.telegram_bot: 📊 Отправляем лот #22 за сегодня: 55ffc405-420d-4a8a-b525-55e448c85a1d
+2025-07-27 11:10:42,073 INFO bot.telegram_bot: ✅ Лот #22 отправлен в группу
+2025-07-27 11:10:43,076 INFO bot.telegram_bot: 📊 Отправляем лот #23 за сегодня: 9f78550a-be32-4914-bf0d-aae0f7b93623
+2025-07-27 11:10:43,182 INFO bot.telegram_bot: ✅ Лот #23 отправлен в группу
+2025-07-27 11:10:44,184 INFO bot.telegram_bot: 📊 Отправляем лот #24 за сегодня: 5099ad2d-dc1b-44ae-9c2d-cff0e7b58b08
+2025-07-27 11:10:44,297 INFO bot.telegram_bot: ✅ Лот #24 отправлен в группу
+2025-07-27 11:10:45,299 INFO bot.telegram_bot: 📊 Отправляем лот #25 за сегодня: 7bdfc698-e2de-4f5a-9191-f9ac7585f5d0
+2025-07-27 11:10:45,406 INFO bot.telegram_bot: ✅ Лот #25 отправлен в группу
+2025-07-27 11:10:46,408 INFO bot.telegram_bot: 📊 Отправляем лот #26 за сегодня: 2ad32eb0-c925-459d-ac28-74f591b3185f
+2025-07-27 11:10:46,544 INFO bot.telegram_bot: ✅ Лот #26 отправлен в группу
+2025-07-27 11:10:47,546 INFO bot.telegram_bot: 📊 Отправляем лот #27 за сегодня: d681b8db-2a2c-40f4-bae0-b555bb1e3dbf
+2025-07-27 11:10:47,743 INFO bot.telegram_bot: ✅ Лот #27 отправлен в группу
+2025-07-27 11:10:48,745 INFO bot.telegram_bot: 📊 Отправляем лот #28 за сегодня: b1f3dd06-e1f4-450f-8ea8-ed496f0f71d9
+2025-07-27 11:10:48,914 INFO bot.telegram_bot: ✅ Лот #28 отправлен в группу
+2025-07-27 12:00:50,242 INFO __main__: 🚀 DAILY PRODUCTION RUN V2 - 2025-07-27 12:00:50 МСК
+2025-07-27 12:00:50,244 INFO __main__: 🔧 Используем main_v2 с CianParserV2
+2025-07-27 12:00:50,251 INFO __main__: 📊 Статистика до запуска: {'total_lots': 30, 'price_changed_lots': 0, 'processed_lots': 19}
+2025-07-27 12:00:50,251 INFO parser.main_v2: 🚀 ЗАПУСК ИСПРАВЛЕННОГО MAIN_V2
+2025-07-27 12:00:50,251 INFO parser.main_v2: ================================================================================
+2025-07-27 12:00:50,251 INFO parser.main_v2: 🚀 Инициализация пула драйверов...
+2025-07-27 12:00:50,252 INFO parser.driver_pool: 🚀 Инициализация пула из 2 драйверов...
+2025-07-27 12:00:50,349 INFO parser.driver_pool: 🔧 Создание драйвера #0...
+2025-07-27 12:00:53,260 INFO undetected_chromedriver.patcher: patching driver executable /Users/artemsidnev/Library/Application Support/undetected_chromedriver/undetected_chromedriver
+2025-07-27 12:00:55,513 INFO parser.driver_pool: 🔧 Быстрое тестирование драйвера #0...
+2025-07-27 12:00:55,514 INFO parser.driver_pool: ✅ Драйвер #0: найдено 1 окон
+2025-07-27 12:00:58,304 INFO parser.driver_pool: ✅ Драйвер #0: тестовая страница загружена
+2025-07-27 12:00:58,304 INFO parser.driver_pool: ✅ Драйвер #0 создан и готов к работе
+2025-07-27 12:00:58,304 INFO parser.driver_pool: ✅ Драйвер #1 создан
+2025-07-27 12:01:03,366 INFO parser.driver_pool: 🔧 Создание драйвера #1...
+2025-07-27 12:01:05,181 INFO undetected_chromedriver.patcher: patching driver executable /Users/artemsidnev/Library/Application Support/undetected_chromedriver/undetected_chromedriver
+2025-07-27 12:01:06,332 INFO parser.driver_pool: 🔧 Быстрое тестирование драйвера #1...
+2025-07-27 12:01:06,333 INFO parser.driver_pool: ✅ Драйвер #1: найдено 1 окон
+2025-07-27 12:01:09,312 INFO parser.driver_pool: ✅ Драйвер #1: тестовая страница загружена
+2025-07-27 12:01:09,312 INFO parser.driver_pool: ✅ Драйвер #1 создан и готов к работе
+2025-07-27 12:01:09,312 INFO parser.driver_pool: ✅ Драйвер #2 создан
+2025-07-27 12:01:13,634 INFO parser.driver_pool: 🎉 Пул инициализирован: 2/2 драйверов
+2025-07-27 12:01:13,634 INFO parser.google_sheets: Настраиваем заголовки во всех таблицах...
+2025-07-27 12:01:13,635 INFO parser.google_sheets: Настройка заголовков для таблицы lots_all
+2025-07-27 12:01:15,715 INFO parser.google_sheets: Лист lots_all существует, обновляем заголовки
+2025-07-27 12:01:20,143 INFO parser.google_sheets: Заголовки для таблицы lots_all успешно настроены
+2025-07-27 12:01:20,150 INFO parser.google_sheets: Настройка заголовков для таблицы cian_sale_all
+2025-07-27 12:01:21,233 INFO parser.google_sheets: Лист cian_sale_all существует, обновляем заголовки
+2025-07-27 12:01:24,135 INFO parser.google_sheets: Заголовки для таблицы cian_sale_all успешно настроены
+2025-07-27 12:01:24,143 INFO parser.google_sheets: Настройка заголовков для таблицы cian_rent_all
+2025-07-27 12:01:25,315 INFO parser.google_sheets: Лист cian_rent_all существует, обновляем заголовки
+2025-07-27 12:01:27,481 INFO parser.google_sheets: Заголовки для таблицы cian_rent_all успешно настроены
+2025-07-27 12:01:27,488 INFO parser.google_sheets: Настройка заголовков завершена
+2025-07-27 12:01:27,489 INFO parser.main_v2: 🔥 PRODUCTION РЕЖИМ: обрабатываем все 40 страниц
+2025-07-27 12:01:27,489 INFO parser.main_v2: 📥 Загружаем лоты с торгов...
+2025-07-27 12:01:27,489 INFO parser.torgi_async: Запуск получения лотов (максимум 4 страниц)
+2025-07-27 12:01:27,489 INFO parser.torgi_async: Запрос страницы 1: https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=0&sort=firstVersionPublicationDate,desc
+2025-07-27 12:01:27,527 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:27,534 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:27,542 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:27,549 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:27,571 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:27,606 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:27,628 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:27,652 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:27,667 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:27,674 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:27,818 INFO parser.torgi_async: Информация о пагинации: текущая страница 1/43, всего элементов: 424, есть еще страницы: True
+2025-07-27 12:01:27,818 INFO parser.torgi_async: Получено 10 лотов на странице 1
+2025-07-27 12:01:27,818 INFO parser.torgi_async: Получение деталей лота 22000029620000000107_10
+2025-07-27 12:01:27,826 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:27,832 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:27,857 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:27,922 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:27,935 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:27,956 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:27,978 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,000 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,010 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,084 INFO parser.torgi_async: Пропуск лота 22000029620000000107_10: кадастровый номер 22:15:041301:1749 не относится к Москве/МО
+2025-07-27 12:01:28,085 INFO parser.torgi_async: Получение деталей лота 21000004710000019303_1
+2025-07-27 12:01:28,113 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,120 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,138 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,145 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,167 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,174 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,196 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,218 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,241 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,306 INFO parser.torgi_async: Добавлен лот 21000004710000019303_1: Продажа нежилого помещения 112...
+2025-07-27 12:01:28,306 INFO parser.torgi_async: Получение деталей лота 21000005000000026036_1
+2025-07-27 12:01:28,324 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,334 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,356 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,371 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,396 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,419 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,445 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,453 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,478 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,546 INFO parser.torgi_async: Пропуск лота 21000005000000026036_1 с площадью 11.6м² (меньше 60м²)
+2025-07-27 12:01:28,546 INFO parser.torgi_async: Получение деталей лота 21000005000000026035_1
+2025-07-27 12:01:28,568 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,590 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,596 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,609 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,630 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,639 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,661 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,669 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,694 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,793 INFO parser.torgi_async: Пропуск лота 21000005000000026035_1 с площадью 13.2м² (меньше 60м²)
+2025-07-27 12:01:28,793 INFO parser.torgi_async: Получение деталей лота 21000005000000026034_1
+2025-07-27 12:01:28,815 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,838 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,846 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,871 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,887 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,894 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,904 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,965 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:28,973 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,041 INFO parser.torgi_async: Пропуск лота 21000005000000026034_1 с площадью 13.9м² (меньше 60м²)
+2025-07-27 12:01:29,042 INFO parser.torgi_async: Получение деталей лота 21000023260000000080_1
+2025-07-27 12:01:29,064 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,086 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,098 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,122 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,140 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,162 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,169 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,190 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,198 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,270 INFO parser.torgi_async: Пропуск лота 21000023260000000080_1 с площадью 18.9м² (меньше 60м²)
+2025-07-27 12:01:29,270 INFO parser.torgi_async: Получение деталей лота 21000005000000026033_1
+2025-07-27 12:01:29,292 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,298 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,306 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,327 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,357 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,364 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,374 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,401 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,425 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,504 INFO parser.torgi_async: Пропуск лота 21000005000000026033_1 с площадью 25.6м² (меньше 60м²)
+2025-07-27 12:01:29,505 INFO parser.torgi_async: Получение деталей лота 21000005000000026032_1
+2025-07-27 12:01:29,529 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,555 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,563 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,585 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,600 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,622 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,628 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,656 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,667 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,736 INFO parser.torgi_async: Пропуск лота 21000005000000026032_1 с площадью 22.6м² (меньше 60м²)
+2025-07-27 12:01:29,736 INFO parser.torgi_async: Получение деталей лота 21000005000000026031_1
+2025-07-27 12:01:29,768 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,775 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,790 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,817 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,839 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,849 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,872 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,879 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,906 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,915 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:29,977 INFO parser.torgi_async: Пропуск лота 21000005000000026031_1 с площадью 12.5м² (меньше 60м²)
+2025-07-27 12:01:29,978 INFO parser.torgi_async: Получение деталей лота 21000023260000000079_1
+2025-07-27 12:01:30,001 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:30,027 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:30,033 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:30,054 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:30,073 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:30,091 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:30,097 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:30,119 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:30,212 INFO parser.torgi_async: Пропуск лота 21000023260000000079_1 с площадью 18.8м² (меньше 60м²)
+2025-07-27 12:01:30,212 INFO parser.torgi_async: Пауза 1.75 секунд перед следующей страницей
+2025-07-27 12:01:31,959 INFO parser.torgi_async: Запрос страницы 2: https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=1&sort=firstVersionPublicationDate,desc
+2025-07-27 12:01:31,977 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:31,984 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:32,008 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:32,033 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:32,055 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:32,062 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:32,070 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:32,095 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:32,102 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,199 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,288 INFO parser.torgi_async: Информация о пагинации: текущая страница 2/43, всего элементов: 424, есть еще страницы: True
+2025-07-27 12:01:33,289 INFO parser.torgi_async: Получено 10 лотов на странице 2
+2025-07-27 12:01:33,289 INFO parser.torgi_async: Получение деталей лота 21000023260000000078_1
+2025-07-27 12:01:33,296 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,329 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,355 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,397 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,403 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,411 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,432 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,455 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,524 INFO parser.torgi_async: Пропуск лота 21000023260000000078_1 с площадью 18.8м² (меньше 60м²)
+2025-07-27 12:01:33,524 INFO parser.torgi_async: Получение деталей лота 21000023260000000077_1
+2025-07-27 12:01:33,546 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,553 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,575 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,596 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,621 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,629 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,635 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,656 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,665 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,725 INFO parser.torgi_async: Пропуск лота 21000023260000000077_1 с площадью 18.9м² (меньше 60м²)
+2025-07-27 12:01:33,725 INFO parser.torgi_async: Получение деталей лота 21000023260000000076_1
+2025-07-27 12:01:33,752 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,813 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,835 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,861 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,874 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,906 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,913 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,935 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,963 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:33,970 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:34,278 INFO parser.torgi_async: Пропуск лота 21000023260000000076_1 с площадью 19.1м² (меньше 60м²)
+2025-07-27 12:01:34,278 INFO parser.torgi_async: Получение деталей лота 21000023260000000075_1
+2025-07-27 12:01:34,323 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:34,345 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:34,376 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:34,384 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:34,408 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:34,431 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:34,506 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:34,524 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:34,743 INFO parser.torgi_async: Пропуск лота 21000023260000000075_1 с площадью 19.1м² (меньше 60м²)
+2025-07-27 12:01:34,743 INFO parser.torgi_async: Получение деталей лота 21000023260000000074_1
+2025-07-27 12:01:34,787 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:34,795 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:34,819 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:34,844 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:34,871 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:34,888 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:34,895 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:34,902 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:34,926 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:34,994 INFO parser.torgi_async: Пропуск лота 21000023260000000074_1 с площадью 18.7м² (меньше 60м²)
+2025-07-27 12:01:34,994 INFO parser.torgi_async: Получение деталей лота 21000005000000026029_1
+2025-07-27 12:01:35,001 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,008 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,016 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,039 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,063 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,071 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,097 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,121 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,147 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,221 INFO parser.torgi_async: Пропуск лота 21000005000000026029_1 с площадью 14.1м² (меньше 60м²)
+2025-07-27 12:01:35,223 INFO parser.torgi_async: Получение деталей лота 22000042180000000076_1
+2025-07-27 12:01:35,247 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,269 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,294 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,316 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,322 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,335 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,341 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,355 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,377 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,459 INFO parser.torgi_async: Пропуск лота 22000042180000000076_1 с площадью 12.4м² (меньше 60м²)
+2025-07-27 12:01:35,459 INFO parser.torgi_async: Получение деталей лота 22000042180000000075_1
+2025-07-27 12:01:35,485 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,494 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,522 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,536 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,543 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,551 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,576 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,602 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,626 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,698 INFO parser.torgi_async: Пропуск лота 22000042180000000075_1 с площадью 20.9м² (меньше 60м²)
+2025-07-27 12:01:35,698 INFO parser.torgi_async: Получение деталей лота 21000005000000026028_1
+2025-07-27 12:01:35,725 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,732 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,741 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,763 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,784 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,808 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,830 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,837 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,854 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,923 INFO parser.torgi_async: Пропуск лота 21000005000000026028_1 с площадью 13.1м² (меньше 60м²)
+2025-07-27 12:01:35,924 INFO parser.torgi_async: Получение деталей лота 21000005000000026025_1
+2025-07-27 12:01:35,946 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,968 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:35,992 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:36,005 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:36,015 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:36,024 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:36,048 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:36,056 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:36,077 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:36,159 INFO parser.torgi_async: Пропуск лота 21000005000000026025_1 с площадью 13.1м² (меньше 60м²)
+2025-07-27 12:01:36,159 INFO parser.torgi_async: Пауза 1.64 секунд перед следующей страницей
+2025-07-27 12:01:37,804 INFO parser.torgi_async: Запрос страницы 3: https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=2&sort=firstVersionPublicationDate,desc
+2025-07-27 12:01:37,840 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:37,855 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:37,866 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:37,888 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:37,910 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:37,919 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:37,943 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:37,967 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:37,973 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,071 INFO parser.torgi_async: Информация о пагинации: текущая страница 3/43, всего элементов: 424, есть еще страницы: True
+2025-07-27 12:01:38,071 INFO parser.torgi_async: Получено 10 лотов на странице 3
+2025-07-27 12:01:38,071 INFO parser.torgi_async: Получение деталей лота 21000005000000026024_1
+2025-07-27 12:01:38,083 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,091 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,100 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,122 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,147 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,174 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,180 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,199 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,225 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,312 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,588 INFO parser.torgi_async: Пропуск лота 21000005000000026024_1 с площадью 12.7м² (меньше 60м²)
+2025-07-27 12:01:38,588 INFO parser.torgi_async: Получение деталей лота 21000005000000026022_1
+2025-07-27 12:01:38,597 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,604 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,618 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,625 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,632 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,660 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,683 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,704 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,779 INFO parser.torgi_async: Добавлен лот 21000005000000026022_1: Продажа имущества, находящегос...
+2025-07-27 12:01:38,779 INFO parser.torgi_async: Получение деталей лота 21000030950000000998_1
+2025-07-27 12:01:38,804 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,819 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,846 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,854 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,860 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,873 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,897 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,922 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:38,930 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,005 INFO parser.torgi_async: Добавлен лот 21000030950000000998_1: Аукцион в электронной форме по...
+2025-07-27 12:01:39,005 INFO parser.torgi_async: Получение деталей лота 21000005000000026011_1
+2025-07-27 12:01:39,029 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,053 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,061 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,084 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,115 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,138 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,145 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,166 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,180 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,255 INFO parser.torgi_async: Добавлен лот 21000005000000026011_1: Продажа имущества, находящегос...
+2025-07-27 12:01:39,255 INFO parser.torgi_async: Получение деталей лота 21000005000000026010_1
+2025-07-27 12:01:39,280 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,298 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,319 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,325 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,352 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,377 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,401 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,407 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,415 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,489 INFO parser.torgi_async: Добавлен лот 21000005000000026010_1: Продажа имущества, находящегос...
+2025-07-27 12:01:39,489 INFO parser.torgi_async: Получение деталей лота 21000005000000026009_1
+2025-07-27 12:01:39,510 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,532 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,554 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,576 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,590 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,600 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,622 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,629 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:39,645 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:40,711 INFO parser.torgi_async: Добавлен лот 21000005000000026009_1: Продажа имущества, находящегос...
+2025-07-27 12:01:40,711 INFO parser.torgi_async: Получение деталей лота 21000005000000026006_1
+2025-07-27 12:01:40,736 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:40,762 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:40,815 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:40,827 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:40,836 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:40,842 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:40,864 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:40,889 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:40,896 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:40,977 INFO parser.torgi_async: Добавлен лот 21000005000000026006_1: Продажа имущества, находящегос...
+2025-07-27 12:01:40,978 INFO parser.torgi_async: Получение деталей лота 22000005640000000162_1
+2025-07-27 12:01:40,990 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:40,996 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:41,020 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:41,047 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:41,069 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:41,078 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:41,093 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:41,117 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:41,140 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:45,219 INFO parser.torgi_async: Добавлен лот 22000005640000000162_1: Нежилое помещение площадью 465...
+2025-07-27 12:01:45,220 INFO parser.torgi_async: Получение деталей лота 21000003370000000206_1
+2025-07-27 12:01:45,243 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:45,256 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:45,264 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:45,289 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:45,296 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:46,324 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:46,347 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:46,356 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:46,380 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:47,447 INFO parser.torgi_async: Пропуск лота 21000003370000000206_1 с площадью 13.2м² (меньше 60м²)
+2025-07-27 12:01:47,447 INFO parser.torgi_async: Получение деталей лота 21000003370000000201_1
+2025-07-27 12:01:47,455 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:47,481 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:47,505 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:47,514 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:47,540 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:47,547 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:47,572 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:47,583 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:47,607 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:47,678 INFO parser.torgi_async: Добавлен лот 21000003370000000201_1: Помещение (нежилое помещение) ...
+2025-07-27 12:01:47,679 INFO parser.torgi_async: Пауза 2.84 секунд перед следующей страницей
+2025-07-27 12:01:50,516 INFO parser.torgi_async: Запрос страницы 4: https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=3&sort=firstVersionPublicationDate,desc
+2025-07-27 12:01:50,568 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:50,591 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:50,599 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:50,631 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:50,655 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:50,662 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:50,670 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:51,685 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:51,691 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:51,762 INFO parser.torgi_async: Информация о пагинации: текущая страница 4/43, всего элементов: 424, есть еще страницы: True
+2025-07-27 12:01:51,762 INFO parser.torgi_async: Получено 10 лотов на странице 4
+2025-07-27 12:01:51,762 INFO parser.torgi_async: Получение деталей лота 21000003370000000200_1
+2025-07-27 12:01:51,781 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:51,803 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:51,810 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:51,818 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:51,838 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:51,860 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:51,864 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:51,902 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:51,931 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:51,938 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:51,991 INFO parser.torgi_async: Добавлен лот 21000003370000000200_1: Помещение Пл. 114.8 кв. м. Адр...
+2025-07-27 12:01:51,991 INFO parser.torgi_async: Получение деталей лота 21000003370000000194_1
+2025-07-27 12:01:52,011 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,015 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,035 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,057 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,078 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,092 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,112 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,117 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,173 INFO parser.torgi_async: Добавлен лот 21000003370000000194_1: Комплекс им-ва: 1. ЗУ Местопол...
+2025-07-27 12:01:52,173 INFO parser.torgi_async: Получение деталей лота 21000005000000025976_1
+2025-07-27 12:01:52,192 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,197 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,204 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,223 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,246 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,269 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,284 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,306 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,325 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,387 INFO parser.torgi_async: Пропуск лота 21000005000000025976_1 с площадью 0.0м² (меньше 60м²)
+2025-07-27 12:01:52,388 INFO parser.torgi_async: Получение деталей лота 21000005000000025975_1
+2025-07-27 12:01:52,395 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,426 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,447 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,452 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,460 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,483 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,490 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,497 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,520 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,577 INFO parser.torgi_async: Пропуск лота 21000005000000025975_1 с площадью 0.0м² (меньше 60м²)
+2025-07-27 12:01:52,577 INFO parser.torgi_async: Получение деталей лота 21000005000000025974_1
+2025-07-27 12:01:52,602 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,614 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,637 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,642 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,647 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,666 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,688 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,702 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,731 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,825 INFO parser.torgi_async: Добавлен лот 21000005000000025974_1: Продажа имущества, находящегос...
+2025-07-27 12:01:52,825 INFO parser.torgi_async: Получение деталей лота 21000005000000025973_1
+2025-07-27 12:01:52,845 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,865 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,872 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,877 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,903 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,909 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,932 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,953 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:52,957 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,016 INFO parser.torgi_async: Добавлен лот 21000005000000025973_1: Продажа имущества, находящегос...
+2025-07-27 12:01:53,016 INFO parser.torgi_async: Получение деталей лота 21000021960000003720_1
+2025-07-27 12:01:53,037 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,043 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,064 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,069 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,081 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,102 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,124 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,146 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,153 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,218 INFO parser.torgi_async: Пропуск лота 21000021960000003720_1 с площадью 13.9м² (меньше 60м²)
+2025-07-27 12:01:53,218 INFO parser.torgi_async: Получение деталей лота 21000021960000003719_1
+2025-07-27 12:01:53,242 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,254 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,259 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,281 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,286 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,306 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,329 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,336 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,344 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,413 INFO parser.torgi_async: Пропуск лота 21000021960000003719_1 с площадью 13.1м² (меньше 60м²)
+2025-07-27 12:01:53,413 INFO parser.torgi_async: Получение деталей лота 21000021960000003718_1
+2025-07-27 12:01:53,440 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,465 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,487 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,498 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,508 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,531 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,537 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,545 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,566 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,629 INFO parser.torgi_async: Пропуск лота 21000021960000003718_1 с площадью 14.0м² (меньше 60м²)
+2025-07-27 12:01:53,629 INFO parser.torgi_async: Получение деталей лота 21000021960000003717_1
+2025-07-27 12:01:53,636 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,665 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,673 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,694 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,709 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,731 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,752 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,759 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,767 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,788 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-27 12:01:53,853 INFO parser.torgi_async: Пропуск лота 21000021960000003717_1 с площадью 13.8м² (меньше 60м²)
+2025-07-27 12:01:53,854 INFO parser.torgi_async: Всего загружено 13 лотов со 4 страниц (из 43 доступных)
+2025-07-27 12:01:53,854 INFO parser.main_v2: ✅ Получено 13 лотов для обработки
+2025-07-27 12:01:53,854 INFO parser.main_v2: 🔍 Проверка дубликатов лотов...
+2025-07-27 12:01:53,866 INFO parser.main_v2: 🔄 Дубликат: 21000004710000019303_1 - Продажа нежилого помещения 112,9 кв.м. в г.о. Лобн...
+2025-07-27 12:01:53,870 INFO parser.main_v2: 🔄 Дубликат: 21000005000000026022_1 - Продажа имущества, находящегося в собственности го...
+2025-07-27 12:01:53,872 INFO parser.main_v2: 🔄 Дубликат: 21000030950000000998_1 - Аукцион в электронной форме по продаже объектов вы...
+2025-07-27 12:01:53,875 INFO parser.main_v2: 🔄 Дубликат: 21000005000000026011_1 - Продажа имущества, находящегося в собственности го...
+2025-07-27 12:01:53,877 INFO parser.main_v2: 🔄 Дубликат: 21000005000000026010_1 - Продажа имущества, находящегося в собственности го...
+2025-07-27 12:01:53,892 INFO parser.main_v2: 📊 Результаты дедупликации:
+2025-07-27 12:01:53,892 INFO parser.main_v2:    • Новых лотов: 0
+2025-07-27 12:01:53,892 INFO parser.main_v2:    • Обновленных лотов: 0
+2025-07-27 12:01:53,892 INFO parser.main_v2:    • Дубликатов: 13
+2025-07-27 12:01:53,892 INFO parser.main_v2: ✅ Нет новых лотов для обработки
+2025-07-27 12:01:53,893 ERROR bot.telegram_bot: Failed to send daily summary to group: Event loop is closed
+2025-07-27 12:01:53,893 INFO bot.bot_service: Daily summary sent: 0 total, 0 recommended
+2025-07-27 12:01:53,893 INFO parser.driver_pool: 🚪 Закрытие всех драйверов...
+2025-07-27 12:01:53,893 INFO parser.driver_pool: ✅ Все драйверы закрыты
+2025-07-27 12:01:53,895 INFO __main__: 📊 Статистика после запуска: {'total_lots': 30, 'price_changed_lots': 0, 'processed_lots': 19}
+2025-07-27 12:01:53,895 INFO __main__: ✅ PRODUCTION RUN V2 ЗАВЕРШЕН: новых лотов +0, новых предложений +0
+2025-07-27 12:01:53,895 INFO __main__: 🎉 Использован улучшенный main_v2 с CianParserV2
+2025-07-28 11:10:10,302 INFO bot.bot_service: 📊 Найдено 0 лотов за 27.07.2025 для отправки
+2025-07-28 12:00:10,699 INFO __main__: 🚀 DAILY PRODUCTION RUN V2 - 2025-07-28 12:00:10 МСК
+2025-07-28 12:00:10,702 INFO __main__: 🔧 Используем main_v2 с CianParserV2
+2025-07-28 12:00:10,725 INFO __main__: 📊 Статистика до запуска: {'total_lots': 30, 'price_changed_lots': 0, 'processed_lots': 19}
+2025-07-28 12:00:10,726 INFO parser.main_v2: 🚀 ЗАПУСК ИСПРАВЛЕННОГО MAIN_V2
+2025-07-28 12:00:10,726 INFO parser.main_v2: ================================================================================
+2025-07-28 12:00:10,726 INFO parser.main_v2: 🚀 Инициализация пула драйверов...
+2025-07-28 12:00:10,726 INFO parser.driver_pool: 🚀 Инициализация пула из 2 драйверов...
+2025-07-28 12:00:10,824 INFO parser.driver_pool: 🔧 Создание драйвера #0...
+2025-07-28 12:00:14,577 INFO undetected_chromedriver.patcher: patching driver executable /Users/artemsidnev/Library/Application Support/undetected_chromedriver/undetected_chromedriver
+2025-07-28 12:00:16,604 INFO parser.driver_pool: 🔧 Быстрое тестирование драйвера #0...
+2025-07-28 12:00:16,606 INFO parser.driver_pool: ✅ Драйвер #0: найдено 1 окон
+2025-07-28 12:00:19,691 INFO parser.driver_pool: ✅ Драйвер #0: тестовая страница загружена
+2025-07-28 12:00:19,691 INFO parser.driver_pool: ✅ Драйвер #0 создан и готов к работе
+2025-07-28 12:00:19,691 INFO parser.driver_pool: ✅ Драйвер #1 создан
+2025-07-28 12:00:25,686 INFO parser.driver_pool: 🔧 Создание драйвера #1...
+2025-07-28 12:00:30,640 INFO undetected_chromedriver.patcher: patching driver executable /Users/artemsidnev/Library/Application Support/undetected_chromedriver/undetected_chromedriver
+2025-07-28 12:00:31,685 INFO parser.driver_pool: 🔧 Быстрое тестирование драйвера #1...
+2025-07-28 12:00:31,688 INFO parser.driver_pool: ✅ Драйвер #1: найдено 1 окон
+2025-07-28 12:00:34,960 INFO parser.driver_pool: ✅ Драйвер #1: тестовая страница загружена
+2025-07-28 12:00:34,960 INFO parser.driver_pool: ✅ Драйвер #1 создан и готов к работе
+2025-07-28 12:00:34,960 INFO parser.driver_pool: ✅ Драйвер #2 создан
+2025-07-28 12:00:40,315 INFO parser.driver_pool: 🎉 Пул инициализирован: 2/2 драйверов
+2025-07-28 12:00:40,315 INFO parser.google_sheets: Настраиваем заголовки во всех таблицах...
+2025-07-28 12:00:40,316 INFO parser.google_sheets: Настройка заголовков для таблицы lots_all
+2025-07-28 12:00:43,426 INFO parser.google_sheets: Лист lots_all существует, обновляем заголовки
+2025-07-28 12:00:51,745 INFO parser.google_sheets: Заголовки для таблицы lots_all успешно настроены
+2025-07-28 12:00:51,751 INFO parser.google_sheets: Настройка заголовков для таблицы cian_sale_all
+2025-07-28 12:00:52,899 INFO parser.google_sheets: Лист cian_sale_all существует, обновляем заголовки
+2025-07-28 12:00:56,835 INFO parser.google_sheets: Заголовки для таблицы cian_sale_all успешно настроены
+2025-07-28 12:00:56,842 INFO parser.google_sheets: Настройка заголовков для таблицы cian_rent_all
+2025-07-28 12:00:58,133 INFO parser.google_sheets: Лист cian_rent_all существует, обновляем заголовки
+2025-07-28 12:01:00,851 INFO parser.google_sheets: Заголовки для таблицы cian_rent_all успешно настроены
+2025-07-28 12:01:00,857 INFO parser.google_sheets: Настройка заголовков завершена
+2025-07-28 12:01:00,857 INFO parser.main_v2: 🔥 PRODUCTION РЕЖИМ: обрабатываем все 40 страниц
+2025-07-28 12:01:00,857 INFO parser.main_v2: 📥 Загружаем лоты с торгов...
+2025-07-28 12:01:00,857 INFO parser.torgi_async: Запуск получения лотов (максимум 4 страниц)
+2025-07-28 12:01:00,858 INFO parser.torgi_async: Запрос страницы 1: https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=0&sort=firstVersionPublicationDate,desc
+2025-07-28 12:01:00,963 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:01,065 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:01,173 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:01,278 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:01,383 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:01,495 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:01,598 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:01,693 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:06,700 WARNING root: _fetch_json failed: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=0&sort=firstVersionPublicationDate,desc. Retry 1/5 in 0.5s
+2025-07-28 12:01:07,901 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:08,006 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:08,105 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:08,219 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:08,325 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:08,431 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:08,528 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:08,630 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:08,736 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:13,740 WARNING root: _fetch_json failed: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=0&sort=firstVersionPublicationDate,desc. Retry 2/5 in 1.0s
+2025-07-28 12:01:15,407 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:15,560 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:15,687 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:15,813 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:15,960 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:16,082 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:16,200 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:16,312 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:16,416 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:21,420 WARNING root: _fetch_json failed: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=0&sort=firstVersionPublicationDate,desc. Retry 3/5 in 2.0s
+2025-07-28 12:01:23,747 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:23,855 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:23,972 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:24,075 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:24,184 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:25,298 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:25,439 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:25,547 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:25,655 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:30,659 WARNING root: _fetch_json failed: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=0&sort=firstVersionPublicationDate,desc. Retry 4/5 in 4.0s
+2025-07-28 12:01:35,686 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:35,794 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:35,894 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:36,010 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:36,124 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:36,239 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:36,347 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:36,459 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:36,561 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:36,669 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:41,673 ERROR parser.torgi_async: Ошибка при загрузке страницы 1: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=0&sort=firstVersionPublicationDate,desc
+2025-07-28 12:01:46,674 INFO parser.torgi_async: Запрос страницы 2: https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=1&sort=firstVersionPublicationDate,desc
+2025-07-28 12:01:46,770 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:46,915 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:47,018 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:47,162 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:47,278 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:47,377 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:47,480 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:47,680 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:52,684 WARNING root: _fetch_json failed: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=1&sort=firstVersionPublicationDate,desc. Retry 1/5 in 0.5s
+2025-07-28 12:01:54,095 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:54,199 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:54,303 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:54,397 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:54,521 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:54,625 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:54,736 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:54,844 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:54,952 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-28 12:01:59,956 WARNING root: _fetch_json failed: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=1&sort=firstVersionPublicationDate,desc. Retry 2/5 in 1.0s
+2025-07-28 12:02:01,650 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:01,764 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:01,870 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:01,979 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:02,095 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:02,210 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:02,307 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:02,412 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:02,518 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:07,521 WARNING root: _fetch_json failed: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=1&sort=firstVersionPublicationDate,desc. Retry 3/5 in 2.0s
+2025-07-28 12:02:10,222 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:10,326 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:10,432 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:10,523 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:10,631 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:10,737 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:10,844 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:10,948 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:11,054 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:16,056 WARNING root: _fetch_json failed: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=1&sort=firstVersionPublicationDate,desc. Retry 4/5 in 4.0s
+2025-07-28 12:02:20,675 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:20,788 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:20,908 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:21,022 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:21,130 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:21,235 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:21,359 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:21,458 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:21,548 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:26,552 ERROR parser.torgi_async: Ошибка при загрузке страницы 2: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=1&sort=firstVersionPublicationDate,desc
+2025-07-28 12:02:31,553 INFO parser.torgi_async: Запрос страницы 3: https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=2&sort=firstVersionPublicationDate,desc
+2025-07-28 12:02:31,678 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:31,781 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:31,934 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:32,038 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:32,151 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:32,241 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:32,357 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:32,474 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:32,589 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:37,594 WARNING root: _fetch_json failed: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=2&sort=firstVersionPublicationDate,desc. Retry 1/5 in 0.5s
+2025-07-28 12:02:39,009 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:39,111 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:39,223 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:39,351 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:39,462 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:39,572 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:39,708 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:39,834 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:39,952 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:44,955 WARNING root: _fetch_json failed: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=2&sort=firstVersionPublicationDate,desc. Retry 2/5 in 1.0s
+2025-07-28 12:02:47,940 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:48,043 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:48,155 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:48,268 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:48,371 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:48,468 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:48,579 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:48,687 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:48,792 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:53,796 WARNING root: _fetch_json failed: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=2&sort=firstVersionPublicationDate,desc. Retry 3/5 in 2.0s
+2025-07-28 12:02:55,989 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:56,111 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:56,216 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:56,321 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:56,433 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:56,536 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:56,654 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:56,770 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-28 12:02:56,868 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:01,872 WARNING root: _fetch_json failed: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=2&sort=firstVersionPublicationDate,desc. Retry 4/5 in 4.0s
+2025-07-28 12:03:06,348 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:06,460 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:06,571 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:06,679 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:07,698 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:07,804 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:07,913 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:08,008 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:08,126 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:13,127 ERROR parser.torgi_async: Ошибка при загрузке страницы 3: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=2&sort=firstVersionPublicationDate,desc
+2025-07-28 12:03:18,130 INFO parser.torgi_async: Запрос страницы 4: https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=3&sort=firstVersionPublicationDate,desc
+2025-07-28 12:03:18,252 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:18,364 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:23,367 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=3&sort=firstVersionPublicationDate,desc → удаляем
+2025-07-28 12:03:23,479 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:23,576 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:23,688 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:23,782 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:23,891 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:23,995 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:28,997 WARNING root: _fetch_json failed: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=3&sort=firstVersionPublicationDate,desc. Retry 1/5 in 0.5s
+2025-07-28 12:03:29,629 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:29,736 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:29,851 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:29,962 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:30,063 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:30,159 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:30,265 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:30,375 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:30,476 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:35,480 WARNING root: _fetch_json failed: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=3&sort=firstVersionPublicationDate,desc. Retry 2/5 in 1.0s
+2025-07-28 12:03:37,133 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:37,241 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:37,345 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:37,453 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:37,546 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:37,658 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:37,767 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:37,870 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:37,980 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:42,982 WARNING root: _fetch_json failed: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=3&sort=firstVersionPublicationDate,desc. Retry 3/5 in 2.0s
+2025-07-28 12:03:45,529 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:45,620 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:45,730 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:45,841 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:45,949 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:46,046 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:46,154 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:46,256 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:46,377 WARNING parser.torgi_async: Прокси http://Z7UZZvAEP2:8RbYjpwnVm@46.161.30.92:12066 ошибка: Cannot connect to host 46.161.30.92:12066 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:51,379 WARNING root: _fetch_json failed: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=3&sort=firstVersionPublicationDate,desc. Retry 4/5 in 4.0s
+2025-07-28 12:03:55,539 WARNING parser.torgi_async: Прокси http://WGNWabQ5QB:RFythbZmYj@91.243.51.183:11490 ошибка: Cannot connect to host 91.243.51.183:11490 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:55,646 WARNING parser.torgi_async: Прокси http://Rm7vRJJRVC:gVn2gkS2Tw@5.101.6.197:11008 ошибка: Cannot connect to host 5.101.6.197:11008 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:55,747 WARNING parser.torgi_async: Прокси http://Q9VgLDDYfv:mys9pumxfB@45.140.16.195:11375 ошибка: Cannot connect to host 45.140.16.195:11375 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:55,848 WARNING parser.torgi_async: Прокси http://WDHWCVhmYQ:KEDae2uZYv@194.226.239.66:11696 ошибка: Cannot connect to host 194.226.239.66:11696 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:55,940 WARNING parser.torgi_async: Прокси http://dV2F3BhWMN:ycAHXMMYET@195.19.159.190:11729 ошибка: Cannot connect to host 195.19.159.190:11729 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:56,049 WARNING parser.torgi_async: Прокси http://MjtMdVv53d:e8xshMNJFH@46.161.31.32:11081 ошибка: Cannot connect to host 46.161.31.32:11081 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:56,144 WARNING parser.torgi_async: Прокси http://DTVrfDYwfK:ADyd8UyN4j@195.19.114.25:12432 ошибка: Cannot connect to host 195.19.114.25:12432 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:56,253 WARNING parser.torgi_async: Прокси http://CgvJ6AyuL4:t97xXMZarM@46.161.28.224:12698 ошибка: Cannot connect to host 46.161.28.224:12698 ssl:default [Connection refused] → удаляем
+2025-07-28 12:03:56,360 WARNING parser.torgi_async: Прокси http://TjmTYxKjwC:FZ9wQMb7wh@83.171.240.169:11487 ошибка: Cannot connect to host 83.171.240.169:11487 ssl:default [Connection refused] → удаляем
+2025-07-28 12:04:01,364 ERROR parser.torgi_async: Ошибка при загрузке страницы 4: Connection timeout to host https://torgi.gov.ru/new/api/public/lotcards/search?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION&ownForm=12,13,14&withFacets=false&page=3&sort=firstVersionPublicationDate,desc
+2025-07-28 12:04:06,367 INFO parser.torgi_async: Всего загружено 0 лотов со 4 страниц (из 0 доступных)
+2025-07-28 12:04:06,367 INFO parser.main_v2: ✅ Получено 0 лотов для обработки
+2025-07-28 12:04:06,368 INFO parser.main_v2: 🔍 Проверка дубликатов лотов...
+2025-07-28 12:04:06,368 INFO parser.main_v2: 📊 Результаты дедупликации:
+2025-07-28 12:04:06,368 INFO parser.main_v2:    • Новых лотов: 0
+2025-07-28 12:04:06,368 INFO parser.main_v2:    • Обновленных лотов: 0
+2025-07-28 12:04:06,368 INFO parser.main_v2:    • Дубликатов: 0
+2025-07-28 12:04:06,368 INFO parser.main_v2: ✅ Нет новых лотов для обработки
+2025-07-28 12:04:06,384 ERROR bot.telegram_bot: Failed to send daily summary to group: Event loop is closed
+2025-07-28 12:04:06,384 INFO bot.bot_service: Daily summary sent: 0 total, 0 recommended
+2025-07-28 12:04:06,384 INFO parser.driver_pool: 🚪 Закрытие всех драйверов...
+2025-07-28 12:04:06,385 INFO parser.driver_pool: ✅ Все драйверы закрыты
+2025-07-28 12:04:06,391 INFO __main__: 📊 Статистика после запуска: {'total_lots': 30, 'price_changed_lots': 0, 'processed_lots': 19}
+2025-07-28 12:04:06,391 INFO __main__: ✅ PRODUCTION RUN V2 ЗАВЕРШЕН: новых лотов +0, новых предложений +0
+2025-07-28 12:04:06,392 INFO __main__: 🎉 Использован улучшенный main_v2 с CianParserV2

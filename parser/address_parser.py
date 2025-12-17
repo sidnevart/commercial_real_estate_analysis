@@ -8,10 +8,7 @@ from core.gpt_tunnel_client import sync_chat
 logger = logging.getLogger(__name__)
 
 def extract_address_components_gpt_sync(address: str) -> Dict:
-    """
-    Extracts structured components from an address using GPT.
-    Enhanced version for better Russian address handling.
-    """
+    
     if not address or len(address) < 5:
         logger.warning(f"Empty or too short address: '{address}'")
         return {
@@ -63,18 +60,15 @@ def extract_address_components_gpt_sync(address: str) -> Dict:
             max_tokens=500
         )
         
-        # Extract JSON from response
         json_pattern = r'```(?:json)?(.*?)```'
         match = re.search(json_pattern, response, re.DOTALL)
         if match:
             json_str = match.group(1).strip()
         else:
-            # If no code block, try parsing the whole response
             json_str = response
             
         result = json.loads(json_str)
         
-        # Validate and clean result
         for key in ["district", "street", "settlement", "city", "region"]:
             if key not in result:
                 result[key] = ""
@@ -82,7 +76,7 @@ def extract_address_components_gpt_sync(address: str) -> Dict:
                 result[key] = str(result[key])
         
         if "confidence" not in result or not isinstance(result["confidence"], (int, float)):
-            result["confidence"] = 0.8  # Default confidence for GPT results
+            result["confidence"] = 0.8  
         
         logger.info(f"Successfully parsed address components for: '{address}'")
         return result
@@ -100,9 +94,6 @@ def extract_address_components_gpt_sync(address: str) -> Dict:
 
 
 def extract_address_components_regex(address: str) -> Dict:
-    """
-    Fallback function to extract address components using regex patterns.
-    """
     address_lower = address.lower()
     
     components = {
@@ -114,14 +105,12 @@ def extract_address_components_regex(address: str) -> Dict:
         "confidence": 0.0
     }
     
-    # Region extraction
     if "москва" in address_lower:
         components["region"] = "Москва"
         components["city"] = "Москва"
     elif "московская область" in address_lower or "мо," in address_lower or "мо " in address_lower:
         components["region"] = "Московская область"
     
-    # City extraction (for Moscow Oblast)
     city_patterns = [
         r'г\.?\s*([А-Яа-я\-]+)',
         r'город\s+([А-Яа-я\-]+)',
@@ -138,7 +127,6 @@ def extract_address_components_regex(address: str) -> Dict:
                 components["settlement"] = city
                 break
     
-    # Street extraction with improved pattern for набережная
     street_patterns = [
         r'ул\.?\s+([А-Яа-я\-\s]+?)(?:,|\d|$)',
         r'улица\s+([А-Яа-я\-\s]+?)(?:,|\d|$)',
@@ -150,9 +138,9 @@ def extract_address_components_regex(address: str) -> Dict:
         r'б-р\s+([А-Яа-я\-\s]+?)(?:,|\d|$)',
         r'переулок\s+([А-Яа-я\-\s]+?)(?:,|\d|$)',
         r'пер\.\s+([А-Яа-я\-\s]+?)(?:,|\d|$)',
-        r'набережная\s+([А-Яа-я\-\s]+?)(?:,|\d|$)',  # Add pattern for "набережная"
-        r'наб\.\s+([А-Яа-я\-\s]+?)(?:,|\d|$)',       # Add pattern for abbreviated "наб."
-        r'([А-Яа-я\-\s]+?(?:улица|набережная|проспект|бульвар|переулок))(?:,|\s+дом|\s+д\.|\s+\d|$)'  # Pattern for street name + type
+        r'набережная\s+([А-Яа-я\-\s]+?)(?:,|\d|$)', 
+        r'наб\.\s+([А-Яа-я\-\s]+?)(?:,|\d|$)',      
+        r'([А-Яа-я\-\s]+?(?:улица|набережная|проспект|бульвар|переулок))(?:,|\s+дом|\s+д\.|\s+\d|$)' 
     ]
     
     for pattern in street_patterns:
@@ -161,26 +149,20 @@ def extract_address_components_regex(address: str) -> Dict:
             components["street"] = match.group(1).strip()
             break
     
-    # If standard patterns didn't work, try a more general approach
     if not components["street"]:
-        # Look for known street types anywhere in the address
         street_types = ["улица", "проспект", "бульвар", "набережная", "шоссе", "переулок", "проезд", "площадь"]
         for street_type in street_types:
             if street_type in address_lower:
-                # Find words around the street type
                 parts = address.split(",")
                 for part in parts:
                     if street_type in part.lower():
-                        # Clean up and store as street
                         clean_street = part.strip()
-                        if len(clean_street) > 4:  # Minimum sensible length
+                        if len(clean_street) > 4: 
                             components["street"] = clean_street
                             break
                 if components["street"]:
                     break
     
-    # District extraction (for Moscow)
-    # Administrative districts
     admin_districts = {
         'цао': 'Центральный',
         'сао': 'Северный', 
@@ -200,7 +182,7 @@ def extract_address_components_regex(address: str) -> Dict:
             components["district"] = f"{full} АО"
             break
     
-    # Municipal districts
+    
     district_patterns = [
         r'район\s+([А-Яа-я\-\s]+?)(?:,|\d|$)',
         r'р-н\s+([А-Яа-я\-\s]+?)(?:,|\d|$)'
@@ -212,49 +194,35 @@ def extract_address_components_regex(address: str) -> Dict:
             components["district"] = match.group(1).strip()
             break
     
-    # Calculate confidence based on number of fields filled
     filled_count = sum(1 for v in components.values() if v)
-    components["confidence"] = min(0.8, filled_count / 5.0)  # Max 0.8 since it's regex-based
+    components["confidence"] = min(0.8, filled_count / 5.0)  
     
     return components
 
 
 def calculate_address_components(address: str) -> Dict:
-    """
-    Determines address components using multiple methods.
-    Falls back to regex-based extraction if GPT fails.
-    """
-    # Try GPT-based extraction first
     components = extract_address_components_gpt_sync(address)
     
-    # If GPT extraction worked with good confidence, return results
     if components.get("confidence", 0) >= 0.7:
         return components
         
-    # Otherwise, try regex-based extraction for known patterns
     regex_components = extract_address_components_regex(address)
     
-    # Merge results, preferring GPT for components where it had some confidence
     merged = {}
     for key in ["district", "street", "settlement", "city", "region"]:
         gpt_value = components.get(key, "")
         regex_value = regex_components.get(key, "")
         
-        # Use GPT value if it exists and is not empty
         if gpt_value and len(gpt_value) > 1:
             merged[key] = gpt_value
-        # Otherwise use regex value if it exists
         elif regex_value:
             merged[key] = regex_value
-        # Default to empty string
         else:
             merged[key] = ""
     
-    # Calculate confidence based on how many fields were populated
     filled_count = sum(1 for v in merged.values() if v)
     merged["confidence"] = min(1.0, filled_count / 4.0)  # Max 1.0
     
-    # If we have a street but no district, increase confidence slightly
     if merged["street"] and not merged["district"] and merged["confidence"] < 0.7:
         merged["confidence"] = min(0.7, merged["confidence"] + 0.2)
     
@@ -262,25 +230,19 @@ def calculate_address_components(address: str) -> Dict:
 
 
 def is_moscow_address(address: str) -> bool:
-    """
-    Determine if an address is in Moscow.
-    """
     components = calculate_address_components(address)
     
     is_moscow = (
         components["city"].lower() == "москва" or
         components["region"].lower() == "москва" or 
         "москва" in address.lower() or
-        components["district"].endswith("АО")  # Administrative districts of Moscow
+        components["district"].endswith("АО") 
     )
     
     return is_moscow
 
 
 def is_moscow_oblast_address(address: str) -> bool:
-    """
-    Determine if an address is in Moscow Oblast.
-    """
     components = calculate_address_components(address)
     
     is_mo = (
@@ -293,7 +255,6 @@ def is_moscow_oblast_address(address: str) -> bool:
     return is_mo
 
 
-# Test function
 if __name__ == "__main__":
     test_addresses = [
         "г Москва, Пресненская набережная, дом 12",

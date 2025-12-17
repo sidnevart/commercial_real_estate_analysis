@@ -1,0 +1,19 @@
+version: "3.9"
+
+services:
+  bot:
+    build: .
+    restart: always
+    environment:
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN}"
+      YANDEX_GEOCODER_API_KEY: "${YANDEX_GEOCODER_API_KEY:-}"
+    volumes:
+      - ./logs:/app/logs
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-m", "core.healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+

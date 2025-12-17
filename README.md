@@ -3,12 +3,45 @@
 ## Описание проекта
 Платформа для анализа коммерческой недвижимости, которая собирает данные с торговых площадок и CIAN, проводит анализ рыночных цен и выявляет потенциально выгодные предложения.
 
-## Требования
+## 🚀 Быстрый старт — Деплой на сервер (рекомендуется)
 
-- Python 3.8+
+**Для деплоя на VPS через Docker (не требует локальной установки Python):**
+
+1. Настройте SSH-доступ к серверу:
+   ```bash
+   ssh-keygen -t ed25519 -C "deploy"
+   ssh-copy-id root@YOUR_SERVER_IP
+   ```
+
+2. Запустите деплой:
+   ```bash
+   export DEPLOY_HOST="YOUR_SERVER_IP"
+   export DEPLOY_USER="root"
+   export APP_DIR="/opt/commercial_real_estate"
+   ./scripts/deploy.sh
+   ```
+
+3. При первом деплое настройте `.env` на сервере:
+   ```bash
+   ssh root@YOUR_SERVER_IP
+   nano /opt/commercial_real_estate/.env
+   # Заполните TELEGRAM_BOT_TOKEN и YANDEX_GEOCODER_API_KEY
+   ```
+
+4. Запустите деплой повторно — всё запустится автоматически!
+
+**Подробнее см. раздел [Деплой на Production сервер](#деплой-на-production-сервер)**
+
+---
+
+## Требования (для локальной разработки)
+
+- Python 3.10+ (рекомендуется 3.11)
 - Google API ключи доступа (для работы с Google Sheets)
-- Chromedriver и Chrome (для работы с Selenium)
-- 2GIS API ключ (для расчета расстояний)
+- Chromedriver и Chrome / Chromium (для работы с Selenium и undetected-chromedriver)
+- Ключи внешних API (например, Yandex Geocoder)
+
+**Для production деплоя требуется только Docker на сервере** (устанавливается автоматически)
 
 ## Установка
 
@@ -23,11 +56,16 @@
    pip install -r requirements.txt
    ```
 
-3. Настройте файл конфигурации:
+3. Настройте конфигурацию и секреты:
+   - Создайте (если нужно) `config.yaml` рядом с `core/config.py` или в корне проекта.
+   - **Не коммитьте `config.yaml` в репозиторий** — файл уже добавлен в `.gitignore`.
+   - Чувствительные данные (токены и ключи) задавайте **только через переменные окружения**:
+
    ```bash
-   cp config.example.yaml config.yaml
+   # пример локальной инициализации окружения
+   export TELEGRAM_BOT_TOKEN="ВАШ_ТОКЕН_БОТА"
+   export YANDEX_GEOCODER_API_KEY="ВАШ_YANDEX_API_KEY"
    ```
-   Отредактируйте `config.yaml` с вашими API ключами и настройками.
 
 4. Создайте файл с учетными данными Google Sheets:
    ```bash
@@ -36,11 +74,11 @@
    # Скопируйте ваш файл service_account.json
    ```
 
-## Запуск программы
+## Запуск программы (локально)
 
-1. Основной скрипт:
+1. Основной анализатор (обновлённая версия):
    ```bash
-   python -m parser.main
+   python -m parser.main_v2
    ```
 
 2. Только для сбора данных с торгов:
@@ -48,14 +86,37 @@
    python -m parser.torgi_async
    ```
 
-3. Только для анализа CIAN:
-   ```bash
-   python -m parser.cian_minimal
-   ```
-
-4. С возобновлением из чекпоинта:
+3. С возобновлением из чекпоинта:
    ```bash
    python -m parser.main --resume
+   ```
+
+4. Telegram-бот:
+   ```bash
+   export TELEGRAM_BOT_TOKEN="ВАШ_ТОКЕН_БОТА"
+   python run_bot.py
+   ```
+
+## Docker-запуск
+
+1. Собрать образ и запустить бота:
+   ```bash
+   export TELEGRAM_BOT_TOKEN="ВАШ_ТОКЕН_БОТА"
+   # опционально, если используете Яндекс-геокодер
+   # export YANDEX_GEOCODER_API_KEY="ВАШ_YANDEX_API_KEY"
+
+   docker compose build
+   docker compose up -d
+   ```
+
+2. Проверить состояние контейнера:
+   ```bash
+   docker compose ps
+   ```
+
+   В `docker-compose.yml` настроен `healthcheck`, который вызывает:
+   ```bash
+   python -m core.healthcheck
    ```
 
 ## Структура проекта
@@ -163,6 +224,131 @@ python -m parser.main --resume
 1. Найдет последний доступный чекпоинт
 2. Восстановит состояние обработки
 3. Продолжит с того места, где остановилась
+
+## Автоматический деплой на VPS
+
+### Подготовка сервера (один раз)
+
+- Установите Docker и docker compose / docker-compose.
+### Шаг 1: Настройка SSH-доступа к серверу
+
+На вашей локальной машине создайте SSH-ключ (если ещё не создан):
+
+```bash
+ssh-keygen -t ed25519 -C "deploy"
+```
+
+Скопируйте публичный ключ на сервер (вводите пароль только один раз):
+
+```bash
+ssh-copy-id root@YOUR_SERVER_IP
+# или
+ssh-copy-id deploy@YOUR_SERVER_IP
+```
+
+Проверьте доступ без пароля:
+
+```bash
+ssh root@YOUR_SERVER_IP "echo 'SSH OK'"
+```
+
+### Шаг 2: Подготовка переменных окружения
+
+На вашей локальной машине задайте переменные для деплоя:
+
+```bash
+export DEPLOY_HOST="YOUR_SERVER_IP"       # IP или домен сервера
+export DEPLOY_USER="root"                 # пользователь с docker правами
+export APP_DIR="/opt/commercial_real_estate"  # путь на сервере
+```
+
+### Шаг 3: Запуск деплоя
+
+Скрипт автоматически:
+- Проверит SSH-доступ
+- Установит Docker (если нужно)
+- Скопирует файлы проекта на сервер
+- Создаст .env из шаблона (при первом деплое)
+- Соберёт и запустит Docker контейнеры
+- Проверит healthcheck
+
+```bash
+./scripts/deploy.sh
+```
+
+### Шаг 4: Настройка секретов на сервере (ТОЛЬКО ПРИ ПЕРВОМ ДЕПЛОЕ)
+
+При первом деплое скрипт создаст `.env` файл из шаблона и остановится. Вам нужно:
+
+1. Подключиться к серверу:
+```bash
+ssh ${DEPLOY_USER}@${DEPLOY_HOST}
+```
+
+2. Отредактировать `.env` файл:
+```bash
+cd /opt/commercial_real_estate
+nano .env
+```
+
+3. Заполнить реальными значениями:
+```env
+TELEGRAM_BOT_TOKEN=1234567890:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw
+YANDEX_GEOCODER_API_KEY=your_actual_yandex_key_here
+```
+
+4. Сохранить (Ctrl+O, Enter, Ctrl+X) и выйти.
+
+5. Запустить деплой снова:
+```bash
+exit  # выйти с сервера
+./scripts/deploy.sh  # на локальной машине
+```
+
+### Повторный деплой (обновление)
+
+После первой настройки просто запускайте:
+
+```bash
+export DEPLOY_HOST="YOUR_SERVER_IP"
+export DEPLOY_USER="root"
+export APP_DIR="/opt/commercial_real_estate"
+./scripts/deploy.sh
+```
+
+Скрипт автоматически синхронизирует файлы, пересоберёт контейнер и перезапустит сервис.
+
+### Управление на сервере
+
+Просмотр логов в реальном времени:
+```bash
+ssh root@YOUR_SERVER_IP 'cd /opt/commercial_real_estate && docker compose logs -f'
+```
+
+Перезапуск бота:
+```bash
+ssh root@YOUR_SERVER_IP 'cd /opt/commercial_real_estate && docker compose restart'
+```
+
+Остановка:
+```bash
+ssh root@YOUR_SERVER_IP 'cd /opt/commercial_real_estate && docker compose down'
+```
+
+Проверка статуса:
+```bash
+ssh root@YOUR_SERVER_IP 'cd /opt/commercial_real_estate && docker compose ps'
+```
+
+> ⚠️ **ВАЖНО**: Никогда не коммитьте `.env` файл в репозиторий! Все секреты хранятся только на сервере.
+
+## ENV-переменные
+
+- **TELEGRAM_BOT_TOKEN**: токен Telegram-бота (обязательно для запуска бота).
+- **YANDEX_GEOCODER_API_KEY**: ключ API Яндекс-геокодера (опционально, но нужен для геокодирования).
+- **GSHEET_CREDS_PATH**: путь к JSON с учётными данными Google Sheets (по умолчанию `google-auth/sa_gsheet.json`).
+- **PROXY_FILE**: путь к файлу со списком прокси (по умолчанию `proxies.txt`).
+- Дополнительные настройки см. в `parser/config.py` и `core/config.py`.
 
 ## Решение частых проблем
 

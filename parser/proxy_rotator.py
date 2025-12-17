@@ -6,7 +6,6 @@ from typing import Optional, List, Dict
 logger = logging.getLogger(__name__)
 
 class ProxyRotator:
-    """Управляет ротацией прокси для обхода блокировок"""
     
     def __init__(self, proxy_file="proxies.txt"):
         self.proxy_list = []
@@ -15,7 +14,6 @@ class ProxyRotator:
         self.banned_proxies = set()
         
     def load_proxies(self, proxy_file: str):
-        """Загружает список прокси из файла"""
         try:
             if os.path.exists(proxy_file):
                 with open(proxy_file, "r") as f:
@@ -28,12 +26,10 @@ class ProxyRotator:
             logger.error(f"Ошибка при загрузке прокси: {str(e)}")
     
     def get_next_proxy(self) -> Optional[Dict]:
-        """Возвращает следующий прокси в формате для Selenium"""
         if not self.proxy_list:
             logger.warning("Список прокси пуст")
             return None
             
-        # Пробуем найти прокси, которого нет в бан-листе
         attempts = 0
         while attempts < len(self.proxy_list):
             self.current_index = (self.current_index + 1) % len(self.proxy_list)
@@ -70,7 +66,6 @@ class ProxyRotator:
         return None
         
     def mark_proxy_banned(self, proxy: Dict):
-        """Помечает текущий прокси как забаненный"""
         try:
             proxy_str = proxy["proxy"]["http"].replace("http://", "")
             self.banned_proxies.add(proxy_str)
@@ -79,7 +74,6 @@ class ProxyRotator:
             pass
             
     def get_random_proxy(self) -> Optional[Dict]:
-        """Возвращает случайный прокси"""
         if not self.proxy_list:
             return None
             

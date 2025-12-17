@@ -10,14 +10,12 @@ logger = logging.getLogger(__name__)
 class DeduplicationDB:
     def __init__(self, db_path: str = "data/deduplication.db"):
         self.db_path = db_path
-        # Создаем директорию если не существует
         os.makedirs(os.path.dirname(db_path), exist_ok=True)
         self._init_db()
     
     def _init_db(self):
         """Инициализация базы данных с проверкой и обновлением структуры"""
         with sqlite3.connect(self.db_path) as conn:
-            # ИСПРАВЛЕНО: убираем INDEX из CREATE TABLE
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS lots (
                     id TEXT PRIMARY KEY,
@@ -33,11 +31,9 @@ class DeduplicationDB:
                 )
             """)
             
-            # ИСПРАВЛЕНО: создаем индексы отдельно
             conn.execute("CREATE INDEX IF NOT EXISTS idx_address_hash ON lots(address_hash)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_first_seen ON lots(first_seen)")
             
-            # Создаем таблицу processed_lots с правильной структурой
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS processed_lots (
                     lot_id TEXT PRIMARY KEY,
@@ -47,19 +43,15 @@ class DeduplicationDB:
                 )
             """)
             
-            # ИСПРАВЛЕНО: Проверяем и добавляем недостающие колонки
             self._check_and_add_missing_columns(conn)
     
     def _check_and_add_missing_columns(self, conn):
-        """Проверяет и добавляет недостающие колонки в существующие таблицы"""
         try:
-            # Получаем информацию о колонках в таблице processed_lots
             cursor = conn.execute("PRAGMA table_info(processed_lots)")
             existing_columns = [column[1] for column in cursor.fetchall()]
             
             logger.info(f"Существующие колонки в processed_lots: {existing_columns}")
             
-            # Проверяем и добавляем недостающие колонки
             required_columns = {
                 'has_analytics': 'BOOLEAN DEFAULT FALSE',
                 'sent_to_telegram': 'BOOLEAN DEFAULT FALSE'
@@ -75,7 +67,6 @@ class DeduplicationDB:
             
         except Exception as e:
             logger.error(f"Ошибка при обновлении структуры БД: {e}")
-            # В случае ошибки пересоздаем таблицу
             logger.info("Пересоздаем таблицу processed_lots")
             conn.execute("DROP TABLE IF EXISTS processed_lots")
             conn.execute("""
@@ -90,16 +81,10 @@ class DeduplicationDB:
             logger.info("Таблица processed_lots пересоздана")
     
     def _get_lot_signature(self, lot) -> str:
-        """Создает уникальную подпись лота"""
-        # Используем адрес + площадь как основу для идентификации
         signature_data = f"{lot.address.strip().lower()}|{lot.area}|{lot.notice_number}"
         return hashlib.md5(signature_data.encode()).hexdigest()
     
     def is_duplicate(self, lot) -> tuple[bool, Optional[Dict]]:
-        """
-        Проверяет, является ли лот дубликатом
-        Returns: (is_duplicate, existing_lot_info)
-        """
         signature = self._get_lot_signature(lot)
         
         with sqlite3.connect(self.db_path) as conn:
@@ -110,11 +95,9 @@ class DeduplicationDB:
             existing = cursor.fetchone()
             
             if existing:
-                # Проверяем, изменилась ли цена
-                price_changed = abs(existing[3] - lot.price) > 1000  # Изменение больше 1000 руб
+                price_changed = abs(existing[3] - lot.price) > 1000  
                 
                 if price_changed:
-                    # Обновляем информацию о лоте
                     conn.execute("""
                         UPDATE lots 
                         SET last_seen = CURRENT_TIMESTAMP, 
@@ -128,7 +111,6 @@ class DeduplicationDB:
                     logger.info(f"📊 Лот {lot.id}: цена изменилась с {existing[3]:,.0f} на {lot.price:,.0f}")
                     return False, {"price_changed": True, "old_price": existing[3]}
                 else:
-                    # Просто обновляем время последнего появления
                     conn.execute("""
                         UPDATE lots 
                         SET last_seen = CURRENT_TIMESTAMP, 
@@ -141,7 +123,6 @@ class DeduplicationDB:
             return False, None
     
     def add_lot(self, lot):
-        """Добавляет новый лот в базу"""
         signature = self._get_lot_signature(lot)
         
         with sqlite3.connect(self.db_path) as conn:
@@ -151,7 +132,6 @@ class DeduplicationDB:
             """, (lot.id, signature, lot.area, lot.price, lot.notice_number, lot.price))
     
     def mark_processed(self, lot_id: str, has_analytics: bool = False, sent_to_telegram: bool = False):
-        """Отмечает лот как обработанный"""
         with sqlite3.connect(self.db_path) as conn:
             try:
                 conn.execute("""
@@ -162,7 +142,6 @@ class DeduplicationDB:
                 conn.commit()
             except Exception as e:
                 logger.error(f"Ошибка при отметке лота как обработанного: {e}")
-                # Пытаемся обновить структуру и повторить
                 self._check_and_add_missing_columns(conn)
                 conn.execute("""
                     INSERT OR REPLACE INTO processed_lots 
@@ -172,7 +151,6 @@ class DeduplicationDB:
                 conn.commit()
     
     def get_stats(self) -> Dict[str, Any]:
-        """Получает статистику базы данных"""
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.execute("SELECT COUNT(*) FROM lots")
             total_lots = cursor.fetchone()[0]
@@ -180,7 +158,6 @@ class DeduplicationDB:
             cursor = conn.execute("SELECT COUNT(*) FROM lots WHERE price_changed = 1")
             price_changed_lots = cursor.fetchone()[0]
             
-            # Проверяем существование таблицы processed_lots
             cursor = conn.execute("""
                 SELECT name FROM sqlite_master 
                 WHERE type='table' AND name='processed_lots'
@@ -200,5 +177,4 @@ class DeduplicationDB:
                 "processed_lots": processed_lots
             }
 
-# Глобальный экземпляр
 dedup_db = DeduplicationDB()

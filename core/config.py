@@ -3,21 +3,26 @@ import yaml
 from pathlib import Path
 from typing import Dict, Any
 
-# Path to config file
+from dotenv import load_dotenv
+
+load_dotenv()
+
 CONFIG_FILE_PATH = Path(os.path.dirname(os.path.dirname(__file__))) / "config.yaml"
 
-# Default configuration values
 DEFAULT_CONFIG = {
-    "search_area_granularity": "район",  # district level
-    "area_search_radius": 7,  # km
+    "search_area_granularity": "район",
+    "area_search_radius": 2,
     "daily_check_enabled": True,
     "gpt_analysis_enabled": True,
-    "advantage_price_threshold": -30,  # % threshold for highlighting profitable lots
-    "market_yield_threshold": 10,  # % threshold for recommendation
-    "telegram_bot_token": "7927196434:AAFFuvxIGSI3IWnkYbyNrEUPUAhdVsvoEnQ",  # Telegram bot token
-    "telegram_notifications_enabled": True,  # Enable/disable telegram notifications
-    "market_deviation_threshold": -15,  # % threshold for market deviation notifications
-    "min_capitalization_threshold": 500000,  # Minimum capitalization for notifications (rubles)
+    "advantage_price_threshold": -30,
+    "market_yield_threshold": 10,
+    # ВАЖНО: не храним реальные токены в коде/репозитории
+    # Значение будет подхватываться из переменных окружения или config.yaml
+    "telegram_bot_token": None,
+    "telegram_notifications_enabled": True,
+    "market_deviation_threshold": -15,
+    "min_capitalization_threshold": 500000,
+    "yandex_geocoder_api_key": None,
     "gpt_prompt_template": """
 You are a real estate classification expert. Based on the property description and details, classify it into one of these categories:
 
@@ -58,33 +63,56 @@ Format your answer as JSON:
 """
 }
 
+
 def load_config() -> Dict[str, Any]:
-    """Load configuration from YAML file or create with defaults if it doesn't exist."""
+    """Load configuration from YAML file or create with defaults if it doesn't exist.
+
+    Приоритет источников:
+    1. config.yaml (если существует)
+    2. Значения по умолчанию из DEFAULT_CONFIG
+    3. Переменные окружения (TELEGRAM_BOT_TOKEN, YANDEX_GEOCODER_API_KEY)
+    """
+    config: Dict[str, Any] = DEFAULT_CONFIG.copy()
+
     if CONFIG_FILE_PATH.exists():
         with open(CONFIG_FILE_PATH, "r") as f:
             try:
-                config = yaml.safe_load(f)
-                # Merge with defaults to ensure all keys exist
-                return {**DEFAULT_CONFIG, **config}
+                file_config = yaml.safe_load(f) or {}
+                if isinstance(file_config, dict):
+                    config.update(file_config)
             except yaml.YAMLError as e:
                 print(f"Error parsing config file: {e}")
-                return DEFAULT_CONFIG
-    else:
-        # Create config file with defaults
-        save_config(DEFAULT_CONFIG)
-        return DEFAULT_CONFIG
+
+    # Перекрываем чувствительные значения из переменных окружения
+    telegram_token = os.getenv("TELEGRAM_BOT_TOKEN")
+    if telegram_token:
+        config["telegram_bot_token"] = telegram_token
+
+    yandex_api_key = os.getenv("YANDEX_GEOCODER_API_KEY")
+    if yandex_api_key:
+        config["yandex_geocoder_api_key"] = yandex_api_key
+
+    return config
+
 
 def save_config(config: Dict[str, Any]) -> None:
-    """Save configuration to YAML file."""
+    """Сохраняем конфиг на диск без чувствительных значений из окружения."""
+    safe_config = config.copy()
+
+    # Не сохраняем токены обратно в файл, чтобы не утекли в репозиторий
+    for sensitive_key in ("telegram_bot_token", "yandex_geocoder_api_key"):
+        if sensitive_key in safe_config and os.getenv(sensitive_key.upper()):
+            safe_config[sensitive_key] = None
+
     with open(CONFIG_FILE_PATH, "w") as f:
-        yaml.dump(config, f, default_flow_style=False)
+        yaml.dump(safe_config, f, default_flow_style=False, allow_unicode=True)
+
 
 def update_config(key: str, value: Any) -> Dict[str, Any]:
-    """Update a specific config value and save."""
     config = load_config()
     config[key] = value
     save_config(config)
     return config
 
-# Export the configuration
+
 CONFIG = load_config()

@@ -146,9 +146,50 @@ def format_lots_all_table():
                     "fields": "userEnteredFormat.numberFormat"
                 }
             })
+
+
+            format_requests.append({
+                "repeatCell": {
+                    "range": {
+                        "sheetId": sheet_id,
+                        "startRowIndex": 1,  # Со второй строки (первая — заголовки)
+                        "endRowIndex": last_row,
+                        "startColumnIndex": 33,  # AH
+                        "endColumnIndex": 34
+                    },
+                    "cell": {
+                        "userEnteredFormat": {
+                            "numberFormat": {
+                                "type": "CURRENCY",
+                                "pattern": "#,##0₽"
+                            }
+                        }
+                    },
+                    "fields": "userEnteredFormat.numberFormat"
+                }
+            })
+
+            format_requests.append({
+                "repeatCell": {
+                    "range": {
+                        "sheetId": sheet_id,
+                        "startRowIndex": 1,  # Со второй строки
+                        "endRowIndex": last_row,
+                        "startColumnIndex": 34,  # AI
+                        "endColumnIndex": 35
+                    },
+                    "cell": {
+                        "userEnteredFormat": {
+                            "numberFormat": {
+                                "type": "PERCENT",
+                                "pattern": "0.00%"
+                            }
+                        }
+                    },
+                    "fields": "userEnteredFormat.numberFormat"
+                }
+            })
         
-        # 2. УСЛОВНОЕ ФОРМАТИРОВАНИЕ для доходности >= 20% (столбец N, индекс 13)
-        # ИСПРАВЛЕНО: Используем правильную формулу для процентов
         format_requests.append({
             "addConditionalFormatRule": {
                 "rule": {
@@ -156,13 +197,13 @@ def format_lots_all_table():
                         "sheetId": sheet_id,
                         "startRowIndex": 1,
                         "endRowIndex": last_row,
-                        "startColumnIndex": 13,  # Столбец N (доходность)
+                        "startColumnIndex": 13,  
                         "endColumnIndex": 14
                     }],
                     "booleanRule": {
                         "condition": {
                             "type": "CUSTOM_FORMULA",
-                            "values": [{"userEnteredValue": "=AND(N2>=0.2,N2>0)"}]  # ИСПРАВЛЕНО: 20% как 0.2
+                            "values": [{"userEnteredValue": "=AND(N2>=0.2,N2>0)"}]  
                         },
                         "format": {
                             "backgroundColor": {"red": 0.7176, "green": 0.8823, "blue": 0.7176}
@@ -173,7 +214,6 @@ def format_lots_all_table():
             }
         })
         
-        # ИСПРАВЛЕНО: Условное форматирование для капитализации ≥10%
         format_requests.append({
             "addConditionalFormatRule": {
                 "rule": {
@@ -181,13 +221,13 @@ def format_lots_all_table():
                         "sheetId": sheet_id,
                         "startRowIndex": 1,
                         "endRowIndex": last_row,
-                        "startColumnIndex": 11,  # Столбец L (капитализация)
+                        "startColumnIndex": 11,  
                         "endColumnIndex": 12
                     }],
                     "booleanRule": {
                         "condition": {
                             "type": "CUSTOM_FORMULA",
-                            "values": [{"userEnteredValue": "=AND(L2>=0.1,L2>0)"}]  # ИСПРАВЛЕНО: 10% как 0.1
+                            "values": [{"userEnteredValue": "=AND(L2>=0.1,L2>0)"}] 
                         },
                         "format": {
                             "backgroundColor": {"red": 0.7176, "green": 0.8823, "blue": 0.7176}
@@ -198,7 +238,6 @@ def format_lots_all_table():
             }
         })
         
-        # Применяем все форматирование
         if format_requests:
             _svc.spreadsheets().batchUpdate(
                 spreadsheetId=GSHEET_ID,
@@ -219,71 +258,9 @@ def format_lots_all_table():
         logger.error(f"❌ Ошибка при форматировании {sheet_name}: {e}")
         return False
 
-def apply_all_formatting():
-    """Применяет форматирование ко всем таблицам"""
-    logger.info("🎨 ЗАПУСК ПОЛНОГО ФОРМАТИРОВАНИЯ GOOGLE SHEETS")
-    logger.info("=" * 60)
-    
-    results = {}
-    
-    # 1. Форматируем основную таблицу лотов
-    logger.info("\n📊 Форматирование основной таблицы лотов...")
-    results['lots_all'] = format_lots_all_table()
-    
-    # 2. Форматируем таблицы объявлений ЦИАН
-    logger.info("\n📋 Форматирование таблиц объявлений ЦИАН...")
-    results['cian_tables'] = format_cian_tables()
-    
-    # Итоговый отчет
-    logger.info("\n" + "=" * 60)
-    logger.info("🎉 ФОРМАТИРОВАНИЕ ЗАВЕРШЕНО!")
-    logger.info("=" * 60)
-    
-    success_count = sum(1 for success in results.values() if success)
-    total_count = len(results)
-    
-    if success_count == total_count:
-        logger.info("✅ Все таблицы успешно отформатированы")
-    else:
-        logger.warning(f"⚠️ Отформатировано {success_count} из {total_count} групп таблиц")
-    
-    # Детальный отчет о применённом форматировании
-    print("\n" + "="*70)
-    print("🎨 ДЕТАЛЬНЫЙ ОТЧЕТ О ФОРМАТИРОВАНИИ:")
-    print("="*70)
-    
-    print("📊 ТАБЛИЦА ЛОТОВ (lots_all):")
-    print("   ✅ Числовое форматирование:")
-    print("      • Столбец 6 (F): Площадь с разрядностью + 'м²'")
-    print("      • Столбцы 7-8 (G-H): Цены за м² с разрядностью + '₽'")
-    print("      • Столбцы 9-11 (I-K): Суммы в рублях с разрядностью + '₽'")
-    print("      • Столбец 13 (M): ГАП в рублях с разрядностью + '₽'")
-    print("   ⚠️ Проценты БЕЗ форматирования:")
-    print("      • Столбец 12 (L): Капитализация % (как обычное число)")
-    print("      • Столбец 14 (N): Доходность % (как обычное число)")
-    print("   ✅ Цветное форматирование:")
-    print("      • Доходность >= 20 → зеленый фон")
-    print("      • Капитализация >= 15 → зеленый фон")
-    
-    print("\n📋 ТАБЛИЦЫ ОБЪЯВЛЕНИЙ ЦИАН:")
-    print("   ✅ cian_sale_all и cian_rent_all:")
-    print("      • Столбец 4 (D): Площадь с разрядностью + 'м²'")
-    print("      • Столбец 5 (E): Цена за м² с разрядностью + '₽'")
-    print("      • Столбец 6 (F): Общая стоимость с разрядностью + '₽'")
-    print("      • Столбец 7 (G): Расстояние в км")
-    
-    print("\n💡 ПРИМЕРЫ ФОРМАТИРОВАНИЯ:")
-    print("   • 1500000 → 1,500,000₽")
-    print("   • 1234.56 → 1,234.6 м²")
-    print("   • 3.2456 → 3.2 км")
-    print("   • Проценты: 20.5 (как есть, без символа %)")
-    
-    print("="*70)
-    
-    return success_count == total_count
+
 
 def format_cian_tables():
-    """Форматирует таблицы объявлений ЦИАН"""
     
     sheets_to_format = [
         ("cian_sale_all", "продажи"),
@@ -296,7 +273,6 @@ def format_cian_tables():
         logger.info(f"🎨 Форматирование таблицы {description}: {sheet_name}")
         
         try:
-            # Получаем метаданные
             sheets_metadata = get_sheet_metadata()
             if not sheets_metadata:
                 continue
@@ -306,7 +282,6 @@ def format_cian_tables():
                 logger.warning(f"Лист {sheet_name} не найден, пропускаем")
                 continue
             
-            # Определяем диапазон данных
             last_row = get_last_row(sheet_name)
             if last_row <= 1:
                 logger.warning(f"Нет данных в {sheet_name}")
@@ -314,14 +289,12 @@ def format_cian_tables():
             
             logger.info(f"Форматирование {sheet_name}: строки 2-{last_row}")
             
-            # Создаем запросы на форматирование
             format_requests = []
             
-            # ЧИСЛОВОЕ ФОРМАТИРОВАНИЕ с разрядностью для столбцов 4-6 (D, E, F)
             columns_to_format = [
-                (3, "NUMBER", "#,##0.0\" м²\""),      # Столбец D - Площадь
-                (4, "CURRENCY", "#,##0₽"),           # Столбец E - Цена за м²
-                (5, "CURRENCY", "#,##0₽")            # Столбец F - Общая стоимость
+                (3, "NUMBER", "#,##0.0\" м²\""),     
+                (4, "CURRENCY", "#,##0₽"),           
+                (5, "CURRENCY", "#,##0₽")            
             ]
             
             for col_idx, format_type, pattern in columns_to_format:
@@ -329,7 +302,7 @@ def format_cian_tables():
                     "repeatCell": {
                         "range": {
                             "sheetId": sheet_id,
-                            "startRowIndex": 1,  # Со второй строки
+                            "startRowIndex": 1,  
                             "endRowIndex": last_row,
                             "startColumnIndex": col_idx,
                             "endColumnIndex": col_idx + 1
@@ -346,7 +319,6 @@ def format_cian_tables():
                     }
                 })
             
-            # Дополнительное форматирование для столбца расстояния (G, индекс 6)
             format_requests.append({
                 "repeatCell": {
                     "range": {
@@ -368,7 +340,6 @@ def format_cian_tables():
                 }
             })
             
-            # Применяем форматирование
             if format_requests:
                 _svc.spreadsheets().batchUpdate(
                     spreadsheetId=GSHEET_ID,
@@ -385,21 +356,17 @@ def format_cian_tables():
     return success_count == len(sheets_to_format)
 
 def apply_all_formatting():
-    """Применяет форматирование ко всем таблицам"""
     logger.info("🎨 ЗАПУСК ПОЛНОГО ФОРМАТИРОВАНИЯ GOOGLE SHEETS")
     logger.info("=" * 60)
     
     results = {}
     
-    # 1. Форматируем основную таблицу лотов
     logger.info("\n📊 Форматирование основной таблицы лотов...")
     results['lots_all'] = format_lots_all_table()
     
-    # 2. Форматируем таблицы объявлений ЦИАН
     logger.info("\n📋 Форматирование таблиц объявлений ЦИАН...")
     results['cian_tables'] = format_cian_tables()
     
-    # Итоговый отчет
     logger.info("\n" + "=" * 60)
     logger.info("🎉 ФОРМАТИРОВАНИЕ ЗАВЕРШЕНО!")
     logger.info("=" * 60)
@@ -412,7 +379,6 @@ def apply_all_formatting():
     else:
         logger.warning(f"⚠️ Отформатировано {success_count} из {total_count} групп таблиц")
     
-    # Детальный отчет о применённом форматировании
     print("\n" + "="*70)
     print("🎨 ДЕТАЛЬНЫЙ ОТЧЕТ О ФОРМАТИРОВАНИИ:")
     print("="*70)
@@ -447,7 +413,6 @@ def apply_all_formatting():
     return success_count == total_count
 
 def main():
-    """Основная функция для запуска скрипта"""
     logging.basicConfig(
         level=logging.INFO, 
         format="%(asctime)s %(levelname)s: %(message)s"
@@ -468,6 +433,3 @@ def main():
     except Exception as e:
         logger.error(f"Критическая ошибка: {e}")
         print(f"\n❌ Критическая ошибка: {e}")
-
-# if __name__ == "__main__":
-#    main()

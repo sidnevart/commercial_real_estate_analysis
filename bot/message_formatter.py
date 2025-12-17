@@ -18,12 +18,8 @@ class MessageFormatter:
         """Форматирует анализ лота по образцу из ТЗ"""
         
         # ИСПРАВЛЕНО: Используем порядковый номер лота за сегодня
-        if daily_lot_number:
-            lot_display = f"Лот №{daily_lot_number} сегодня"
-        else:
-            # Fallback к старой логике если номер не передан
-            lot_display_number = lot.notice_number or str(lot.id)
-            lot_display = f"Лот №{lot_display_number} сегодня"
+        lot_display = f"Лот №{lot.daily_lot_number} сегодня"
+        source = getattr(lot, 'source', 'memory')
         
         # Основная информация
         message = f"🔷 *{lot_display}*\n\n"
@@ -34,8 +30,8 @@ class MessageFormatter:
         
         # Категория из классификации
         category = "Не определена"
-        if hasattr(lot, 'classification') and lot.classification:
-            category = lot.classification.category or "Не определена"
+        if hasattr(lot, 'category') and lot.category:
+            category = lot.category or "Не определена"
         message += f"🏗️ *Категория:* {category}\n\n"
         
         # Финансовые показатели
@@ -65,18 +61,35 @@ class MessageFormatter:
         
         # ГАП
         monthly_gap = getattr(lot, 'monthly_gap', 0)
-        message += f"• *ГАП:* {monthly_gap:,.0f} ₽/мес\n"
+        if source == "memory":
+            yearly_gap = monthly_gap * 12
+        else:
+            yearly_gap = monthly_gap
+        message += f"• *ГАП:* {yearly_gap:,.0f} ₽/год\n"
         
         # 💰 КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: ДОХОДНОСТЬ - УМНОЖАЕМ НА 100 
-        annual_yield_percent = getattr(lot, 'annual_yield_percent', 0)*100
-        yield_display = annual_yield_percent # 0.7572 -> 75.72%
+        # Доходность
+        annual_yield_percent = getattr(lot, 'annual_yield_percent', 0)
+        if source == "memory":
+            annual_yield_percent *= 100
+        yield_display = annual_yield_percent
         message += f"• *Доходность:* {yield_display:.2f}%\n"
         
         # 💰 КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: КАПИТАЛИЗАЦИЯ - УМНОЖАЕМ НА 100
         capitalization_rub = getattr(lot, 'capitalization_rub', 0)
-        capitalization_percent = getattr(lot, 'capitalization_percent', 0)*100
-        cap_display = capitalization_percent  # 0.7570 -> 757.0%
+        capitalization_percent = getattr(lot, 'capitalization_percent', 0)
+        if source == "memory":
+            capitalization_percent *= 100
+        cap_display = capitalization_percent
         message += f"• *Капитализация:* {capitalization_rub:,.0f} ₽ ({cap_display:.2f}%)\n"
+    
+
+        cap_wo_offices_rub = getattr(lot, 'capitalization_without_offices', 0)
+        cap_wo_offices_percent = getattr(lot, 'capitalization_without_offices_percent', 0)
+        if source == 'memory':
+            cap_wo_offices_percent * 100
+        cap_wo_display = cap_wo_offices_percent
+        message += f"• *Капитализация без учета офисов:* {cap_wo_offices_rub:,.0f} ₽ ({cap_wo_display:.2f}%)\n"
         
         # Отклонение от рынка
         if market_price_per_sqm > 0 and current_price_per_sqm > 0:

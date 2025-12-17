@@ -10,8 +10,11 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from typing import List, Optional
 from core.models import Lot, Offer
 from core.config import CONFIG
-from datetime import datetime
+from datetime import datetime, timedelta
+from parser.google_sheets import find_lots_by_date
+from parser.google_sheets import export_lots_to_csv, export_lots_to_xlsx, export_sale_to_csv, export_sale_to_xlsx, export_rent_to_csv, export_rent_to_xlsx
 from pathlib import Path
+import json
 
 logger = logging.getLogger(__name__)
 
@@ -29,20 +32,16 @@ class RealEstateBot:
             self.counter_file = Path("data/daily_counter.json")
             self.counter_file.parent.mkdir(exist_ok=True)
             self._load_daily_counter()
-            # УПРОЩЕНО: Работаем только с группой
             self.group_id = CONFIG.get('telegram_group_id', -1002863220161)
             
-            # Мониторинг нагрузки
             self._request_count = 0
             self._active_requests = 0
             self._max_concurrent = 0
             self._start_time = time.time()
             
-            # Семафор для ограничения нагрузки
             max_concurrent = CONFIG.get('bot_max_concurrent_requests', 10)
             self._semaphore = asyncio.Semaphore(max_concurrent)
             
-            # Настройки производительности
             self._rate_limit_delay = CONFIG.get('bot_rate_limit_delay', 0.1)
             
             self.setup_handlers()
@@ -51,7 +50,6 @@ class RealEstateBot:
             logger.error(f"Failed to initialize bot: {e}")
             raise
     def _load_daily_counter(self):
-        """Загружает счетчик из файла"""
         try:
             if self.counter_file.exists():
                 with open(self.counter_file, 'r') as f:
@@ -64,7 +62,6 @@ class RealEstateBot:
                         self.current_date = today
                         logger.info(f"📂 Загружен счетчик: {self.daily_lot_counter} лотов за {today}")
                     else:
-                        # Новый день - сбрасываем
                         self.daily_lot_counter = 0
                         self.current_date = today
                         logger.info(f"🔄 Новый день, счетчик сброшен: {today}")
@@ -78,7 +75,6 @@ class RealEstateBot:
             self.current_date = datetime.now().date()
     
     def _save_daily_counter(self):
-        """Сохраняет счетчик в файл"""
         try:
             data = {
                 'counter': self.daily_lot_counter,
@@ -90,7 +86,6 @@ class RealEstateBot:
             logger.error(f"Ошибка сохранения счетчика: {e}")
     
     def _reset_daily_counter_if_needed(self):
-        """Сбрасывает счетчик если наступил новый день"""
         today = datetime.now().date()
         if today != self.current_date:
             self.daily_lot_counter = 0
@@ -98,18 +93,37 @@ class RealEstateBot:
             self._save_daily_counter()
             logger.info(f"🔄 Сброс счетчика лотов на новый день: {today}")
 
+    async def download_command(self, message: types.Message):
+        try:
+            csv_path = export_lots_to_csv("lots_all")
+            xlsx_path = export_lots_to_xlsx("lots_all")
+            await message.answer_document(types.FSInputFile(csv_path), caption="Таблица lots_all (CSV)")
+            await message.answer_document(types.FSInputFile(xlsx_path), caption="Таблица lots_all (Excel)")
+
+            csv_path = export_sale_to_csv("cian_sale_all")
+            xlsx_path = export_sale_to_xlsx("cian_sale_all")
+            await message.answer_document(types.FSInputFile(csv_path), caption="Таблица cian_sale_all (CSV)")
+            await message.answer_document(types.FSInputFile(xlsx_path), caption="Таблица cian_sale_all (Excel)")
+
+            csv_path = export_rent_to_csv("cian_rent_all")
+            xlsx_path = export_rent_to_xlsx("cian_rent_all")
+            await message.answer_document(types.FSInputFile(csv_path), caption="Таблица cian_rent_all (CSV)")
+            await message.answer_document(types.FSInputFile(xlsx_path), caption="Таблица cian_rent_all (Excel)")
+        except Exception as e:
+            logger.error(f"Ошибка выгрузки таблицы: {e}")
+            await message.answer("❌ Ошибка выгрузки таблицы. Попробуйте позже.")
+
 
     def setup_handlers(self):
-        """Настройка обработчиков команд"""
         self.dp.message(Command("start"))(self.start_command)
         self.dp.message(Command("subscribe"))(self.subscribe_command)
         self.dp.message(Command("unsubscribe"))(self.unsubscribe_command)
+        self.dp.message(Command("download"))(self.download_command)
         self.dp.message(Command("analogs"))(self.analogs_command)
         self.dp.message(Command("help"))(self.help_command)
         self.dp.callback_query()(self.handle_callback)
     
     async def start_command(self, message: types.Message):
-        """Обработчик команды /start"""
         chat_type = message.chat.type
         
         if chat_type in ["group", "supergroup"]:
@@ -132,7 +146,6 @@ class RealEstateBot:
         await message.answer(welcome_text, parse_mode="Markdown")
     
     async def subscribe_command(self, message: types.Message):
-        """Информационная команда о подписке"""
         chat_type = message.chat.type
         
         if chat_type in ["group", "supergroup"]:
@@ -151,7 +164,6 @@ class RealEstateBot:
         await message.answer(response_text)
     
     async def unsubscribe_command(self, message: types.Message):
-        """Информационная команда об отписке"""
         chat_type = message.chat.type
         
         if chat_type in ["group", "supergroup"]:
@@ -169,7 +181,6 @@ class RealEstateBot:
         await message.answer(response_text)
     
     async def analogs_command(self, message: types.Message):
-        """Поиск аналогов для указанного адреса"""
         command_parts = message.text.split(' ', 1)
         if len(command_parts) < 2:
             await message.answer(
@@ -223,7 +234,6 @@ class RealEstateBot:
             )
     
     async def help_command(self, message: types.Message):
-        """Справка по командам"""
         help_text = (
             "🤖 *Справка по командам бота*\n\n"
             "*Основные команды:*\n"
@@ -242,7 +252,6 @@ class RealEstateBot:
         await message.answer(help_text, parse_mode="Markdown")
     
     async def handle_callback(self, callback: types.CallbackQuery):
-        """Обработчик callback кнопок с мониторингом нагрузки"""
         self._request_count += 1
         self._active_requests += 1
         self._max_concurrent = max(self._max_concurrent, self._active_requests)
@@ -251,7 +260,6 @@ class RealEstateBot:
         user_id = callback.from_user.id
         username = callback.from_user.username or callback.from_user.first_name or "Пользователь"
         
-        # Быстро отвечаем на callback
         await callback.answer("🔍 Обрабатываю запрос...")
         
         try:
@@ -260,9 +268,9 @@ class RealEstateBot:
                     await self._handle_analogs_callback(callback, data, username)
                 elif data.startswith("back_to_lot_"):
                     await self._handle_back_to_lot_callback(callback, data, username)
-                elif data.startswith("usage_"):  # НОВЫЙ ОБРАБОТЧИК
+                elif data.startswith("usage_"):  
                     await self._handle_usage_callback(callback, data, username)
-                elif data.startswith("back_from_usage_"):  # НОВЫЙ ОБРАБОТЧИК
+                elif data.startswith("back_from_usage_"):  
                     await self._handle_back_from_usage_callback(callback, data, username)
                 else:
                     logger.warning(f"Unknown callback data: {data}")
@@ -277,7 +285,6 @@ class RealEstateBot:
         finally:
             self._active_requests -= 1
             
-            # Логируем статистику каждые 10 запросов
             if self._request_count % 10 == 0:
                 uptime = time.time() - self._start_time
                 logger.info(f"📊 Bot stats: {self._request_count} requests, "
@@ -286,11 +293,8 @@ class RealEstateBot:
                         f"active: {self._active_requests}")
     
     async def _handle_analogs_callback(self, callback: types.CallbackQuery, data: str, username: str):
-        """Обработка callback'а для поиска аналогов - ПОКАЗЫВАЕМ В ТОМ ЖЕ СООБЩЕНИИ"""
         lot_uuid = data.replace("analogs_", "")
-        
         try:
-            # Сначала получаем информацию о лоте
             from parser.google_sheets import find_lot_by_uuid
             lot = find_lot_by_uuid(lot_uuid)
             
@@ -302,8 +306,8 @@ class RealEstateBot:
                     parse_mode="Markdown"
                 )
                 return
+            lot.source = "google_sheet"
             
-            # Показываем индикатор загрузки
             loading_text = (
                 f"🔍 **{username}** ищет аналоги...\n\n"
                 f"🏢 **Лот:** {lot.name[:100]}{'...' if len(lot.name) > 100 else ''}\n"
@@ -312,7 +316,6 @@ class RealEstateBot:
                 "⏳ Поиск в базе данных..."
             )
             
-            # Создаем кнопку "Назад к лоту"
             back_keyboard = InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="🔙 Назад к лоту", callback_data=f"back_to_lot_{lot_uuid}")]
             ])
@@ -323,7 +326,6 @@ class RealEstateBot:
                 reply_markup=back_keyboard
             )
             
-            # БЫСТРЫЙ поиск аналогов в базе данных
             from .analog_search import AnalogSearchService
             offers = await AnalogSearchService.find_analogs_for_lot_uuid(lot_uuid, radius_km=3.0)
             
@@ -331,7 +333,6 @@ class RealEstateBot:
                 from .message_formatter import MessageFormatter
                 analogs_text = MessageFormatter.format_analogs_with_lot_info(lot, offers)
                 
-                # Кнопки: Назад к лоту + Открыть торги
                 analogs_keyboard = InlineKeyboardMarkup(inline_keyboard=[
                     [InlineKeyboardButton(text="🔙 Назад к лоту", callback_data=f"back_to_lot_{lot_uuid}")],
                     [InlineKeyboardButton(text="🔗 Открыть торги", url=lot.auction_url)]
@@ -376,11 +377,9 @@ class RealEstateBot:
                 reply_markup=error_keyboard
             )
     async def _handle_back_to_lot_callback(self, callback: types.CallbackQuery, data: str, username: str):
-        """Обработка кнопки 'Назад к лоту' - ВОЗВРАЩАЕМ ИСХОДНОЕ СООБЩЕНИЕ"""
         lot_uuid = data.replace("back_to_lot_", "")
         
         try:
-            # Получаем информацию о лоте
             from parser.google_sheets import find_lot_by_uuid
             lot = find_lot_by_uuid(lot_uuid)
             
@@ -391,11 +390,10 @@ class RealEstateBot:
                 )
                 return
             
-            # Восстанавливаем исходное сообщение с анализом лота
             from .message_formatter import MessageFormatter
-            message_text = MessageFormatter.format_lot_analysis(lot)
-            
-            # ИСПРАВЛЕНО: Используем тот же UUID, что пришел в callback
+            daily_lot_number = getattr(lot, 'daily_lot_number', None)
+            message_text = MessageFormatter.format_lot_analysis(lot, daily_lot_number)
+
             original_keyboard = InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="🔗 Открыть торги", url=lot.auction_url)],
                 [InlineKeyboardButton(text="📊 Найти аналоги", callback_data=f"analogs_{lot_uuid}")],  # НЕ lot.uuid!
@@ -417,8 +415,8 @@ class RealEstateBot:
                 parse_mode="Markdown"
             )
 
+
     async def send_lot_analysis(self, lot: Lot):
-        """Отправка анализа лота в группу"""
         if not self.group_id:
             logger.warning("No group id configured to send lot analysis")
             return
@@ -430,17 +428,14 @@ class RealEstateBot:
             from .message_formatter import MessageFormatter
             message_text = MessageFormatter.format_lot_analysis(lot)
             
-            # ДОБАВЛЕНО: Детальное логирование UUID
             logger.info(f"🔬 ДИАГНОСТИКА отправки лота:")
             logger.info(f"   Лот ID: {lot.id}")
             logger.info(f"   Лот UUID: {lot.uuid} (тип: {type(lot.uuid)})")
             logger.info(f"   Название: {lot.name[:50]}...")
             logger.info(f"   Адрес: {lot.address}")
             
-            # ИСПРАВЛЕНО: Принудительно конвертируем UUID в строку
             lot_uuid_str = str(lot.uuid)
             
-            # ОБНОВЛЕНО: Добавляем кнопку "Использование"
             keyboard = InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="🔗 Открыть торги", url=lot.auction_url)],
                 [InlineKeyboardButton(text="📊 Найти аналоги", callback_data=f"analogs_{lot_uuid_str}")],
@@ -457,7 +452,6 @@ class RealEstateBot:
                 disable_web_page_preview=True
             )
             
-            # Rate limiting
             await asyncio.sleep(self._rate_limit_delay)
             
             logger.info(f"Lot analysis sent to group {self.group_id} with UUID {lot_uuid_str}")
@@ -467,11 +461,9 @@ class RealEstateBot:
     
 
     async def _handle_usage_callback(self, callback: types.CallbackQuery, data: str, username: str):
-        """Обработка кнопки 'Использование' - GPT анализ возможностей объекта"""
         lot_uuid = data.replace("usage_", "")
         
         try:
-            # Получаем информацию о лоте
             from parser.google_sheets import find_lot_by_uuid
             lot = find_lot_by_uuid(lot_uuid)
             
@@ -483,7 +475,6 @@ class RealEstateBot:
                 )
                 return
             
-            # Показываем индикатор загрузки
             loading_text = (
                 f"🎯 **{username}** запросил анализ использования...\n\n"
                 f"🏢 **Лот:** {lot.name[:100]}{'...' if len(lot.name) > 100 else ''}\n"
@@ -492,7 +483,6 @@ class RealEstateBot:
                 "🤖 ИИ анализирует возможности использования..."
             )
             
-            # Кнопка "Назад к лоту"
             back_keyboard = InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="🔙 Назад к лоту", callback_data=f"back_from_usage_{lot_uuid}")]
             ])
@@ -503,11 +493,9 @@ class RealEstateBot:
                 reply_markup=back_keyboard
             )
             
-            # GPT анализ использования
             usage_analysis = await self._analyze_lot_usage_with_gpt(lot)
             
             if usage_analysis:
-                # Кнопки: Назад к лоту + Открыть торги
                 usage_keyboard = InlineKeyboardMarkup(inline_keyboard=[
                     [InlineKeyboardButton(text="🔙 Назад к лоту", callback_data=f"back_from_usage_{lot_uuid}")],
                     [InlineKeyboardButton(text="🔗 Открыть торги", url=lot.auction_url)]
@@ -544,11 +532,9 @@ class RealEstateBot:
             )
 
     async def _handle_back_from_usage_callback(self, callback: types.CallbackQuery, data: str, username: str):
-        """Обработка кнопки 'Назад к лоту' из анализа использования"""
         lot_uuid = data.replace("back_from_usage_", "")
         
         try:
-            # Получаем информацию о лоте
             from parser.google_sheets import find_lot_by_uuid
             lot = find_lot_by_uuid(lot_uuid)
             
@@ -559,11 +545,9 @@ class RealEstateBot:
                 )
                 return
             
-            # Восстанавливаем исходное сообщение с анализом лота
             from .message_formatter import MessageFormatter
             message_text = MessageFormatter.format_lot_analysis(lot)
             
-            # ИСПРАВЛЕНО: Используем тот же UUID, что пришел в callback
             original_keyboard = InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="🔗 Открыть торги", url=lot.auction_url)],
                 [InlineKeyboardButton(text="📊 Найти аналоги", callback_data=f"analogs_{lot_uuid}")],  # НЕ lot.uuid!
@@ -586,7 +570,6 @@ class RealEstateBot:
             )
 
     async def _analyze_lot_usage_with_gpt(self, lot: Lot) -> str:
-        """GPT анализ возможностей использования лота"""
         try:
             from core.gpt_tunnel_client import chat
             
@@ -645,7 +628,6 @@ class RealEstateBot:
 
 
     def _reset_daily_counter_if_needed(self):
-        """Сбрасывает счетчик если наступил новый день"""
         today = datetime.now().date()
         if today != self.current_date:
             self.daily_lot_counter = 0
@@ -653,25 +635,21 @@ class RealEstateBot:
             logger.info(f"🔄 Сброс счетчика лотов на новый день: {today}")
     
     async def send_lot_analysis(self, lot: Lot):
-        """Отправка анализа лота в группу с порядковым номером"""
         if not self.group_id:
             logger.warning("No group id configured to send lot analysis")
             return
         
         try:
-            # Сбрасываем счетчик если новый день
-            self._reset_daily_counter_if_needed()
-            
-            # Увеличиваем счетчик лотов за сегодня
-            self.daily_lot_counter += 1
-            
             from .message_formatter import MessageFormatter
-            # ИСПРАВЛЕНО: Передаем номер лота за сегодня
+
+            self._reset_daily_counter_if_needed()
+            self.daily_lot_counter += 1
+            self._save_daily_counter()
             message_text = MessageFormatter.format_lot_analysis(lot, self.daily_lot_counter)
+            
             
             logger.info(f"📊 Отправляем лот #{self.daily_lot_counter} за сегодня: {lot.uuid}")
             
-            # Остальной код отправки остается без изменений...
             lot_uuid_str = str(lot.uuid)
             
             keyboard = InlineKeyboardMarkup(inline_keyboard=[
@@ -693,25 +671,20 @@ class RealEstateBot:
             logger.error(f"Failed to send lot analysis: {e}")
 
     async def notify_new_lots(self, lots: List[Lot]):
-        """Уведомления о новых лотах в группу"""
         if not lots:
             return
         
-        # Сбрасываем счетчик если новый день
         self._reset_daily_counter_if_needed()
         
         for lot in lots:
             if self._should_notify_about_lot(lot):
                 await self.send_lot_analysis(lot)
-                # Небольшая задержка между отправками
                 await asyncio.sleep(1)
     
     def _should_notify_about_lot(self, lot: Lot) -> bool:
-        """ИСПРАВЛЕНО: Отправляем ВСЕ лоты"""
-        return True  # Отправляем все лоты без исключения
+        return True 
     
     async def send_daily_summary(self, total_lots: int, recommended_lots: int):
-        """Отправка ежедневной сводки в группу"""
         if not self.group_id:
             return
         
@@ -731,7 +704,6 @@ class RealEstateBot:
             logger.error(f"Failed to send daily summary to group: {e}")
     
     async def start_polling(self):
-        """Запуск бота в режиме polling"""
         logger.info("Starting Telegram bot polling...")
         
         try:
@@ -741,6 +713,5 @@ class RealEstateBot:
             raise
     
     async def stop(self):
-        """Остановка бота"""
         await self.bot.session.close()
         logger.info("Telegram bot stopped")

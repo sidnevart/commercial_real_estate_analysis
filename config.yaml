@@ -1,5 +1,5 @@
 advantage_price_threshold: -30
-area_search_radius: 7
+area_search_radius: 2
 daily_check_enabled: true
 gpt_analysis_enabled: true
 gpt_prompt_template: "\nYou are a real estate classification expert. Based on the\

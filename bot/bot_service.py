@@ -4,9 +4,11 @@
 import asyncio
 import logging
 from typing import List, Optional
-from .telegram_bot import RealEstateBot
 from core.models import Lot
-from datetime import datetime
+from datetime import timedelta, datetime
+from bot.telegram_bot import RealEstateBot
+from parser.google_sheets import find_lots_by_date
+
 from pathlib import Path
 
 from core.config import CONFIG
@@ -15,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 class BotService:
     def __init__(self):
-        self.bot: Optional[RealEstateBot] = None
+        self.bot: None
         self._initialized = False
         self._semaphore = asyncio.Semaphore(CONFIG.get('bot_max_concurrent_requests', 10))
     
@@ -39,7 +41,16 @@ class BotService:
     def is_enabled(self) -> bool:
         """Проверяет, включен ли бот"""
         return self._initialized and self.bot is not None
-    
+
+    async def send_yesterdays_lots(self):
+        """Отправляет все лоты за вчерашний день в Telegram"""
+        yesterday = (datetime.now() - timedelta(days=1)).strftime('%d.%m.%Y')
+        lots = find_lots_by_date(yesterday)
+        logger.info(f"📊 Найдено {len(lots)} лотов за {yesterday} для отправки")
+        for lot in lots:
+            await self.bot.send_lot_analysis(lot)
+            await asyncio.sleep(1)  # задержка между отправками
+
     async def notify_new_lots(self, lots: List[Lot]):
         """Уведомляет о новых лотах"""
         if not self._initialized or not self.bot:

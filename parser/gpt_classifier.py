@@ -6,7 +6,7 @@ from typing import Optional
 
 from core.config import CONFIG
 from core.models import PropertyClassification, Lot
-from core.gpt_tunnel_client import chat, sync_chat  # Импортируем исправленную функцию
+from core.gpt_tunnel_client import chat, sync_chat  
 import json
 
 logger = logging.getLogger(__name__)
@@ -21,16 +21,13 @@ def _extract_json(txt: str) -> str:
         raise ValueError("JSON not found in GPT reply")
     return m.group(0)
 
-# В файле parser/gpt_classifier.py
 async def classify_property(lot: Lot) -> PropertyClassification:
-    """ИСПРАВЛЕНО: Русскоязычная классификация"""
     try:
         if not CONFIG["gpt_analysis_enabled"]:
             return PropertyClassification()
             
         description = f"{lot.name}\nПлощадь: {lot.area} м²\nАдрес: {lot.address}\nТип: {lot.property_category}"
         
-        # ИСПРАВЛЕНО: Русскоязычный промпт
         prompt = f"""
         Классифицируй объект коммерческой недвижимости СТРОГО на русском языке.
 
@@ -63,8 +60,8 @@ async def classify_property(lot: Lot) -> PropertyClassification:
             max_tokens=200,
         )
         
-        # Парсинг JSON
         try:
+            
             json_pattern = r'({[\s\S]*?})'
             json_match = re.search(json_pattern, raw)
             
@@ -77,7 +74,6 @@ async def classify_property(lot: Lot) -> PropertyClassification:
             logger.error(f"Ошибка парсинга JSON: {e}")
             return PropertyClassification()
         
-        # ИСПРАВЛЕНО: Валидация русских категорий
         valid_categories = [
             "Уличная торговля", "Офис", "Отдельно стоящее здание", 
             "Промышленное", "Коммерческая земля"
@@ -87,10 +83,18 @@ async def classify_property(lot: Lot) -> PropertyClassification:
         if category not in valid_categories:
             logger.warning(f"Неверная категория: {category}, используем 'Офис'")
             category = "Офис"
-        
+        size_category = get_size_category(lot.area)
+        """
         classification = PropertyClassification(
             category=category,
             size_category=classification_data.get("size_category", ""),
+            has_basement=classification_data.get("has_basement", False),
+            is_top_floor=classification_data.get("is_top_floor", False)
+        )
+        """
+        classification = PropertyClassification(
+            category=category,
+            size_category=size_category,
             has_basement=classification_data.get("has_basement", False),
             is_top_floor=classification_data.get("is_top_floor", False)
         )
@@ -102,10 +106,17 @@ async def classify_property(lot: Lot) -> PropertyClassification:
         logger.error(f"Ошибка классификации: {e}")
         return PropertyClassification()
 
+
+def get_size_category(area: float, step: int = 10) -> str:
+    if area <= 0:
+        return ""
+    start = int(area // step) * step
+    end = start + step
+    return f"{start}-{end} м²"
+
+
+
 def classify_property_sync(lot: Lot) -> Optional[PropertyClassification]:
-    """
-    Синхронная версия классификации с использованием исправленного sync_chat.
-    """
     try:
         if not CONFIG["gpt_analysis_enabled"]:
             logger.info("GPT анализ отключен в настройках")
@@ -122,7 +133,6 @@ def classify_property_sync(lot: Lot) -> Optional[PropertyClassification]:
         
         logger.info(f"Отправляем синхронный запрос в GPT для лота {lot.id}")
         
-        # Используем исправленную синхронную функцию
         raw = sync_chat(
             MODEL,
             [{"role": "user", "content": prompt}],
@@ -131,7 +141,6 @@ def classify_property_sync(lot: Lot) -> Optional[PropertyClassification]:
         
         logger.info(f"Получен ответ от GPT для лота {lot.id}: {raw[:100]}...")
         
-        # Обработка JSON аналогично асинхронной версии
         try:
             json_pattern = r'({[\s\S]*?})'
             json_match = re.search(json_pattern, raw)

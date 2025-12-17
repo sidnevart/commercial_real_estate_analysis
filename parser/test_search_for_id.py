@@ -1,18 +1,12 @@
-#!/usr/bin/env python3
-"""
-Сбор geo-ID Циана для Москвы и МО с параметром --base.
-"""
 
 import aiohttp, asyncio, re, json, argparse
 from pathlib import Path
 from aiohttp import ClientResponseError, TCPConnector
 
-# Пагинация
 STEP_REGIONS = 1000
 STEP_STREETS = 10000
 DUMP_FILENAME = "moscow_mo_geo.json"
 
-# Заголовки
 HEADERS = {
     "x-cian-client-type": "web",
     "x-cian-app-version": "2.0.0",

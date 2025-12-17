@@ -6,8 +6,8 @@ from typing import Optional, Dict, List
 
 @dataclass(slots=True)
 class PropertyClassification:
-    category: str = ""  # Street retail, Office, Standalone, Industrial, Commercial land
-    size_category: str = ""  # The size bucket like "70-120 m²"
+    category: str = ""  
+    size_category: str = ""  
     has_basement: bool = False
     is_top_floor: bool = False
 
@@ -48,7 +48,6 @@ class Lot:
     sale_offers_count: int = 0
     rent_offers_count: int = 0
     
-    # Добавляем новые поля для финансовых метрик
     market_price_per_sqm: float = 0.0
     current_price_per_sqm: float = 0.0
     market_value: float = 0.0
@@ -71,20 +70,27 @@ class Lot:
     plus_sale: int = 0
     plus_count: int = 0
     status: str = "unknown"
-
-    
+    source: Optional[str] = None
+    daily_lot_number: Optional[int] = None
+    lot_date: Optional[str] = None
+    category: Optional[str] = None
+    components: Dict[str, Any] = field(default_factory=dict)
+    capitalization_with_offices: float = 0.0
+    capitalization_without_offices: float = 0.0
+    capitalization_with_offices_percent: float = 0.0
+    capitalization_without_offices_percent: float = 0.0
 
 @dataclass
 class Offer:
     id: str
+    title: str
     address: str
     area: float
     price: float
     url: str
     type: str
-    lot_uuid: str  # ОБЯЗАТЕЛЬНЫЙ параметр
+    lot_uuid: str  
     
-    # Дополнительные атрибуты (необязательные)
     district: str = ""
     distance_to_lot: float = 0.0
     price_per_sqm: float = 0.0

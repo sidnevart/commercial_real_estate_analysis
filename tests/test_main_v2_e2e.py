@@ -1,0 +1,132 @@
+import asyncio
+from datetime import datetime
+from typing import List
+
+import pytest
+
+from core.models import Lot, Offer, PropertyClassification
+import parser.main_v2 as main_v2
+
+
+class DummyCianParser:
+    """Упрощённый парсер, который не использует браузер и сеть."""
+
+    def __init__(self) -> None:
+        pass
+
+    def extract_district_and_city(self, address: str):
+        return "Арбат", "москва"
+
+    def parse_offers_from_address(
+        self,
+        address: str,
+        lot_property_category: str,
+        lot_area: float,
+        lot_uuid: str,
+        max_pages: int = 1,
+    ) -> tuple[list[Offer], list[Offer]]:
+        sale = [
+            Offer(
+                id="sale-1",
+                title="Офис продажа",
+                address=address,
+                area=lot_area,
+                price=lot_area * 200_000,
+                url="https://example.com/sale-1",
+                type="sale",
+                lot_uuid=lot_uuid,
+            )
+        ]
+        rent = [
+            Offer(
+                id="rent-1",
+                title="Офис аренда",
+                address=address,
+                area=lot_area,
+                price=lot_area * 2_000,
+                url="https://example.com/rent-1",
+                type="rent",
+                lot_uuid=lot_uuid,
+            )
+        ]
+        for o in sale + rent:
+            o.district = "Арбат"
+            o.distance_to_lot = 1.0
+        return sale, rent
+
+    def __del__(self):
+        pass
+
+
+async def _run_main_v2_once(monkeypatch: pytest.MonkeyPatch):
+    """Запускает main_v2 в сильно замоканном окружении."""
+
+    async def fake_fetch_lots(max_pages: int = 1) -> List[Lot]:
+        now = datetime.now()
+        lot = Lot(
+            id="lot-1",
+            name="Тестовый лот",
+            address="г Москва, ул Арбат, дом 10",
+            coords=None,
+            area=100.0,
+            price=10_000_000.0,
+            notice_number="N1",
+            lot_number=1,
+            auction_type="auction",
+            sale_type="sale",
+            law_reference="Закон",
+            application_start=now,
+            application_end=now,
+            auction_start=now,
+            cadastral_number="77:01:0000000:1",
+            property_category="commercial",
+            ownership_type="ownership",
+            auction_step=100_000.0,
+            deposit=1_000_000.0,
+            recipient="Получатель",
+            recipient_inn="7700000000",
+            recipient_kpp="770001001",
+            bank_name="Банк",
+            bank_bic="044525225",
+            bank_account="40702810900000000001",
+            correspondent_account="30101810400000000225",
+            auction_url="https://example.com/lot",
+        )
+        return [lot]
+
+    # Мокаем зависимостей, которые требуют сети/БД/браузера
+    monkeypatch.setattr(main_v2, "fetch_lots", fake_fetch_lots)
+    monkeypatch.setattr(main_v2, "CianParserV2", DummyCianParser)
+
+    monkeypatch.setattr(main_v2.driver_pool, "initialize_pool", lambda: None)
+    monkeypatch.setattr(main_v2.driver_pool, "close_all", lambda: None)
+
+    monkeypatch.setattr(main_v2.offers_cache, "recalculate_districts_in_cache", lambda *args, **kwargs: 0)
+
+    monkeypatch.setattr(main_v2.dedup_db, "is_duplicate", lambda lot: (False, {}))
+    monkeypatch.setattr(main_v2.dedup_db, "add_lot", lambda lot: None)
+    monkeypatch.setattr(main_v2.dedup_db, "mark_processed", lambda *args, **kwargs: None)
+    monkeypatch.setattr(main_v2.dedup_db, "get_stats", lambda: {})
+
+    monkeypatch.setattr(main_v2, "push_lots", lambda lots, sheet_name: None)
+    monkeypatch.setattr(main_v2, "push_offers", lambda sheet_name, offers: None)
+    monkeypatch.setattr(main_v2, "push_district_stats", lambda stats: None)
+    monkeypatch.setattr(main_v2, "apply_all_formatting", lambda: None)
+
+    async def fake_classify_property(lot: Lot) -> PropertyClassification:
+        return PropertyClassification(category="test", size_category="100-200")
+
+    monkeypatch.setattr(main_v2, "classify_property", fake_classify_property)
+
+    # Отключаем реального бота
+    monkeypatch.setattr(main_v2.bot_service, "initialize", lambda token=None: None)
+    monkeypatch.setattr(main_v2.bot_service, "is_enabled", lambda: False)
+
+    await main_v2.main_v2(max_pages=1, production_mode=False)
+
+
+def test_main_v2_e2e_smoke(monkeypatch: pytest.MonkeyPatch):
+    """E2E-smoke: прогоняет main_v2 с замоканными внешними зависимостями."""
+    asyncio.run(_run_main_v2_once(monkeypatch))
+
+

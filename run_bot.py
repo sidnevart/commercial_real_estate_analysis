@@ -34,6 +34,37 @@ async def main():
     
     logger.info("🤖 Запуск Telegram бота для анализа недвижимости...")
     
+    # Фоновый надзиратель за планировщиком (scheduler)
+    async def _scheduler_supervisor():
+        backoff = 5
+        max_backoff = 60
+        while True:
+            try:
+                logger.info("⏰ Запускаем планировщик (scheduler_v2) как подпроцесс")
+                proc = await asyncio.create_subprocess_exec(
+                    sys.executable,
+                    "-m",
+                    "parser.scheduler_v2",
+                )
+                rc = await proc.wait()
+                logger.warning(f"⚠️ Планировщик завершился с кодом {rc}. Перезапуск через {backoff}s")
+            except asyncio.CancelledError:
+                # Попытка мягко завершить подпроцесс при остановке
+                try:
+                    if 'proc' in locals() and proc and proc.returncode is None:
+                        proc.terminate()
+                        try:
+                            await asyncio.wait_for(proc.wait(), timeout=10)
+                        except asyncio.TimeoutError:
+                            proc.kill()
+                except Exception:
+                    pass
+                raise
+            except Exception as e:
+                logger.error(f"❌ Ошибка в надзирателе планировщика: {e}")
+            await asyncio.sleep(backoff)
+            backoff = min(backoff * 2, max_backoff)
+
     try:
         # Инициализируем бота
         bot_service.initialize(bot_token)
@@ -42,6 +73,9 @@ async def main():
             logger.error("❌ Не удалось инициализировать бота")
             return
         
+        # Запускаем надзиратель за планировщиком в фоне
+        scheduler_task = asyncio.create_task(_scheduler_supervisor())
+
         # Запускаем polling
         bot_task = await bot_service.start_bot_polling()
         
@@ -56,6 +90,17 @@ async def main():
     except Exception as e:
         logger.error(f"❌ Ошибка при запуске бота: {e}")
     finally:
+        # Останавливаем планировщик
+        pending = []
+        for task in asyncio.all_tasks():
+            if task is not asyncio.current_task() and task.get_coro().__name__ == '_scheduler_supervisor':
+                pending.append(task)
+        for t in pending:
+            t.cancel()
+            try:
+                await t
+            except Exception:
+                pass
         # Остановка бота
         await bot_service.stop()
         logger.info("✅ Бот остановлен")

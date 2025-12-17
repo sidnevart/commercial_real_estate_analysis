@@ -7,6 +7,7 @@ from google.oauth2 import service_account
 from core.models import Lot, Offer
 from core.config import CONFIG
 from .config import GSHEET_ID, GSHEET_CREDS_PATH
+from parser.gpt_classifier import get_size_category
 # В начале файла parser/google_sheets.py добавляем:
 from uuid import UUID
 
@@ -18,36 +19,84 @@ _creds = service_account.Credentials.from_service_account_file(GSHEET_CREDS_PATH
 _svc = build("sheets", "v4", credentials=_creds)
 
 
+def check_if_basement_lot(lot_description: str) -> bool:
+    if not lot_description:
+        return False
+    
+    description_lower = lot_description.lower()
+    basement_keywords = [
+        'подвал', 'полуподвал', 'цокольный этаж', 'цоколь',
+        'подвальное помещение', 'полуподвальное помещение',
+        'цокольное помещение', 'подземный этаж', 'минус 1 этаж',
+        '-1 этаж', 'этаж -1', 'подземный уровень'
+    ]
+    
+    return any(keyword in description_lower for keyword in basement_keywords)
+
+
+def check_if_top_floor(description: str) -> bool:
+    if not description:
+        return False
+    desc = description.lower()
+    keywords = [
+        "верхний этаж", "последний этаж", "мансарда", "пентхаус",
+        "top floor", "last floor", "attic", "roof", "чердак", "эксплуатируемая кровля"
+    ]
+    return any(k in desc for k in keywords)
+
 def _append(range_: str, values: List[List]):
-    """Добавить данные в таблицу с логированием."""
     if not values:
         logger.warning(f"Пытаемся добавить пустой список в {range_}")
         return
     
     try:
         logger.info(f"Добавление {len(values)} строк в диапазон {range_}")
+        
+        sheet_name = range_.split('!')[0] 
+        
+        try:
+            sheets_metadata = _svc.spreadsheets().get(spreadsheetId=GSHEET_ID).execute()
+            sheet_exists = any(sheet['properties']['title'] == sheet_name for sheet in sheets_metadata['sheets'])
+            
+            if not sheet_exists:
+                logger.info(f"Лист '{sheet_name}' не существует, создаем новый")
+                body = {
+                    'requests': [{
+                        'addSheet': {
+                            'properties': {
+                                'title': sheet_name,
+                                'gridProperties': {
+                                    'frozenRowCount': 1
+                                }
+                            }
+                        }
+                    }]
+                }
+                _svc.spreadsheets().batchUpdate(spreadsheetId=GSHEET_ID, body=body).execute()
+                logger.info(f"✅ Лист '{sheet_name}' успешно создан")
+                
+        except Exception as e:
+            logger.warning(f"Ошибка при проверке/создании листа: {e}")
+        
         response = _svc.spreadsheets().values().append(
             spreadsheetId=GSHEET_ID,
-            range=range_, 
-            valueInputOption="USER_ENTERED", 
+            range=range_,
+            valueInputOption="USER_ENTERED",
             body={"values": values}
         ).execute()
-        logger.info(f"Результат добавления: {response.get('updates').get('updatedCells')} ячеек обновлено")
+        
+        logger.info(f"Результат добавления: {response.get('updates', {}).get('updatedCells', 0)} ячеек обновлено")
         return response
+        
     except Exception as e:
         logger.error(f"Ошибка при добавлении данных в {range_}: {e}", exc_info=True)
         raise
 
 
-# НАЙТИ И ЗАМЕНИТЬ эту функцию (она где-то есть в коде):
 def _get_offers_from_sheet(sheet_name: str, lot_uuid: str, radius_km: float, offer_type: str) -> List[Offer]:
-    """
-    ОКОНЧАТЕЛЬНО ИСПРАВЛЕННАЯ версия с правильными параметрами Offer
-    """
     try:
         logger.info(f"🔍 Ищем аналоги в таблице {sheet_name} для лота {lot_uuid}")
         
-        # Читаем данные из таблицы
         result = _svc.spreadsheets().values().get(
             spreadsheetId=GSHEET_ID,
             range=f"{sheet_name}!A:J"
@@ -62,21 +111,19 @@ def _get_offers_from_sheet(sheet_name: str, lot_uuid: str, radius_km: float, off
         headers = values[0] if values else []
         logger.info(f"Заголовки в {sheet_name}: {headers}")
         
-        # Фиксированные индексы столбцов
-        uuid_idx = 8          # I - UUID лота
-        address_idx = 1       # B - Адрес  
-        district_idx = 2      # C - Район
-        area_idx = 3          # D - Площадь, м²
-        price_per_sqm_idx = 4 # E - Цена за м²
-        total_price_idx = 5   # F - Общая стоимость, ₽
-        distance_idx = 6      # G - Расстояние, км
-        url_idx = 7           # H - Ссылка
-        offer_id_idx = 9      # J - ID объявления
+        uuid_idx = 8          
+        address_idx = 1       
+        district_idx = 2      
+        area_idx = 3          
+        price_per_sqm_idx = 4 
+        total_price_idx = 5    
+        distance_idx = 6      
+        url_idx = 7           
+        offer_id_idx = 9      
         
         matching_rows = 0
         for i, row in enumerate(values[1:], 1):
             try:
-                # Проверяем что это данные для нужного лота
                 if len(row) <= uuid_idx:
                     continue
                     
@@ -89,7 +136,6 @@ def _get_offers_from_sheet(sheet_name: str, lot_uuid: str, radius_km: float, off
                 matching_rows += 1
                 logger.info(f"Найдена подходящая строка {i} для UUID {lot_uuid}")
                 
-                # Извлекаем данные
                 area = _safe_parse_float(row[area_idx] if len(row) > area_idx else '0')
                 if area <= 0:
                     logger.debug(f"Пропускаем строку {i}: площадь = {area}")
@@ -105,7 +151,6 @@ def _get_offers_from_sheet(sheet_name: str, lot_uuid: str, radius_km: float, off
                     logger.debug(f"Пропускаем объявление {i}: расстояние {distance} > {radius_km}")
                     continue
                 
-                # ИСПРАВЛЕНО: Создаем объект Offer с lot_uuid как ИМЕНОВАННЫМ параметром
                 offer = Offer(
                     id=row[offer_id_idx] if len(row) > offer_id_idx else f"sheet_{i}",
                     address=row[address_idx] if len(row) > address_idx else "",
@@ -113,10 +158,9 @@ def _get_offers_from_sheet(sheet_name: str, lot_uuid: str, radius_km: float, off
                     price=total_price,
                     url=row[url_idx] if len(row) > url_idx else "",
                     type=offer_type,
-                    lot_uuid=lot_uuid  # КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: именованный параметр
+                    lot_uuid=lot_uuid 
                 )
                 
-                # Добавляем дополнительные атрибуты
                 offer.distance_to_lot = distance
                 offer.price_per_sqm = _safe_parse_float(row[price_per_sqm_idx] if len(row) > price_per_sqm_idx else '0')
                 if len(row) > district_idx:
@@ -142,19 +186,14 @@ def _get_offers_from_sheet(sheet_name: str, lot_uuid: str, radius_km: float, off
         return []
 
 def find_analogs_in_sheets_optimized(lot_uuid: str, radius_km: float = 3.0) -> List[Offer]:
-    """
-    ИСПРАВЛЕНО: Быстрый поиск аналогов в Google Sheets с правильным парсингом цен
-    """
     logger.info(f"🔍 Поиск аналогов для лота {lot_uuid} в радиусе {radius_km} км")
     
     try:
         analogs = []
         
-        # Ищем в таблице продаж
         sale_offers = _get_offers_from_sheet("cian_sale_all", lot_uuid, radius_km, "sale")
         analogs.extend(sale_offers)
         
-        # Ищем в таблице аренды  
         rent_offers = _get_offers_from_sheet("cian_rent_all", lot_uuid, radius_km, "rent")
         analogs.extend(rent_offers)
         
@@ -170,15 +209,11 @@ def find_analogs_in_sheets_optimized(lot_uuid: str, radius_km: float = 3.0) -> L
 
 
 def find_analogs_by_address_in_sheets(address: str, radius_km: float = 3.0) -> List[Offer]:
-    """
-    ОБНОВЛЕНО: Поиск аналогов по адресу в таблицах с правильным парсингом цен
-    """
     logger.info(f"🔍 Поиск аналогов по адресу '{address}' в радиусе {radius_km} км")
     
     try:
         analogs = []
         
-        # Ищем в обеих таблицах
         for sheet_name, offer_type in [("cian_sale_all", "sale"), ("cian_rent_all", "rent")]:
             sheet_offers = _get_offers_by_address_from_sheet(sheet_name, address, radius_km, offer_type)
             analogs.extend(sheet_offers)
@@ -190,127 +225,9 @@ def find_analogs_by_address_in_sheets(address: str, radius_km: float = 3.0) -> L
         logger.error(f"❌ Ошибка поиска аналогов по адресу: {e}")
         return []
         
-def _format_cells(sheet_id, start_row, end_row, column, condition, color):
-    """Apply conditional formatting with better zero handling."""
-    parts = condition.split(' ', 1)
-    condition_type = parts[0]
-    condition_value = parts[1] if len(parts) > 1 else None
-    
-    # Специальная обработка для капитализации - исключаем нулевые значения
-    if column == 11 and condition_type == "NUMBER_GREATER_THAN_EQ":
-        # Используем CUSTOM_FORMULA для исключения нулей
-        column_letter = chr(65 + column)  # L для колонки 11
-        formula = f"=AND({column_letter}{start_row + 1}>={condition_value},{column_letter}{start_row + 1}>0)"
-        
-        rule = {
-            "ranges": [{
-                "sheetId": sheet_id,
-                "startRowIndex": start_row,
-                "endRowIndex": end_row,
-                "startColumnIndex": column,
-                "endColumnIndex": column + 1
-            }],
-            "booleanRule": {
-                "condition": {
-                    "type": "CUSTOM_FORMULA",
-                    "values": [{"userEnteredValue": formula}]
-                },
-                "format": {"backgroundColor": color}
-            }
-        }
-        
-        logger.info(f"Applying special formatting for capitalization column with formula: {formula}")
-    else:
-        api_condition_type = condition_type
-    
-    logger.info(f"Применяем форматирование: {condition_type} -> {api_condition_type} со значением {condition_value}")
-    
-    rule = {
-        "ranges": [{
-            "sheetId": sheet_id,
-            "startRowIndex": start_row,
-            "endRowIndex": end_row,
-            "startColumnIndex": column,
-            "endColumnIndex": column + 1
-        }],
-        "booleanRule": {
-            "condition": {"type": api_condition_type},
-            "format": {"backgroundColor": color}
-        }
-    }
-    
-    # Добавляем значение только если оно есть
-    if condition_value:
-        try:
-            # Пытаемся преобразовать в число
-            num_value = float(condition_value)
-            
-            # Для целых чисел убираем десятичную часть
-            if num_value.is_integer():
-                formatted_value = str(int(num_value))
-            else:
-                formatted_value = str(num_value)
-                
-            rule["booleanRule"]["condition"]["values"] = [{"userEnteredValue": formatted_value}]
-            logger.debug(f"Использовано числовое значение: {formatted_value}")
-            
-        except ValueError:
-            rule["booleanRule"]["condition"]["values"] = [{"userEnteredValue": condition_value}]
-            logger.debug(f"Использовано строковое значение: {condition_value}")
-    
-    request = {"addConditionalFormatRule": {"rule": rule, "index": 0}}
-    body = {"requests": [request]}
-    
-    try:
-        _svc.spreadsheets().batchUpdate(spreadsheetId=GSHEET_ID, body=body).execute()
-        logger.debug(f"Успешно применено форматирование для колонки {column}")
-    except Exception as e:
-        logger.error(f"Ошибка при применении форматирования для колонки {column}: {e}")
-        
-        # Попробуем альтернативный подход с CUSTOM_FORMULA
-        if condition_value and api_condition_type in ["NUMBER_GREATER_THAN_EQ", "NUMBER_EQ"]:
-            try:
-                logger.info(f"Пробуем альтернативный подход для {api_condition_type}")
-                
-                # Создаем новое правило с CUSTOM_FORMULA  
-                column_letter = chr(65 + column)
-                
-                if api_condition_type == "NUMBER_GREATER_THAN_EQ":
-                    formula = f"=AND({column_letter}{start_row + 1}>={condition_value},{column_letter}{start_row + 1}<>0)"
-                elif api_condition_type == "NUMBER_EQ":
-                    formula = f"={column_letter}{start_row + 1}={condition_value.split('.')[0]}"
-                else:
-                    formula = f"={column_letter}{start_row + 1}>{condition_value}"
-                
-                alternative_rule = {
-                    "ranges": [{
-                        "sheetId": sheet_id,
-                        "startRowIndex": start_row,
-                        "endRowIndex": end_row,
-                        "startColumnIndex": column,
-                        "endColumnIndex": column + 1
-                    }],
-                    "booleanRule": {
-                        "condition": {
-                            "type": "CUSTOM_FORMULA",
-                            "values": [{"userEnteredValue": formula}]
-                        },
-                        "format": {"backgroundColor": color}
-                    }
-                }
-                
-                alternative_request = {"addConditionalFormatRule": {"rule": alternative_rule, "index": 0}}
-                alternative_body = {"requests": [alternative_request]}
-                
-                _svc.spreadsheets().batchUpdate(spreadsheetId=GSHEET_ID, body=alternative_body).execute()
-                logger.info(f"Успешно применено альтернативное форматирование для колонки {column} с формулой: {formula}")
-                
-            except Exception as e2:
-                logger.error(f"Альтернативное форматирование также не удалось для колонки {column}: {e2}")
 
-# public API ------------------------------------------------------
+
 def push_lots(lots: List[Lot], sheet_name: str = "lots_all"):
-    """Добавляет лоты в таблицу с правильной нумерацией."""
     logger.info(f"Начинаем выгрузку {len(lots)} лотов в Google Sheets на лист {sheet_name}")
     
     if not lots:
@@ -318,7 +235,6 @@ def push_lots(lots: List[Lot], sheet_name: str = "lots_all"):
         return
     
     try:
-        # Получаем текущее количество строк для правильной нумерации
         try:
             existing_values = _svc.spreadsheets().values().get(
                 spreadsheetId=GSHEET_ID,
@@ -332,65 +248,203 @@ def push_lots(lots: List[Lot], sheet_name: str = "lots_all"):
             logger.warning(f"Не удалось определить текущее количество лотов: {e}")
             next_lot_number = 1
         
-        # Конвертируем лоты в строки для таблицы
         rows = []
         seen_lots = set()
         
         for lot in lots:
-            classification = getattr(lot, 'classification', None)
+            try:
+                classification = getattr(lot, 'classification', None)
+            except Exception as e:
+                logger.error(f"Ошибка получения классификации для лота {lot.id}: {e}")
+                
             lot_signature = (lot.address.strip().lower(), round(lot.area, 2))
             if lot_signature in seen_lots:
                 logging.info(f"Пропуск дубликата лота: {lot.name} ({lot.address}, {lot.area} м²)")
                 continue
             seen_lots.add(lot_signature)
+            size_category = get_size_category(lot.area)
+            lot_description = f"{lot.name} {lot.address}"
+            is_basement = check_if_basement_lot(lot_description)
+            is_top_floor = check_if_top_floor(lot_description)
             
             row = [
-                next_lot_number,  # ИСПРАВЛЕНО: Правильная нумерация
-                lot.name,
-                lot.address,
-                getattr(lot, 'district', 'Неизвестно'),
-                lot.property_category,
-                lot.area,
-                getattr(lot, 'current_price_per_sqm', 0),
-                getattr(lot, 'market_price_per_sqm', 0),
-                lot.price,
-                getattr(lot, 'market_value', 0),
-                getattr(lot, 'capitalization_rub', 0),
-                getattr(lot, 'capitalization_percent', 0),
-                getattr(lot, 'monthly_gap', 0),
-                getattr(lot, 'annual_yield_percent', 0),
-                lot.auction_type,
-                lot.notice_number,
-                lot.auction_url,
-                str(lot.uuid),
-                getattr(classification, 'size_category', '') if classification else '',
-                'Да' if (classification and classification.has_basement) else 'Нет',
-                'Да' if (classification and classification.is_top_floor) else 'Нет',
-                getattr(lot, 'sale_offers_count', 0),
-                getattr(lot, 'rent_offers_count', 0),
-                getattr(lot, 'filtered_sale_offers_count', 0),
-                getattr(lot, 'filtered_rent_offers_count', 0),
-                getattr(lot, 'plus_rental', 0),  
-                getattr(lot, 'plus_sale', 0),    
-                getattr(lot, 'plus_count', 0),   
-                getattr(lot, 'status', 'unknown')
+                next_lot_number,  
+                lot.name,         
+                lot.address,      
+                getattr(lot, 'district', 'Неизвестно'),  
+                lot.property_category, 
+                lot.area,         
+                getattr(lot, 'current_price_per_sqm', 0), 
+                getattr(lot, 'market_price_per_sqm', 0),  
+                lot.price,        
+                getattr(lot, 'market_value', 0), 
+                getattr(lot, 'capitalization_rub', 0),  
+                getattr(lot, 'capitalization_percent', 0), 
+                getattr(lot, 'monthly_gap', 0) * 12, 
+                getattr(lot, 'annual_yield_percent', 0), 
+                lot.auction_type,  
+                lot.notice_number,  
+                lot.auction_url,   
+                str(lot.uuid),     
+                size_category,
+                'Да' if is_basement else 'Нет', 
+                'Да' if is_top_floor else 'Нет',  
+                getattr(lot, 'sale_offers_count', 0),  
+                getattr(lot, 'rent_offers_count', 0), 
+                getattr(lot, 'filtered_sale_offers_count', 0), 
+                getattr(lot, 'filtered_rent_offers_count', 0),  
+                getattr(lot, 'plus_rental', 0),   
+                getattr(lot, 'plus_sale', 0),     
+                getattr(lot, 'plus_count', 0),    
+                getattr(lot, 'status', 'unknown'),  
+                getattr(lot, 'daily_lot_number', None),
+                getattr(lot, 'lot_date', None),
+                getattr(lot, 'category', None),
+                getattr(lot, 'property_category', ''),
+                getattr(lot, 'capitalization_without_offices', ''),
+                getattr(lot, 'capitalization_without_offices_percent', '')
+
+
+
             ]
             rows.append(row)
-            next_lot_number += 1  # Увеличиваем номер для следующего лота
+            next_lot_number += 1
         
-        # Отправляем данные в Google Sheets
         _append(sheet_name, rows)
         logger.info(f"Успешно добавлено {len(rows)} лотов в таблицу {sheet_name}")
         
-        # ... остальной код форматирования без изменений ...
+        try:
+            sheets_metadata = _svc.spreadsheets().get(spreadsheetId=GSHEET_ID).execute()
+            sheet_id = None
+            for sheet in sheets_metadata['sheets']:
+                if sheet['properties']['title'] == sheet_name:
+                    sheet_id = sheet['properties']['sheetId']
+                    break
+            
+            if sheet_id is not None:
+                format_requests = []
+                
+                start_row = next_lot_number - len(rows)
+                end_row = next_lot_number
+
+
+                format_requests.append({
+                    "addConditionalFormatRule": {
+                        "rule": {
+                            "ranges": [{
+                                "sheetId": sheet_id,
+                                "startRowIndex": start_row - 1,
+                                "endRowIndex": end_row,
+                                "startColumnIndex": 33, 
+                                "endColumnIndex": 34
+                            }],
+                            "booleanRule": {
+                                "condition": {
+                                    "type": "CUSTOM_FORMULA",
+                                    "values": [{"userEnteredValue": f"=AND(AI{start_row}>=0.15,AI{start_row}>0)"}]
+                                },
+                                "format": {
+                                    "backgroundColor": {"red": 0.7176, "green": 0.8823, "blue": 0.7176}
+                                }
+                            }
+                        },
+                        "index": 2
+                    }
+                })
+
+                format_requests.append({
+                    "addConditionalFormatRule": {
+                        "rule": {
+                            "ranges": [{
+                                "sheetId": sheet_id,
+                                "startRowIndex": start_row - 1,
+                                "endRowIndex": end_row,
+                                "startColumnIndex": 34, 
+                                "endColumnIndex": 35
+                            }],
+                            "booleanRule": {
+                                "condition": {
+                                    "type": "CUSTOM_FORMULA",
+                                    "values": [{"userEnteredValue": f"=AND(AJ{start_row}>=0.15,AJ{start_row}>0)"}]
+                                },
+                                "format": {
+                                    "backgroundColor": {"red": 0.7176, "green": 0.8823, "blue": 0.7176}
+                                }
+                            }
+                        },
+                        "index": 3
+                    }
+                })
+                
+                format_requests.append({
+                    "addConditionalFormatRule": {
+                        "rule": {
+                            "ranges": [{
+                                "sheetId": sheet_id,
+                                "startRowIndex": start_row - 1,
+                                "endRowIndex": end_row,
+                                "startColumnIndex": 13,  
+                                "endColumnIndex": 14
+                            }],
+                            "booleanRule": {
+                                "condition": {
+                                    "type": "CUSTOM_FORMULA",
+                                    "values": [{"userEnteredValue": f"=AND(N{start_row}>=0.2,N{start_row}>0)"}]  # ИСПРАВЛЕНО: правильный номер строки
+                                },
+                                "format": {
+                                    "backgroundColor": {"red": 0.7176, "green": 0.8823, "blue": 0.7176}
+                                }
+                            }
+                        },
+                        "index": 0
+                    }
+                })
+
+                format_requests.append({
+                    "addConditionalFormatRule": {
+                        "rule": {
+                            "ranges": [{
+                                "sheetId": sheet_id,
+                                "startRowIndex": start_row - 1,
+                                "endRowIndex": end_row,
+                                "startColumnIndex": 11,  
+                                "endColumnIndex": 12
+                            }],
+                            "booleanRule": {
+                                "condition": {
+                                    "type": "CUSTOM_FORMULA",
+                                    "values": [{"userEnteredValue": f"=AND(L{start_row}>=0.15,L{start_row}>0)"}] 
+                                },
+                                "format": {
+                                    "backgroundColor": {"red": 0.7176, "green": 0.8823, "blue": 0.7176}
+                                }
+                            }
+                        },
+                        "index": 1
+                    }
+                })
+                
+                
+                if format_requests:
+                    _svc.spreadsheets().batchUpdate(
+                        spreadsheetId=GSHEET_ID,
+                        body={"requests": format_requests}
+                    ).execute()
+                    
+                    logger.info("🎨 Применено условное форматирование")
+            
+        except Exception as e:
+            logger.error(f"❌ Ошибка при применении форматирования: {e}")
+            
         
     except Exception as e:
         logger.error(f"Ошибка при выгрузке лотов в Google Sheets: {e}")
         raise
 
+
+
 def _format_cells(sheet_id, start_row, end_row, column, condition, color):
     """Apply conditional formatting to a range of cells with improved handling."""
-    # Соответствие пользовательских условий и API-констант
     condition_mapping = {
         "NUMBER_LESS_THAN_OR_EQUAL": "NUMBER_LESS_THAN_EQ",
         "NUMBER_GREATER_THAN_OR_EQUAL": "NUMBER_GREATER_THAN_EQ",
@@ -401,12 +455,10 @@ def _format_cells(sheet_id, start_row, end_row, column, condition, color):
         "NUMBER_GREATER_THAN_EQ": "NUMBER_GREATER_THAN_EQ"
     }
     
-    # Парсим условие и значение из строки
     parts = condition.split(' ', 1)
     condition_type = parts[0]
     condition_value = parts[1] if len(parts) > 1 else None
     
-    # Проверяем, нужно ли преобразовать условие в API-совместимый формат
     if condition_type in condition_mapping:
         api_condition_type = condition_mapping[condition_type]
     else:
@@ -428,23 +480,19 @@ def _format_cells(sheet_id, start_row, end_row, column, condition, color):
         }
     }
     
-    # Добавляем значение только если оно есть
     if condition_value:
         try:
-            # Пытаемся преобразовать в число
             num_value = float(condition_value)
             
-            # Для целых чисел убираем десятичную часть
             if num_value.is_integer():
-                formatted_value = str(int(num_value))  # "15" вместо "15.0"
+                formatted_value = str(int(num_value))  
             else:
-                formatted_value = str(num_value)  # "15.5" остается как есть
+                formatted_value = str(num_value)  
                 
             rule["booleanRule"]["condition"]["values"] = [{"userEnteredValue": formatted_value}]
             logger.debug(f"Использовано числовое значение: {formatted_value}")
             
         except ValueError:
-            # Если не число, сохраняем как строку
             rule["booleanRule"]["condition"]["values"] = [{"userEnteredValue": condition_value}]
             logger.debug(f"Использовано строковое значение: {condition_value}")
     
@@ -457,13 +505,11 @@ def _format_cells(sheet_id, start_row, end_row, column, condition, color):
     except Exception as e:
         logger.error(f"Ошибка при применении форматирования для колонки {column}: {e}")
         
-        # Попробуем альтернативный подход с CUSTOM_FORMULA
         if condition_value and api_condition_type in ["NUMBER_GREATER_THAN_EQ", "NUMBER_EQ"]:
             try:
                 logger.info(f"Пробуем альтернативный подход для {api_condition_type}")
                 
-                # Создаем новое правило с CUSTOM_FORMULA
-                column_letter = chr(65 + column)  # A=0, B=1, etc.
+                column_letter = chr(65 + column)  
                 
                 if api_condition_type == "NUMBER_GREATER_THAN_EQ":
                     formula = f"={column_letter}{start_row + 1}>={condition_value}"
@@ -499,116 +545,51 @@ def _format_cells(sheet_id, start_row, end_row, column, condition, color):
                 logger.error(f"Альтернативное форматирование также не удалось для колонки {column}: {e2}")
 
 
+_lot_uuid_cache = {}
+_uuid_cache_loaded = False
 
-def _format_cells(sheet_id, start_row, end_row, column, condition, color):
-    """Apply conditional formatting to a range of cells with improved handling."""
-    # Соответствие пользовательских условий и API-констант
-    condition_mapping = {
-        "NUMBER_LESS_THAN_OR_EQUAL": "NUMBER_LESS_THAN_EQ",
-        "NUMBER_GREATER_THAN_OR_EQUAL": "NUMBER_GREATER_THAN_EQ",
-        "NUMBER_LESS": "NUMBER_LESS",
-        "NUMBER_GREATER": "NUMBER_GREATER",
-        "NUMBER_EQUAL": "NUMBER_EQ",
-        "NUMBER_EQ": "NUMBER_EQ",
-        "NUMBER_GREATER_THAN_EQ": "NUMBER_GREATER_THAN_EQ"
-    }
+def _load_uuid_cache():
+    global _lot_uuid_cache, _uuid_cache_loaded
     
-    # Парсим условие и значение из строки
-    parts = condition.split(' ', 1)
-    condition_type = parts[0]
-    condition_value = parts[1] if len(parts) > 1 else None
-    
-    # Проверяем, нужно ли преобразовать условие в API-совместимый формат
-    if condition_type in condition_mapping:
-        api_condition_type = condition_mapping[condition_type]
-    else:
-        api_condition_type = condition_type
-    
-    logger.info(f"Применяем форматирование: {condition_type} -> {api_condition_type} со значением {condition_value}")
-    
-    rule = {
-        "ranges": [{
-            "sheetId": sheet_id,
-            "startRowIndex": start_row,
-            "endRowIndex": end_row,
-            "startColumnIndex": column,
-            "endColumnIndex": column + 1
-        }],
-        "booleanRule": {
-            "condition": {"type": api_condition_type},
-            "format": {"backgroundColor": color}
-        }
-    }
-    
-    # Добавляем значение только если оно есть
-    if condition_value:
-        try:
-            # Пытаемся преобразовать в число
-            num_value = float(condition_value)
-            
-            # Для целых чисел убираем десятичную часть
-            if num_value.is_integer():
-                formatted_value = str(int(num_value))  # "15" вместо "15.0"
-            else:
-                formatted_value = str(num_value)  # "15.5" остается как есть
-                
-            rule["booleanRule"]["condition"]["values"] = [{"userEnteredValue": formatted_value}]
-            logger.debug(f"Использовано числовое значение: {formatted_value}")
-            
-        except ValueError:
-            # Если не число, сохраняем как строку
-            rule["booleanRule"]["condition"]["values"] = [{"userEnteredValue": condition_value}]
-            logger.debug(f"Использовано строковое значение: {condition_value}")
-    
-    request = {"addConditionalFormatRule": {"rule": rule, "index": 0}}
-    body = {"requests": [request]}
+    if _uuid_cache_loaded:
+        return
     
     try:
-        _svc.spreadsheets().batchUpdate(spreadsheetId=GSHEET_ID, body=body).execute()
-        logger.debug(f"Успешно применено форматирование для колонки {column}")
-    except Exception as e:
-        logger.error(f"Ошибка при применении форматирования для колонки {column}: {e}")
+        logger.info("🔄 Загрузка кеша UUID лотов...")
+        result = _svc.spreadsheets().values().get(
+            spreadsheetId=GSHEET_ID,
+            range="lots_all!A:R"
+        ).execute()
         
-        # Попробуем альтернативный подход с CUSTOM_FORMULA
-        if condition_value and api_condition_type in ["NUMBER_GREATER_THAN_EQ", "NUMBER_EQ"]:
-            try:
-                logger.info(f"Пробуем альтернативный подход для {api_condition_type}")
-                
-                # Создаем новое правило с CUSTOM_FORMULA
-                column_letter = chr(65 + column)  # A=0, B=1, etc.
-                
-                if api_condition_type == "NUMBER_GREATER_THAN_EQ":
-                    formula = f"={column_letter}{start_row + 1}>={condition_value}"
-                elif api_condition_type == "NUMBER_EQ":
-                    formula = f"={column_letter}{start_row + 1}={condition_value.split('.')[0]}"
-                else:
-                    formula = f"={column_letter}{start_row + 1}>{condition_value}"
-                
-                alternative_rule = {
-                    "ranges": [{
-                        "sheetId": sheet_id,
-                        "startRowIndex": start_row,
-                        "endRowIndex": end_row,
-                        "startColumnIndex": column,
-                        "endColumnIndex": column + 1
-                    }],
-                    "booleanRule": {
-                        "condition": {
-                            "type": "CUSTOM_FORMULA",
-                            "values": [{"userEnteredValue": formula}]
-                        },
-                        "format": {"backgroundColor": color}
-                    }
-                }
-                
-                alternative_request = {"addConditionalFormatRule": {"rule": alternative_rule, "index": 0}}
-                alternative_body = {"requests": [alternative_request]}
-                
-                _svc.spreadsheets().batchUpdate(spreadsheetId=GSHEET_ID, body=alternative_body).execute()
-                logger.info(f"Успешно применено альтернативное форматирование для колонки {column} с формулой: {formula}")
-                
-            except Exception as e2:
-                logger.error(f"Альтернативное форматирование также не удалось для колонки {column}: {e2}")
+        values = result.get('values', [])
+        
+        for row in values[1:]:  
+            if len(row) > 17 and len(row) > 0:
+                lot_id = str(row[0]).strip()
+                lot_uuid = str(row[17]).strip()
+                _lot_uuid_cache[lot_id] = lot_uuid
+        
+        _uuid_cache_loaded = True
+        logger.info(f"✅ Загружен кеш UUID для {len(_lot_uuid_cache)} лотов")
+        
+    except Exception as e:
+        logger.error(f"❌ Ошибка загрузки кеша UUID: {e}")
+        _uuid_cache_loaded = True  
+
+def _get_uuid_for_lot_id(lot_id: str) -> str:
+    """ИСПРАВЛЕНО: Получает UUID из кеша без API запросов"""
+    global _lot_uuid_cache, _uuid_cache_loaded
+    
+    # Загружаем кеш если еще не загружен
+    if not _uuid_cache_loaded:
+        _load_uuid_cache()
+    
+    # Ищем в кеше
+    if lot_id in _lot_uuid_cache:
+        return _lot_uuid_cache[lot_id]
+    
+    logger.warning(f"❌ UUID не найден в кеше для лота {lot_id}")
+    return lot_id  # Возвращаем ID как есть
 
 def push_offers(sheet_name: str, offers: List[Offer]):
     """
@@ -685,33 +666,42 @@ def push_offers(sheet_name: str, offers: List[Offer]):
         
         # ИСПРАВЛЕНО: Подготавливаем данные с правильной нумерацией
         rows_to_add = []
+
+        _load_uuid_cache
         
         for i, offer in enumerate(new_offers):
             try:
-                row_number = next_row_number + i  # Правильная нумерация
+                # ИСПРАВЛЕНО: Определяем что записывать в колонку UUID
+                if hasattr(offer, 'lot_uuid') and offer.lot_uuid:
+                    # Если lot_uuid выглядит как UUID - записываем его
+                    lot_identifier = str(offer.lot_uuid)
+                    
+                    # Проверяем формат: если содержит дефисы, это UUID
+                    if '-' in lot_identifier and len(lot_identifier) > 30:
+                        uuid_to_record = lot_identifier  # Это UUID
+                    else:
+                        # Это ID лота, нужно найти соответствующий UUID
+                        uuid_to_record = _get_uuid_for_lot_id(lot_identifier)
+                else:
+                    uuid_to_record = ""
                 
-                # КРИТИЧЕСКОЕ ИСПРАВЛЕНИЕ: Правильный порядок колонок
-                row = [
-                    row_number,                     # A - № (порядковый номер)
-                    offer.address,                  # B - Адрес
-                    getattr(offer, 'district', ''), # C - Район
-                    offer.area,                     # D - Площадь, м²
-                    getattr(offer, 'price_per_sqm', offer.price / offer.area if offer.area > 0 else 0), # E - Цена за м²
-                    offer.price,                    # F - Общая стоимость, ₽
-                    getattr(offer, 'distance_to_lot', 0), # G - Расстояние, км
-                    offer.url,                      # H - Ссылка
-                    str(offer.lot_uuid),           # I - UUID лота
-                    str(offer.id),                 # J - ID объявления
+                row_data = [
+                    next_row_number + i,     # № 
+                    offer.address,           # Адрес
+                    getattr(offer, 'district', ''),  # Район
+                    offer.area,              # Площадь, м²
+                    _safe_parse_float(getattr(offer, 'price_per_sqm', 0)),  # Цена за м²
+                    offer.price,             # Общая стоимость, ₽
+                    _safe_parse_float(getattr(offer, 'distance_to_lot', 0)),  # Расстояние, км
+                    offer.url,               # Ссылка
+                    uuid_to_record,          # ИСПРАВЛЕНО: UUID лота (не ID!)
+                    str(offer.id)            # ID объявления
                 ]
                 
-                rows_to_add.append(row)
-                
-                # Логируем для отладки
-                logger.debug(f"Строка {row_number} для объявления {offer.id}: UUID={offer.lot_uuid}")
+                rows_to_add.append(row_data)
                 
             except Exception as e:
-                logger.error(f"Ошибка при формировании строки для объявления {offer.id}: {e}")
-                continue
+                logger.error(f"❌ Ошибка формирования строки для объявления {offer.id}: {e}")
         
         if not rows_to_add:
             logger.warning(f"❌ Не удалось сформировать строки для добавления в {sheet_name}")
@@ -745,6 +735,8 @@ def push_offers(sheet_name: str, offers: List[Offer]):
     except Exception as e:
         logger.error(f"❌ Ошибка при добавлении объявлений в {sheet_name}: {e}")
         raise
+
+
 
 
 def push_district_stats(district_stats: Dict[str, int]):
@@ -835,11 +827,12 @@ def setup_lots_all_header():
         "№", "Название", "Адрес", "Район", "Категория", "Площадь, м²", 
         "Текущая ставка, ₽/м²", "Рыночная ставка, ₽/м²", "Общая стоимость (торги), ₽", 
         "Общая стоимость (рыночная), ₽", "Капитализация, ₽", "Капитализация, %",
-        "ГАП (рыночный), ₽/мес", "Доходность (рыночная), %", "Аукцион", "Документ", 
+        "ГАП (рыночный), ₽/год", "Доходность (рыночная), %", "Аукцион", "Документ", 
         "URL аукциона", "UUID (technical)", "Категория размера", "Наличие подвала", "Верхний этаж",
         "Найдено предл. продажи", "Найдено предл. аренды",
         "Отфильтровано предл. продажи", "Отфильтровано предл. аренды",
-        "Плюсик за аренду", "Плюсик за продажу", "Всего плюсиков", "Статус"   # Новые колонки
+        "Плюсик за аренду", "Плюсик за продажу", "Всего плюсиков", "Статус", "Номер лота в ТГ", "Дата сохранения", "Категория лота",
+        "Категория с торгов", "Капитализация без учета офисов", "Процент капитализации без учета офисов",# Новые колонки
     ]
     
     try:
@@ -1240,12 +1233,289 @@ def setup_all_headers():
 
 setup_all_headers()
 
+
+import csv
+import pandas as pd
+
+
+def export_lots_to_csv(sheet_name: str = "lots_all") -> str:
+    """Выгружает указанный лист Google Sheets в CSV-файл и возвращает путь к файлу"""
+    result = _svc.spreadsheets().values().get(
+        spreadsheetId=GSHEET_ID,
+        range=f"{sheet_name}"
+    ).execute()
+    values = result.get('values', [])
+    filename = f"{sheet_name}.csv"
+    with open(filename, "w", encoding="utf-8", newline='') as f:
+        writer = csv.writer(f)
+        writer.writerows(values)
+    logger.info(f"✅ Таблица {sheet_name} выгружена в {filename}")
+    return filename
+
+def export_lots_to_xlsx(sheet_name: str = "lots_all") -> str:
+    """Выгружает указанный лист Google Sheets в XLSX-файл и возвращает путь к файлу"""
+    result = _svc.spreadsheets().values().get(
+        spreadsheetId=GSHEET_ID,
+        range=f"{sheet_name}"
+    ).execute()
+    values = result.get('values', [])
+    filename = f"{sheet_name}.xlsx"
+    df = pd.DataFrame(values[1:], columns=values[0] if values else [])
+    df.to_excel(filename, index=False)
+    logger.info(f"✅ Таблица {sheet_name} выгружена в {filename}")
+    return filename
+
+
+
+def export_sale_to_csv(sheet_name: str = "cian_sale_all") -> str:
+    """Выгружает указанный лист Google Sheets в CSV-файл и возвращает путь к файлу"""
+    result = _svc.spreadsheets().values().get(
+        spreadsheetId=GSHEET_ID,
+        range=f"{sheet_name}"
+    ).execute()
+    values = result.get('values', [])
+    filename = f"{sheet_name}.csv"
+    with open(filename, "w", encoding="utf-8", newline='') as f:
+        writer = csv.writer(f)
+        writer.writerows(values)
+    logger.info(f"✅ Таблица {sheet_name} выгружена в {filename}")
+    return filename
+
+def export_sale_to_xlsx(sheet_name: str = "cian_sale_all") -> str:
+    """Выгружает указанный лист Google Sheets в XLSX-файл и возвращает путь к файлу"""
+    result = _svc.spreadsheets().values().get(
+        spreadsheetId=GSHEET_ID,
+        range=f"{sheet_name}"
+    ).execute()
+    values = result.get('values', [])
+    filename = f"{sheet_name}.xlsx"
+    df = pd.DataFrame(values[1:], columns=values[0] if values else [])
+    df.to_excel(filename, index=False)
+    logger.info(f"✅ Таблица {sheet_name} выгружена в {filename}")
+    return filename
+
+
+
+
+def export_rent_to_csv(sheet_name: str = "cian_rent_all") -> str:
+    """Выгружает указанный лист Google Sheets в CSV-файл и возвращает путь к файлу"""
+    result = _svc.spreadsheets().values().get(
+        spreadsheetId=GSHEET_ID,
+        range=f"{sheet_name}"
+    ).execute()
+    values = result.get('values', [])
+    filename = f"{sheet_name}.csv"
+    with open(filename, "w", encoding="utf-8", newline='') as f:
+        writer = csv.writer(f)
+        writer.writerows(values)
+    logger.info(f"✅ Таблица {sheet_name} выгружена в {filename}")
+    return filename
+
+def export_rent_to_xlsx(sheet_name: str = "cian_rent_all") -> str:
+    """Выгружает указанный лист Google Sheets в XLSX-файл и возвращает путь к файлу"""
+    result = _svc.spreadsheets().values().get(
+        spreadsheetId=GSHEET_ID,
+        range=f"{sheet_name}"
+    ).execute()
+    values = result.get('values', [])
+    filename = f"{sheet_name}.xlsx"
+    df = pd.DataFrame(values[1:], columns=values[0] if values else [])
+    df.to_excel(filename, index=False)
+    logger.info(f"✅ Таблица {sheet_name} выгружена в {filename}")
+    return filename
+
+
+
+
+def find_lots_by_date(date_str: str) -> List[Lot]:
+    """Возвращает все лоты с указанной датой сохранения (например, '23.07.2025')"""
+    from uuid import UUID
+    lots = []
+    try:
+        result = _svc.spreadsheets().values().get(
+            spreadsheetId=GSHEET_ID,
+            range="lots_all!A2:AI1000"
+        ).execute()
+        values = result.get('values', [])
+        for row in values:
+            # Индекс столбца с датой сохранения (AE = 31, если считать с 0)
+            if len(row) > 30 and row[30] == date_str:
+                # Минимальный парсинг лота (добавь нужные поля по аналогии с find_lot_by_uuid)
+                # ИСПРАВЛЕНО: Парсим ПОЛНЫЙ номер лота включая суффикс
+                def extract_full_notice_number(name_field, notice_field):
+                    """
+                    Извлекает полный номер лота из названия или поля документа
+                    """
+                    # Сначала проверяем поле "Документ" (колонка P)
+                    if notice_field and str(notice_field).strip():
+                        return str(notice_field).strip()
+                    
+                    # Если поле документа пустое, ищем в названии
+                    if name_field:
+                        import re
+                        # Ищем паттерн номера лота в названии
+                        # Номер может быть в формате: 21000004710000018925_1
+                        match = re.search(r'№\s*(\d+(?:_\d+)?)', str(name_field))
+                        if match:
+                            return match.group(1)
+                        
+                        # Альтернативный поиск - просто длинное число с возможным суффиксом
+                        match = re.search(r'(\d{15,}_\d+|\d{15,})', str(name_field))
+                        if match:
+                            return match.group(1)
+                    
+                    return ""
+                
+                # Улучшенная функция парсинга
+                def safe_float(value, default=0.0):
+                    if not value:
+                        return default
+                    try:
+                        import re
+                        clean_value = re.sub(r'[^0-9.,]', '', str(value))
+                        clean_value = clean_value.replace(',', '.')
+                        if clean_value.count('.') > 1:
+                            parts = clean_value.split('.')
+                            clean_value = ''.join(parts[:-1]) + '.' + parts[-1]
+                        return float(clean_value) if clean_value else default
+                    except:
+                        return default
+                
+                def safe_int(value, default=0):
+                    try:
+                        return int(float(safe_float(value, default)))
+                    except:
+                        return default
+                
+                # ИСПРАВЛЕНО: Извлекаем полный номер лота
+                full_notice_number = extract_full_notice_number(
+                    row[1] if len(row) > 1 else "",  # Название лота
+                    row[15] if len(row) > 15 else ""  # Поле "Документ"
+                )
+                
+                # Основные поля лота
+                lot = Lot(
+                    id=safe_int(row[0], 1) if len(row) > 0 else 1,
+                    name=row[1] if len(row) > 1 else "",
+                    address=row[2] if len(row) > 2 else "",
+                    coords=None,
+                    area=safe_float(row[5]) if len(row) > 5 else 0.0,
+                    price=safe_float(row[8]) if len(row) > 8 else 0.0,
+                    notice_number=full_notice_number,  # ИСПРАВЛЕНО: Полный номер с суффиксом
+                    lot_number=safe_int(row[0], 1),
+                    auction_type=row[14] if len(row) > 14 else "",
+                    sale_type="",
+                    law_reference="",
+                    application_start=datetime.now(),
+                    application_end=datetime.now(),
+                    auction_start=datetime.now(),
+                    cadastral_number="",
+                    property_category=row[4] if len(row) > 4 else "",
+                    ownership_type="",
+                    auction_step=0.0,
+                    deposit=0.0,
+                    recipient="",
+                    recipient_inn="",
+                    recipient_kpp="",
+                    bank_name="",
+                    bank_bic="",
+                    bank_account="",
+                    correspondent_account="",
+                    auction_url=row[16] if len(row) > 16 else "",
+                    uuid=row[17],
+                    district=row[3] if len(row) > 3 else "",
+                )
+                
+                # Остальные метрики остаются как есть...
+                if len(row) > 6:
+                    lot.current_price_per_sqm = safe_float(row[6])
+                
+                if len(row) > 7:
+                    lot.market_price_per_sqm = safe_float(row[7])
+                
+                if len(row) > 9:
+                    lot.market_value = safe_float(row[9])
+                
+                if len(row) > 10:
+                    lot.capitalization_rub = safe_float(row[10])
+                
+                if len(row) > 11:
+                    lot.capitalization_percent = safe_float(row[11])
+                
+                if len(row) > 12:
+                    lot.monthly_gap = safe_float(row[12])
+                
+                if len(row) > 13:
+                    lot.annual_yield_percent = safe_float(row[13])
+                
+                # Категория размера
+                if len(row) > 18:
+                    lot.classification.size_category = row[18]
+                
+                # Подвал и верхний этаж
+                if len(row) > 19:
+                    lot.classification.has_basement = str(row[19]).lower() in ['да', 'yes', '1', 'true']
+                
+                if len(row) > 20:
+                    lot.classification.is_top_floor = str(row[20]).lower() in ['да', 'yes', '1', 'true']
+                
+                # Счетчики предложений
+                if len(row) > 21:
+                    lot.sale_offers_count = safe_int(row[21])
+                
+                if len(row) > 22:
+                    lot.rent_offers_count = safe_int(row[22])
+                
+                if len(row) > 23:
+                    lot.filtered_sale_offers_count = safe_int(row[23])
+                
+                if len(row) > 24:
+                    lot.filtered_rent_offers_count = safe_int(row[24])
+                
+                # Плюсики
+                if len(row) > 25:
+                    lot.plus_rental = safe_int(row[25])
+                
+                if len(row) > 26:
+                    lot.plus_sale = safe_int(row[26])
+                
+                if len(row) > 27:
+                    lot.plus_count = safe_int(row[27])
+                
+                # Статус
+                if len(row) > 28:
+                    lot.status = row[28]
+                
+                if len(row) > 29:
+                    lot.daily_lot_number = row[29]
+                
+                if (len(row) > 30):
+                    lot.lot_date = row[30]
+                
+                if(len(row)>31):
+                    lot.category = row[31]
+
+                if(len(row)>32):
+                    lot.property_category = row[32]
+
+                if(len(row)>33):
+                    lot.capitalization_without_offices = safe_float(row[33])
+
+                if(len(row)>34):
+                    lot.capitalization_without_offices_percent = safe_float(row[34])
+                # Восстанавливаем остальные метрики по необходимости
+                lots.append(lot)
+        return lots
+    except Exception as e:
+        logger.error(f"Ошибка поиска лотов по дате: {e}")
+        return []
+
 def find_lot_by_uuid(uuid: str) -> Optional[Lot]:
     """Поиск лота по UUID в Google Sheets с полным парсингом метрик"""
     try:
         result = _svc.spreadsheets().values().get(
             spreadsheetId=GSHEET_ID,
-            range="lots_all!A2:AC1000"
+            range="lots_all!A2:AI1000"
         ).execute()
         
         values = result.get('values', [])
@@ -1336,7 +1606,7 @@ def find_lot_by_uuid(uuid: str) -> Optional[Lot]:
                     correspondent_account="",
                     auction_url=row[16] if len(row) > 16 else "",
                     uuid=UUID(uuid),
-                    district=row[3] if len(row) > 3 else ""
+                    district=row[3] if len(row) > 3 else "",
                 )
                 
                 # Остальные метрики остаются как есть...
@@ -1398,6 +1668,24 @@ def find_lot_by_uuid(uuid: str) -> Optional[Lot]:
                 # Статус
                 if len(row) > 28:
                     lot.status = row[28]
+                
+                if len(row) > 29:
+                    lot.daily_lot_number = row[29]
+                
+                if (len(row) > 30):
+                    lot.lot_date = row[30]
+
+                if(len(row)>31):
+                    lot.category = row[31]
+
+                if(len(row)>32):
+                    lot.property_category = row[32]
+
+                if(len(row)>33):
+                    lot.capitalization_without_offices = row[33]
+
+                if(len(row)>34):
+                    lot.capitalization_without_offices_percent = row[34]
                 
                 logger.info(f"📊 Лот загружен с метриками: "
                           f"доходность={lot.annual_yield_percent:.2f}%, "
