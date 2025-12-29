@@ -153,6 +153,7 @@ def _get_offers_from_sheet(sheet_name: str, lot_uuid: str, radius_km: float, off
                 
                 offer = Offer(
                     id=row[offer_id_idx] if len(row) > offer_id_idx else f"sheet_{i}",
+                    title=f"Аналог {offer_type}",
                     address=row[address_idx] if len(row) > address_idx else "",
                     area=area,
                     price=total_price,
@@ -279,9 +280,9 @@ def push_lots(lots: List[Lot], sheet_name: str = "lots_all"):
                 lot.price,        
                 getattr(lot, 'market_value', 0), 
                 getattr(lot, 'capitalization_rub', 0),  
-                getattr(lot, 'capitalization_percent', 0), 
+                getattr(lot, 'capitalization_percent', 0) * 100,  # Конвертируем доли в проценты
                 getattr(lot, 'monthly_gap', 0) * 12, 
-                getattr(lot, 'annual_yield_percent', 0), 
+                getattr(lot, 'annual_yield_percent', 0) * 100,  # Конвертируем доли в проценты
                 lot.auction_type,  
                 lot.notice_number,  
                 lot.auction_url,   
@@ -302,7 +303,7 @@ def push_lots(lots: List[Lot], sheet_name: str = "lots_all"):
                 getattr(lot, 'category', None),
                 getattr(lot, 'property_category', ''),
                 getattr(lot, 'capitalization_without_offices', ''),
-                getattr(lot, 'capitalization_without_offices_percent', '')
+                getattr(lot, 'capitalization_without_offices_percent', 0) * 100  # Конвертируем доли в проценты
 
 
 
@@ -666,24 +667,16 @@ def push_offers(sheet_name: str, offers: List[Offer]):
         
         # ИСПРАВЛЕНО: Подготавливаем данные с правильной нумерацией
         rows_to_add = []
-
-        _load_uuid_cache
         
         for i, offer in enumerate(new_offers):
             try:
-                # ИСПРАВЛЕНО: Определяем что записывать в колонку UUID
+                # ИСПРАВЛЕНО: Упрощенная логика - lot_uuid всегда содержит UUID
                 if hasattr(offer, 'lot_uuid') and offer.lot_uuid:
-                    # Если lot_uuid выглядит как UUID - записываем его
-                    lot_identifier = str(offer.lot_uuid)
-                    
-                    # Проверяем формат: если содержит дефисы, это UUID
-                    if '-' in lot_identifier and len(lot_identifier) > 30:
-                        uuid_to_record = lot_identifier  # Это UUID
-                    else:
-                        # Это ID лота, нужно найти соответствующий UUID
-                        uuid_to_record = _get_uuid_for_lot_id(lot_identifier)
+                    uuid_to_record = str(offer.lot_uuid).strip()
+                    logger.debug(f"   UUID для записи: {uuid_to_record[:8]}...")
                 else:
                     uuid_to_record = ""
+                    logger.warning(f"   ❌ Объявление ID={offer.id} не имеет lot_uuid!")
                 
                 row_data = [
                     next_row_number + i,     # № 

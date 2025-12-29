@@ -91,14 +91,14 @@ def schedule_all():
     # Парсинг: 11:00 МСК (production)
     # Отправка: 11:30 МСК (production) - после завершения парсинга
     
-    PARSE_TIME_MSK = "09:00"  # Парсинг в 09:00 МСК (production)
+    PARSE_TIME_MSK = "04:00"  # Парсинг в 04:00 МСК (production)
     SEND_TIME_MSK = "11:00"   # Отправка в 11:00 МСК (production)
     
     schedule.every().day.at(PARSE_TIME_MSK).do(lambda: asyncio.run(daily_production_run_v2()))
     logger.info(f"⏰ Запланирован ежедневный запуск main_v2 в {PARSE_TIME_MSK} МСК")
     
-    schedule.every().day.at(SEND_TIME_MSK).do(lambda: asyncio.run(bot_service.send_yesterdays_lots()))
-    logger.info(f"⏰ Запланирована ежедневная отправка лотов за вчерашний день в {SEND_TIME_MSK} МСК")
+    schedule.every().day.at(SEND_TIME_MSK).do(lambda: asyncio.run(bot_service.send_todays_lots()))
+    logger.info(f"⏰ Запланирована ежедневная отправка лотов за сегодня в {SEND_TIME_MSK} МСК")
     
     while True:
         try:

@@ -51,6 +51,15 @@ class BotService:
             await self.bot.send_lot_analysis(lot)
             await asyncio.sleep(1)  # задержка между отправками
 
+    async def send_todays_lots(self):
+        """Отправляет все лоты за сегодняшний день в Telegram"""
+        today = datetime.now().strftime('%d.%m.%Y')
+        lots = find_lots_by_date(today)
+        logger.info(f"📊 Найдено {len(lots)} лотов за {today} для отправки")
+        for lot in lots:
+            await self.bot.send_lot_analysis(lot)
+            await asyncio.sleep(1)  # задержка между отправками
+
     async def notify_new_lots(self, lots: List[Lot]):
         """Уведомляет о новых лотах"""
         if not self._initialized or not self.bot:

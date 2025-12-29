@@ -14,6 +14,19 @@ logger = logging.getLogger(__name__)
 
 class MessageFormatter:
     @staticmethod
+    def _safe_float(value, default=0.0):
+        """Безопасное преобразование значения в float"""
+        if value is None:
+            return default
+        try:
+            if isinstance(value, str):
+                # Убираем пробелы и запятые
+                value = value.replace(' ', '').replace(',', '')
+            return float(value)
+        except (ValueError, TypeError):
+            return default
+    
+    @staticmethod
     def format_lot_analysis(lot: Lot, daily_lot_number: Optional[int] = None) -> str:
         """Форматирует анализ лота по образцу из ТЗ"""
         
@@ -37,30 +50,33 @@ class MessageFormatter:
         # Финансовые показатели
         message += "📊 *Финансовые показатели*\n"
         
-        # Площадь
-        area_display = f"{lot.area:,.1f}" if lot.area != int(lot.area) else f"{lot.area:,.0f}"
+        # Площадь - безопасное преобразование
+        area = MessageFormatter._safe_float(lot.area, 0)
+        area_display = f"{area:,.1f}" if area != int(area) else f"{area:,.0f}"
         message += f"• *Площадь:* {area_display} м²\n"
         
-        # Цена за м²
-        current_price_per_sqm = getattr(lot, 'current_price_per_sqm', 0)
+        # Цена за м² - безопасное преобразование
+        current_price_per_sqm = MessageFormatter._safe_float(getattr(lot, 'current_price_per_sqm', 0), 0)
         if current_price_per_sqm == 0:
-            current_price_per_sqm = lot.price / lot.area if lot.area > 0 else 0
+            price = MessageFormatter._safe_float(lot.price, 0)
+            current_price_per_sqm = price / area if area > 0 else 0
         message += f"• *Цена за м² (текущая):* {current_price_per_sqm:,.0f} ₽\n"
         
-        # Рыночная цена за м²
-        market_price_per_sqm = getattr(lot, 'market_price_per_sqm', 0)
+        # Рыночная цена за м² - безопасное преобразование
+        market_price_per_sqm = MessageFormatter._safe_float(getattr(lot, 'market_price_per_sqm', 0), 0)
         if market_price_per_sqm == 0:
             market_price_per_sqm = current_price_per_sqm
         message += f"• *Рыночная цена за м²:* {market_price_per_sqm:,.0f} ₽\n"
         
-        # Общие цены
-        message += f"• *Текущая цена:* {lot.price:,.0f} ₽\n"
+        # Общие цены - безопасное преобразование
+        price = MessageFormatter._safe_float(lot.price, 0)
+        message += f"• *Текущая цена:* {price:,.0f} ₽\n"
         
-        market_value = getattr(lot, 'market_value', lot.price)
+        market_value = MessageFormatter._safe_float(getattr(lot, 'market_value', lot.price), price)
         message += f"• *Рыночная оценка:* {market_value:,.0f} ₽\n"
         
-        # ГАП
-        monthly_gap = getattr(lot, 'monthly_gap', 0)
+        # ГАП - безопасное преобразование
+        monthly_gap = MessageFormatter._safe_float(getattr(lot, 'monthly_gap', 0), 0)
         if source == "memory":
             yearly_gap = monthly_gap * 12
         else:
@@ -68,26 +84,27 @@ class MessageFormatter:
         message += f"• *ГАП:* {yearly_gap:,.0f} ₽/год\n"
         
         # 💰 КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: ДОХОДНОСТЬ - УМНОЖАЕМ НА 100 
-        # Доходность
-        annual_yield_percent = getattr(lot, 'annual_yield_percent', 0)
+        # Доходность - безопасное преобразование
+        annual_yield_percent = MessageFormatter._safe_float(getattr(lot, 'annual_yield_percent', 0), 0)
         if source == "memory":
             annual_yield_percent *= 100
         yield_display = annual_yield_percent
         message += f"• *Доходность:* {yield_display:.2f}%\n"
         
         # 💰 КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: КАПИТАЛИЗАЦИЯ - УМНОЖАЕМ НА 100
-        capitalization_rub = getattr(lot, 'capitalization_rub', 0)
-        capitalization_percent = getattr(lot, 'capitalization_percent', 0)
+        # Капитализация - безопасное преобразование
+        capitalization_rub = MessageFormatter._safe_float(getattr(lot, 'capitalization_rub', 0), 0)
+        capitalization_percent = MessageFormatter._safe_float(getattr(lot, 'capitalization_percent', 0), 0)
         if source == "memory":
             capitalization_percent *= 100
         cap_display = capitalization_percent
         message += f"• *Капитализация:* {capitalization_rub:,.0f} ₽ ({cap_display:.2f}%)\n"
     
-
-        cap_wo_offices_rub = getattr(lot, 'capitalization_without_offices', 0)
-        cap_wo_offices_percent = getattr(lot, 'capitalization_without_offices_percent', 0)
+        # Капитализация без офисов - безопасное преобразование
+        cap_wo_offices_rub = MessageFormatter._safe_float(getattr(lot, 'capitalization_without_offices', 0), 0)
+        cap_wo_offices_percent = MessageFormatter._safe_float(getattr(lot, 'capitalization_without_offices_percent', 0), 0)
         if source == 'memory':
-            cap_wo_offices_percent * 100
+            cap_wo_offices_percent *= 100
         cap_wo_display = cap_wo_offices_percent
         message += f"• *Капитализация без учета офисов:* {cap_wo_offices_rub:,.0f} ₽ ({cap_wo_display:.2f}%)\n"
         
