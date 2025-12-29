@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   bot:
     build: .
@@ -7,9 +5,11 @@ services:
     environment:
       TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN}"
       YANDEX_GEOCODER_API_KEY: "${YANDEX_GEOCODER_API_KEY:-}"
+      TZ: "Europe/Moscow"
     volumes:
       - ./logs:/app/logs
       - ./data:/app/data
+      - /etc/localtime:/etc/localtime:ro
     healthcheck:
       test: ["CMD", "python", "-m", "core.healthcheck"]
       interval: 30s

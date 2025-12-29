@@ -4,9 +4,11 @@ Telegram Bot для анализа коммерческой недвижимос
 import asyncio
 import logging
 import time
+from aiohttp import ClientTimeout
 from aiogram import Bot, Dispatcher, types
 from aiogram.filters import Command
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.client.default import DefaultBotProperties
 from typing import List, Optional
 from core.models import Lot, Offer
 from core.config import CONFIG
@@ -25,7 +27,13 @@ class RealEstateBot:
             self.message_formatter = MessageFormatter()
             
             logger.info(f"Initializing bot with token: {token[:20]}...")
-            self.bot = Bot(token=token)
+            # Устанавливаем таймауты для HTTP клиента чтобы избежать TelegramNetworkError
+            timeout = ClientTimeout(total=60, connect=10, sock_read=30, sock_connect=10)
+            self.bot = Bot(
+                token=token,
+                default=DefaultBotProperties(parse_mode="HTML"),
+                timeout=timeout
+            )
             self.dp = Dispatcher()
             self.daily_lot_counter = 0
             self.current_date = datetime.now().date()
@@ -707,7 +715,16 @@ class RealEstateBot:
         logger.info("Starting Telegram bot polling...")
         
         try:
-            await self.dp.start_polling(self.bot)
+            # Добавляем параметры для стабильности polling
+            await self.dp.start_polling(
+                self.bot,
+                polling_timeout=30,  # Таймаут ожидания updates
+                handle_signals=False,  # Не перехватываем сигналы (оставляем родителю)
+                close_bot_session=True,  # Закрываем сессию при остановке
+                allowed_updates=["message", "callback_query"],  # Только нужные updates
+            )
+        except asyncio.CancelledError:
+            logger.info("Bot polling cancelled")
         except Exception as e:
             logger.error(f"Bot polling error: {e}")
             raise

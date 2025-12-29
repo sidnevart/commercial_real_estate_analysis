@@ -284,8 +284,8 @@ class CianParserV2:
                         ]
                     )
                     
-                    self.driver.set_page_load_timeout(120)  
-                    self.driver.implicitly_wait(30)  
+                    self.driver.set_page_load_timeout(30)  # Уменьшено с 120 до 30 для стабильности
+                    self.driver.implicitly_wait(10)  # Уменьшено с 30 до 10 для стабильности  
                     
                     log.info("✅ Драйвер создан, начинаем тестирование...")
                     
@@ -823,34 +823,72 @@ class CianParserV2:
         matches = sum(1 for marker in captcha_markers if marker in page_source)
         return matches >= 2
     
-    def refresh_session(self):
+    def refresh_session(self, force_recreate: bool = False):
+        """
+        Перезагрузка сессии браузера с агрессивной очисткой.
+        
+        Args:
+            force_recreate: Если True, сразу пересоздаём драйвер без попытки мягкого восстановления
+        """
         log.info("🔄 Перезагрузка сессии браузера...")
         
         old_driver = self.driver
         
         try:
-            if old_driver:
+            # Если не форсируем пересоздание, пробуем мягкое восстановление
+            if not force_recreate and old_driver:
                 try:
+                    # Устанавливаем короткий таймаут на операции
+                    old_driver.set_page_load_timeout(10)
+                    old_driver.set_script_timeout(5)
+                    
+                    # Сначала очищаем лишние вкладки
+                    try:
+                        tabs = old_driver.window_handles
+                        if len(tabs) > 1:
+                            main_tab = tabs[0]
+                            for tab in tabs[1:]:
+                                try:
+                                    old_driver.switch_to.window(tab)
+                                    old_driver.close()
+                                except:
+                                    pass
+                            old_driver.switch_to.window(main_tab)
+                            log.info(f"🧹 Закрыто {len(tabs) - 1} лишних вкладок")
+                    except:
+                        pass
+                    
+                    # Очищаем память браузера
+                    try:
+                        old_driver.execute_script("window.localStorage.clear(); window.sessionStorage.clear();")
+                    except:
+                        pass
+                    
                     old_driver.refresh()
-                    time.sleep(3)
+                    time.sleep(2)
                     
                     current_url = old_driver.current_url
                     if current_url:
-                        log.info("✅ Драйвер восстановлен простым обновлением")
+                        log.info("✅ Драйвер восстановлен мягким обновлением")
                         return True
                         
                 except Exception as e:
                     log.warning(f"⚠️ Мягкое восстановление не удалось: {e}")
             
-            log.info("🔄 Создаем новый драйвер...")
+            log.info("🔄 Создаем новый драйвер (полное пересоздание)...")
             
-            if old_driver:
-                try:
-                    old_driver.quit()
-                    time.sleep(5)
-                except:
-                    pass
+            # ВАЖНО: НЕ вызываем quit() - он может зависнуть!
+            # Просто обнуляем ссылку и убиваем процессы через pkill
+            self.driver = None
             
+            # Принудительно убиваем все зависшие Chrome процессы
+            self._force_kill_chrome_processes()
+            time.sleep(2)  # Даём время на очистку
+            
+            # Очищаем временные файлы
+            self._cleanup_temp_files()
+            
+            # Создаём новый драйвер
             self.initialize_driver()
             
             log.info("✅ Сессия браузера полностью перезагружена")
@@ -862,13 +900,88 @@ class CianParserV2:
             try:
                 log.info("🆘 Экстренное восстановление драйвера...")
                 self.driver = None
-                time.sleep(10)
+                self._force_kill_chrome_processes()
+                time.sleep(5)
+                self._cleanup_temp_files()
+                time.sleep(2)
                 self.initialize_driver()
                 log.info("✅ Экстренное восстановление успешно")
                 return True
             except Exception as emergency_error:
                 log.error(f"❌ Экстренное восстановление провалено: {emergency_error}")
                 return False
+    
+    def _cleanup_temp_files(self):
+        """Очистка временных файлов Chrome"""
+        import glob
+        try:
+            temp_patterns = [
+                '/tmp/chrome_profile_*',
+                '/tmp/undetected_chromedriver*',
+                '/tmp/.com.google.Chrome*',
+                '/tmp/Crashpad*',
+            ]
+            
+            cleaned = 0
+            for pattern in temp_patterns:
+                for temp_file in glob.glob(pattern):
+                    try:
+                        if os.path.isfile(temp_file):
+                            os.remove(temp_file)
+                            cleaned += 1
+                        elif os.path.isdir(temp_file):
+                            shutil.rmtree(temp_file, ignore_errors=True)
+                            cleaned += 1
+                    except:
+                        pass
+            
+            if cleaned > 0:
+                log.info(f"🧹 Очищено {cleaned} временных файлов Chrome")
+                        
+        except Exception as e:
+            log.debug(f"Ошибка очистки временных файлов: {e}")
+    
+    def _force_kill_chrome_processes(self):
+        """
+        Принудительно убивает все Chrome/Chromium процессы.
+        Использует агрессивные методы с таймаутами для гарантированной очистки.
+        """
+        killed_count = 0
+        
+        # Метод 1: pkill с SIGKILL (самый надежный в Docker)
+        try:
+            import subprocess
+            subprocess.run(['pkill', '-9', '-f', 'chromium'], capture_output=True, timeout=3)
+            subprocess.run(['pkill', '-9', '-f', 'chrome'], capture_output=True, timeout=3)
+            subprocess.run(['pkill', '-9', '-f', 'chromedriver'], capture_output=True, timeout=3)
+            log.info("🔪 Chrome процессы очищены через pkill -9")
+        except subprocess.TimeoutExpired:
+            log.warning("⚠️ pkill превысил таймаут, используем killall")
+            try:
+                import os
+                os.system('killall -9 chromium 2>/dev/null')
+                os.system('killall -9 chrome 2>/dev/null')
+            except:
+                pass
+        except Exception as e:
+            log.debug(f"pkill недоступен: {e}")
+        
+        # Метод 2: psutil (дополнительная очистка)
+        if PSUTIL_AVAILABLE:
+            try:
+                for proc in psutil.process_iter(['pid', 'name', 'cmdline']):
+                    try:
+                        name = proc.info['name'].lower() if proc.info['name'] else ''
+                        if 'chrom' in name:
+                            proc.kill()  # SIGKILL
+                            killed_count += 1
+                    except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+                        continue
+                
+                if killed_count > 0:
+                    log.info(f"🔪 Убито {killed_count} Chrome процессов через psutil")
+            except Exception as e:
+                log.debug(f"Ошибка psutil: {e}")
 
     def close_popups(self) -> bool:
         """Быстрое закрытие попапов через JavaScript"""

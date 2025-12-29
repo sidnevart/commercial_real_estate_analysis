@@ -2,6 +2,7 @@
 
 """
 Многопоточная обработка объявлений через вкладки в одном драйвере
+С watchdog для предотвращения зависаний
 """
 import asyncio
 import concurrent.futures
@@ -10,19 +11,83 @@ import random
 import time
 import psutil
 import os
+import signal
+import subprocess
 from typing import List, Optional
-from threading import Lock
+from threading import Lock, Thread, Event
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
+from selenium.common.exceptions import WebDriverException, TimeoutException
 from core.models import Offer
 
 logger = logging.getLogger(__name__)
 
-class TabBasedProcessor:
-    """Многопоточная обработка через вкладки в одном драйвере"""
+# Максимальное время на обработку одного объявления (в секундах)
+OFFER_PROCESSING_TIMEOUT = 30
+# Максимальное время на один батч
+BATCH_PROCESSING_TIMEOUT = 120
+# Максимальное количество вкладок одновременно
+MAX_CONCURRENT_TABS = 3
+# Минимальная пауза между операциями с драйвером
+MIN_DRIVER_PAUSE = 0.3
+# Максимальное количество попыток для одного URL
+MAX_URL_ATTEMPTS = 2
+
+
+class DriverWatchdog:
+    """Watchdog для мониторинга зависших операций драйвера"""
     
-    def __init__(self, parser_instance, max_tabs: int = 8):
+    def __init__(self, timeout: float, on_timeout_callback):
+        self.timeout = timeout
+        self.on_timeout = on_timeout_callback
+        self._stop_event = Event()
+        self._last_activity = time.time()
+        self._thread: Optional[Thread] = None
+        self._active = False
+    
+    def start(self):
+        """Запуск watchdog"""
+        self._stop_event.clear()
+        self._last_activity = time.time()
+        self._active = True
+        self._thread = Thread(target=self._monitor, daemon=True)
+        self._thread.start()
+        logger.debug(f"🐕 Watchdog запущен с таймаутом {self.timeout}с")
+    
+    def stop(self):
+        """Остановка watchdog"""
+        self._active = False
+        self._stop_event.set()
+        if self._thread and self._thread.is_alive():
+            self._thread.join(timeout=2)
+        logger.debug("🐕 Watchdog остановлен")
+    
+    def ping(self):
+        """Обновление времени активности"""
+        self._last_activity = time.time()
+    
+    def _monitor(self):
+        """Мониторинг в отдельном потоке"""
+        while not self._stop_event.wait(timeout=1):
+            if not self._active:
+                break
+            elapsed = time.time() - self._last_activity
+            if elapsed > self.timeout:
+                logger.error(f"🐕⚠️ Watchdog: таймаут {elapsed:.1f}с > {self.timeout}с!")
+                try:
+                    self.on_timeout()
+                except Exception as e:
+                    logger.error(f"Ошибка в callback watchdog: {e}")
+                self._last_activity = time.time()  # Reset после callback
+                # Прерываем мониторинг после срабатывания - драйвер будет пересоздан
+                break
+
+
+class TabBasedProcessor:
+    """Многопоточная обработка через вкладки в одном драйвере с watchdog и circuit breaker"""
+    
+    def __init__(self, parser_instance, max_tabs: int = MAX_CONCURRENT_TABS):
         self.parser = parser_instance
         self.max_tabs = max_tabs
         self.driver = parser_instance.driver
@@ -30,6 +95,10 @@ class TabBasedProcessor:
         self.processed_count = 0
         self.total_count = 0
         self.main_tab = None
+        # Circuit breaker для переключения на последовательный режим
+        self._consecutive_timeouts = 0
+        self._max_timeouts_before_fallback = 2
+        self._use_sequential_mode = False
         
     def process_offers_with_tabs(self, 
                                 offer_urls: List[str],
@@ -38,6 +107,11 @@ class TabBasedProcessor:
                                 lot_area: float,
                                 batch_size: int = 6) -> List[Offer]:
         logger.info(f"🚀 МНОГОВКЛАДОЧНАЯ ОБРАБОТКА: {len(offer_urls)} объявлений")
+        
+        # Проверяем circuit breaker - если было много зависаний, сразу идем в последовательный режим
+        if self._use_sequential_mode:
+            logger.warning("⚡ Circuit breaker активен - используем последовательный режим")
+            return self._process_sequential_fallback(offer_urls, lot_uuid, offer_type, lot_area)
         
         try:
             self.driver.current_url
@@ -62,6 +136,17 @@ class TabBasedProcessor:
         failed_batches = 0
         
         for batch_idx, batch in enumerate(batches):
+            # Проверяем circuit breaker после каждого батча
+            if self._use_sequential_mode:
+                remaining_urls = []
+                for remaining_batch in batches[batch_idx:]:
+                    remaining_urls.extend(remaining_batch)
+                if remaining_urls:
+                    logger.warning(f"⚡ Circuit breaker сработал, обрабатываем оставшиеся {len(remaining_urls)} URL последовательно")
+                    sequential_offers = self._process_sequential_fallback(remaining_urls, lot_uuid, offer_type, lot_area)
+                    all_offers.extend(sequential_offers)
+                break
+            
             logger.info(f"🔄 Обработка батча {batch_idx + 1}/{len(batches)} ({len(batch)} объявлений)")
             
             try:
@@ -243,135 +328,354 @@ class TabBasedProcessor:
 
 
     def _process_simple_batch_safe(self, batch_urls: List[str], lot_uuid: str, offer_type: str, lot_area: float, batch_idx: int) -> List[Offer]:
+        """Безопасная обработка батча с watchdog и строгими таймаутами"""
         logger.info(f"📂 Безопасная обработка батча {batch_idx} ({len(batch_urls)} объявлений)")
         
         offers = []
         session_recovery_attempts = 0
         max_recovery_attempts = 2
+        batch_start_time = time.time()
         
-        for i, url in enumerate(batch_urls):
-            for attempt in range(3):  
-                try:
-                    logger.debug(f"🔄 Объявление {i+1}/{len(batch_urls)}: {url} (попытка {attempt + 1})")
+        # Создаем watchdog для обнаружения зависаний
+        def on_batch_timeout():
+            logger.error(f"🐕💥 Батч {batch_idx} завис! Принудительная очистка драйвера...")
+            self._emergency_cleanup()
+        
+        watchdog = DriverWatchdog(timeout=BATCH_PROCESSING_TIMEOUT, on_timeout_callback=on_batch_timeout)
+        watchdog.start()
+        
+        try:
+            for i, url in enumerate(batch_urls):
+                # Проверяем общий таймаут батча
+                if time.time() - batch_start_time > BATCH_PROCESSING_TIMEOUT - 10:
+                    logger.warning(f"⏰ Батч {batch_idx} близок к таймауту, прекращаем обработку")
+                    break
+                
+                offer = self._process_single_url_with_timeout(
+                    url=url,
+                    lot_uuid=lot_uuid,
+                    offer_type=offer_type,
+                    lot_area=lot_area,
+                    index=i,
+                    total=len(batch_urls),
+                    watchdog=watchdog
+                )
+                
+                if offer:
+                    offers.append(offer)
+                
+                # Ping watchdog после каждого URL
+                watchdog.ping()
+                
+                # Небольшая пауза между URL
+                time.sleep(MIN_DRIVER_PAUSE)
+        
+        except Exception as e:
+            logger.error(f"❌ Критическая ошибка в батче {batch_idx}: {e}")
+        
+        finally:
+            watchdog.stop()
+            # Очистка вкладок после батча
+            self._safe_cleanup_tabs()
+        
+        return offers
+    
+    def _process_single_url_with_timeout(self, url: str, lot_uuid: str, offer_type: str, 
+                                          lot_area: float, index: int, total: int,
+                                          watchdog: DriverWatchdog) -> Optional[Offer]:
+        """Обработка одного URL с таймаутом и восстановлением"""
+        
+        for attempt in range(MAX_URL_ATTEMPTS):
+            start_time = time.time()
+            watchdog.ping()
+            
+            try:
+                logger.debug(f"🔄 Объявление {index+1}/{total}: {url} (попытка {attempt + 1})")
+                
+                # Проверяем здоровье драйвера
+                if not self._quick_driver_check():
+                    logger.warning(f"⚠️ Драйвер нездоров, восстанавливаем...")
+                    if not self._recover_driver_session():
+                        logger.error("❌ Не удалось восстановить драйвер")
+                        return None
+                
+                # Устанавливаем агрессивные таймауты
+                self.driver.set_page_load_timeout(OFFER_PROCESSING_TIMEOUT)
+                self.driver.set_script_timeout(10)
+                
+                # Открываем новую вкладку
+                self.driver.execute_script("window.open('about:blank');")
+                new_tab = self.driver.window_handles[-1]
+                self.driver.switch_to.window(new_tab)
+                
+                watchdog.ping()
+                
+                # Загружаем страницу
+                self.driver.get(url)
+                time.sleep(random.uniform(0.3, 0.7))
+                
+                watchdog.ping()
+                
+                # Получаем контент
+                page_source = self.driver.page_source
+                
+                offer = None
+                if len(page_source) > 1000:
+                    offer = self.parser.extract_offer_data(page_source, url, lot_uuid, offer_type, lot_area)
+                    if offer:
+                        logger.debug(f"✅ Объявление {index+1} обработано за {time.time() - start_time:.1f}с")
+                else:
+                    logger.warning(f"⚠️ Объявление {index+1}: страница слишком мала ({len(page_source)} символов)")
+                
+                # Закрываем вкладку
+                self._safe_close_tab(new_tab)
+                
+                return offer
+                
+            except TimeoutException as te:
+                logger.warning(f"⏱️ Таймаут для объявления {index+1}: {te}")
+                self._safe_close_current_tab()
+                if attempt < MAX_URL_ATTEMPTS - 1:
+                    time.sleep(1)
+                    continue
                     
+            except WebDriverException as we:
+                error_msg = str(we).lower()
+                logger.error(f"❌ WebDriverException для объявления {index+1}: {we}")
+                
+                # Проверяем критические ошибки
+                if self._is_session_lost(error_msg):
+                    logger.warning("⚠️ Сессия потеряна, восстанавливаем...")
+                    self._recover_driver_session()
+                else:
+                    self._safe_close_current_tab()
+                    
+                if attempt < MAX_URL_ATTEMPTS - 1:
+                    time.sleep(2)
+                    continue
+                    
+            except Exception as e:
+                logger.error(f"❌ Неожиданная ошибка для объявления {index+1}: {e}")
+                self._safe_close_current_tab()
+                
+                if attempt < MAX_URL_ATTEMPTS - 1:
+                    time.sleep(1)
+                    continue
+        
+        logger.error(f"❌ Все попытки исчерпаны для объявления {index+1}")
+        return None
+    
+    def _quick_driver_check(self) -> bool:
+        """Быстрая проверка здоровья драйвера"""
+        try:
+            _ = self.driver.current_url
+            return True
+        except:
+            return False
+    
+    def _safe_close_tab(self, tab_handle: str):
+        """Безопасное закрытие конкретной вкладки"""
+        try:
+            current_tabs = self.driver.window_handles
+            if tab_handle in current_tabs and len(current_tabs) > 1:
+                self.driver.switch_to.window(tab_handle)
+                self.driver.close()
+            
+            # Возвращаемся на главную вкладку
+            remaining_tabs = self.driver.window_handles
+            if self.main_tab in remaining_tabs:
+                self.driver.switch_to.window(self.main_tab)
+            elif remaining_tabs:
+                self.main_tab = remaining_tabs[0]
+                self.driver.switch_to.window(self.main_tab)
+        except Exception as e:
+            logger.debug(f"Ошибка при закрытии вкладки: {e}")
+    
+    def _safe_close_current_tab(self):
+        """Безопасное закрытие текущей вкладки"""
+        try:
+            tabs = self.driver.window_handles
+            if len(tabs) > 1:
+                self.driver.close()
+                remaining = self.driver.window_handles
+                if remaining:
+                    self.driver.switch_to.window(remaining[0])
+                    self.main_tab = remaining[0]
+        except Exception as e:
+            logger.debug(f"Ошибка при закрытии текущей вкладки: {e}")
+    
+    def _safe_cleanup_tabs(self):
+        """Безопасная очистка всех вкладок кроме главной"""
+        try:
+            all_tabs = self.driver.window_handles
+            if len(all_tabs) <= 1:
+                return
+            
+            for tab in all_tabs:
+                if tab != self.main_tab:
                     try:
-                        self.driver.current_url
-                    except Exception as e:
-                        if self._is_session_lost(str(e)):
-                            logger.warning(f"⚠️ Потеряна сессия перед объявлением {i+1}: {e}")
-                            
-                            if session_recovery_attempts < max_recovery_attempts:
-                                session_recovery_attempts += 1
-                                if self._recover_driver_session():
-                                    logger.info(f"✅ Сессия восстановлена, продолжаем обработку")
-                                    continue  
-                                else:
-                                    logger.error(f"❌ Не удалось восстановить сессию, пропускаем объявление {i+1}")
-                                    break
-                            else:
-                                logger.error(f"❌ Превышено максимальное количество попыток восстановления ({max_recovery_attempts})")
-                                return offers  
-                        else:
-                            raise e
-                    
-                    original_timeout = 60
-                    try:
-                        original_timeout = self.driver.get_page_load_timeout()
-                    except:
-                        pass
-                    
-                    self.driver.set_page_load_timeout(15)  
-                    
-                    self.driver.execute_script("window.open('');")
-                    new_tab = self.driver.window_handles[-1]
-                    
-                    self.driver.switch_to.window(new_tab)
-                    
-                    self.driver.get(url)
-                    time.sleep(random.uniform(0.5, 1.0))
-                    
-                    page_source = self.driver.page_source
-                    
-                    if len(page_source) > 1000:
-                        offer = self.parser.extract_offer_data(page_source, url, lot_uuid, offer_type, lot_area)
-                        if offer:
-                            offers.append(offer)
-                            logger.debug(f"✅ Объявление {i+1} обработано")
-                        else:
-                            logger.debug(f"❌ Объявление {i+1} не извлечено")
-                    else:
-                        logger.warning(f"⚠️ Объявление {i+1}: страница слишком мала")
-                    
-                    try:
+                        self.driver.switch_to.window(tab)
                         self.driver.close()
                     except:
                         pass
+            
+            # Возвращаемся на главную
+            remaining = self.driver.window_handles
+            if remaining:
+                if self.main_tab in remaining:
+                    self.driver.switch_to.window(self.main_tab)
+                else:
+                    self.main_tab = remaining[0]
+                    self.driver.switch_to.window(self.main_tab)
                     
-                    try:
-                        self.driver.switch_to.window(self.main_tab)
-                    except Exception as switch_error:
-                        try:
-                            tabs = self.driver.window_handles
-                            if tabs:
-                                self.driver.switch_to.window(tabs[0])
-                                self.main_tab = tabs[0]
-                                logger.debug(f"🔄 Переключились на новую главную вкладку: {self.main_tab}")
-                        except:
-                            pass
-                    
-                    self.driver.set_page_load_timeout(original_timeout)
-                    
-                    break  
-                    
-                except Exception as e:
-                    logger.error(f"❌ Ошибка обработки объявления {i+1} (попытка {attempt + 1}): {e}")
-                    
-                    if self._is_session_lost(str(e)):
-                        logger.warning(f"⚠️ Потеряна сессия во время обработки объявления {i+1}")
-                        
-                        if session_recovery_attempts < max_recovery_attempts:
-                            session_recovery_attempts += 1
-                            if self._recover_driver_session():
-                                logger.info(f"✅ Сессия восстановлена, повторяем попытку")
-                                continue  
-                            else:
-                                logger.error(f"❌ Не удалось восстановить сессию")
-                                break
-                        else:
-                            logger.error(f"❌ Превышено максимальное количество попыток восстановления")
-                            return offers
-                    
-                    try:
-                        self.driver.switch_to.window(self.main_tab)
-                    except:
-                        try:
-                            tabs = self.driver.window_handles
-                            if tabs:
-                                self.driver.switch_to.window(tabs[0])
-                                self.main_tab = tabs[0]
-                        except:
-                            pass
-                    
-                    if attempt == 2:
-                        logger.error(f"❌ Все попытки исчерпаны для объявления {i+1}")
-                        break
-                    
-                    time.sleep(random.uniform(1, 3))
+        except Exception as e:
+            logger.warning(f"Ошибка очистки вкладок: {e}")
+    
+    def _emergency_cleanup(self):
+        """
+        Экстренная очистка при зависании - НЕБЛОКИРУЮЩАЯ версия.
+        Использует subprocess для гарантированного убийства Chrome без зависаний.
+        """
+        logger.warning("🆘 Экстренная очистка драйвера (неблокирующая)...")
         
-        return offers
+        # 1. СНАЧАЛА убиваем ВСЕ Chrome процессы через pkill (самый надежный способ)
+        try:
+            import subprocess
+            # Убиваем все Chrome процессы агрессивно с таймаутом 3 секунды
+            subprocess.run(['pkill', '-9', '-f', 'chromium'], capture_output=True, timeout=3)
+            subprocess.run(['pkill', '-9', '-f', 'chrome'], capture_output=True, timeout=3)
+            subprocess.run(['pkill', '-9', '-f', 'chromedriver'], capture_output=True, timeout=3)
+            logger.info("🔪 Все Chrome процессы принудительно убиты через pkill")
+        except subprocess.TimeoutExpired:
+            logger.warning("⚠️ pkill зависло, пробуем kill -9")
+            try:
+                os.system('killall -9 chromium 2>/dev/null')
+                os.system('killall -9 chrome 2>/dev/null')
+            except:
+                pass
+        except Exception as e:
+            logger.warning(f"⚠️ Ошибка pkill: {e}")
+        
+        # 2. Дополнительно через psutil если доступен
+        try:
+            for proc in psutil.process_iter(['pid', 'name']):
+                try:
+                    name = proc.info['name'].lower() if proc.info['name'] else ''
+                    if 'chrom' in name:
+                        proc.kill()
+                except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+                    continue
+        except:
+            pass
+        
+        # 3. Обнуляем ссылку на драйвер (не пытаемся quit() - он может зависнуть!)
+        try:
+            self.parser.driver = None
+            self.driver = None
+        except:
+            pass
+        
+        # 4. Обновляем circuit breaker
+        self._consecutive_timeouts += 1
+        if self._consecutive_timeouts >= self._max_timeouts_before_fallback:
+            logger.warning(f"⚡ Circuit breaker: {self._consecutive_timeouts} таймаутов, переключаемся на последовательный режим")
+            self._use_sequential_mode = True
+        
+        # 5. Небольшая пауза для освобождения ресурсов
+        time.sleep(2)
+        
+        # 6. Очищаем временные файлы
+        try:
+            self.parser._cleanup_temp_files()
+        except:
+            pass
+        
+        # 7. Создаем НОВЫЙ драйвер
+        try:
+            logger.info("🔄 Создание нового драйвера после экстренной очистки...")
+            self.parser.initialize_driver()
+            self.driver = self.parser.driver
+            self.main_tab = self.driver.current_window_handle
+            logger.info("✅ Экстренная очистка завершена, новый драйвер создан")
+            # Сбрасываем счетчик таймаутов при успешном восстановлении
+            # но оставляем sequential mode если он уже активен
+        except Exception as e:
+            logger.error(f"❌ Не удалось создать новый драйвер: {e}")
+            # Устанавливаем флаг что драйвер мертв и включаем sequential mode
+            self.driver = None
+            self.parser.driver = None
+            self._use_sequential_mode = True
 
     def _process_sequential_fallback(self, urls: List[str], lot_uuid: str, offer_type: str, lot_area: float) -> List[Offer]:
+        """
+        Последовательная обработка с восстановлением драйвера.
+        Используется когда многовкладочный режим зависает.
+        """
         logger.info(f"🔄 Последовательная обработка fallback: {len(urls)} URL")
         
+        # Проверяем/восстанавливаем драйвер
+        if not self.driver:
+            logger.info("🔄 Создаем драйвер для последовательной обработки...")
+            try:
+                self.parser.initialize_driver()
+                self.driver = self.parser.driver
+                self.main_tab = self.driver.current_window_handle
+            except Exception as e:
+                logger.error(f"❌ Не удалось создать драйвер: {e}")
+                return []
+        
         offers = []
+        consecutive_errors = 0
+        max_consecutive_errors = 5
+        start_time = time.time()
+        max_total_time = 300  # Максимум 5 минут на последовательную обработку
+        
         for i, url in enumerate(urls):
+            # Проверяем общий таймаут
+            if time.time() - start_time > max_total_time:
+                logger.warning(f"⏰ Превышен общий таймаут {max_total_time}с, прерываем последовательную обработку")
+                break
+            
+            # Если слишком много ошибок подряд - пересоздаем драйвер
+            if consecutive_errors >= max_consecutive_errors:
+                logger.warning(f"⚠️ {consecutive_errors} ошибок подряд, пересоздаем драйвер...")
+                self._emergency_cleanup()
+                if not self.driver:
+                    logger.error("❌ Драйвер не восстановился, прерываем")
+                    break
+                consecutive_errors = 0
+            
             try:
                 logger.debug(f"📄 Последовательно {i+1}/{len(urls)}: {url}")
                 
-                self.driver.switch_to.window(self.main_tab)
+                # Устанавливаем агрессивно короткие таймауты
+                try:
+                    self.driver.set_page_load_timeout(15)
+                    self.driver.set_script_timeout(10)
+                except:
+                    pass
                 
+                # Проверяем драйвер с таймаутом
+                url_start_time = time.time()
+                try:
+                    self.driver.current_url
+                except:
+                    logger.warning("⚠️ Драйвер не отвечает, пересоздаем...")
+                    self._emergency_cleanup()
+                    if not self.driver:
+                        break
+                    continue
+                
+                # Загружаем страницу
                 self.driver.get(url)
-                time.sleep(random.uniform(1, 2))
+                time.sleep(random.uniform(0.3, 0.6))
+                
+                # Проверяем что не зависли
+                url_elapsed = time.time() - url_start_time
+                if url_elapsed > 20:
+                    logger.warning(f"⚠️ URL {i+1} обрабатывался {url_elapsed:.1f}с, пропускаем")
+                    consecutive_errors += 1
+                    continue
                 
                 page_source = self.driver.page_source
                 offer = self.parser.extract_offer_data(page_source, url, lot_uuid, offer_type, lot_area)
@@ -379,13 +683,26 @@ class TabBasedProcessor:
                 if offer:
                     offers.append(offer)
                     logger.debug(f"✅ Последовательно обработано {i+1}/{len(urls)}")
+                    consecutive_errors = 0  # Сброс счетчика при успехе
                 else:
                     logger.debug(f"❌ Последовательно НЕ обработано {i+1}/{len(urls)}")
                     
+            except TimeoutException:
+                logger.warning(f"⏱️ Таймаут для URL {i+1}, пропускаем")
+                consecutive_errors += 1
+                continue
             except Exception as e:
                 logger.error(f"❌ Ошибка последовательной обработки {i+1}: {e}")
+                consecutive_errors += 1
+                # Проверяем не потеряна ли сессия
+                if self._is_session_lost(str(e)):
+                    logger.warning("⚠️ Сессия потеряна, пересоздаем драйвер...")
+                    self._emergency_cleanup()
+                    if not self.driver:
+                        break
                 continue
         
+        logger.info(f"📊 Последовательная обработка завершена: {len(offers)} из {len(urls)} URL")
         return offers
 
     def _process_simple_batch(self, batch_urls: List[str], lot_uuid: str, offer_type: str, lot_area: float, batch_idx: int) -> List[Offer]:

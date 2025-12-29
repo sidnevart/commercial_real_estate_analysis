@@ -57,6 +57,30 @@ except ImportError:
 
 _yandex_geocoding_cache = {}
 
+# Таймаут на обработку одного лота (в секундах)
+LOT_PROCESSING_TIMEOUT = 300  # 5 минут максимум на один лот
+
+
+async def process_lot_with_timeout(lot: Lot, parser: CianParserV2, max_pages: int = 999, timeout: int = LOT_PROCESSING_TIMEOUT) -> Tuple[List[Offer], List[Offer]]:
+    """Обертка для обработки лота с таймаутом для предотвращения зависаний"""
+    try:
+        result = await asyncio.wait_for(
+            process_lot_with_smart_pagination(lot, parser, max_pages),
+            timeout=timeout
+        )
+        return result
+    except asyncio.TimeoutError:
+        logger.error(f"⏰ ТАЙМАУТ: обработка лота {lot.id} превысила {timeout} секунд")
+        logger.warning(f"🔄 Попытка восстановить парсер после таймаута...")
+        try:
+            parser.refresh_session()
+            logger.info(f"✅ Парсер восстановлен после таймаута")
+        except Exception as e:
+            logger.error(f"❌ Ошибка восстановления парсера: {e}")
+        return [], []
+    except Exception as e:
+        logger.error(f"❌ Ошибка в process_lot_with_timeout для лота {lot.id}: {e}")
+        return [], []
 
 
 async def process_lot_with_smart_pagination(lot: Lot, parser: CianParserV2, max_pages: int = 999) -> Tuple[List[Offer], List[Offer]]:
@@ -654,10 +678,11 @@ async def main_v2(max_pages: int = 2, production_mode: bool = False):
             logger.info(f"{'='*60}")
             
             try:
-                result = await process_lot_with_smart_pagination(lot, cian_parser, max_pages=3)
+                # Используем обертку с таймаутом для предотвращения зависаний
+                result = await process_lot_with_timeout(lot, cian_parser, max_pages=3)
                 
                 if result is None:
-                    logger.error(f"❌ process_lot_with_smart_pagination вернул None для лота {lot.id}")
+                    logger.error(f"❌ process_lot_with_timeout вернул None для лота {lot.id}")
                     sale_offers, rent_offers = [], []
                 else:
                     try:
@@ -754,7 +779,14 @@ async def main_v2(max_pages: int = 2, production_mode: bool = False):
                 processed_lots.append(lot)
                 processed_indices.add(i)
 
-               
+                # Периодическая проверка здоровья парсера каждые 3 лота
+                if (i + 1) % 3 == 0:
+                    try:
+                        cian_parser.driver.current_url
+                        logger.debug(f"✅ Проверка драйвера после лота {i+1}: OK")
+                    except Exception as health_e:
+                        logger.warning(f"⚠️ Драйвер нездоров после лота {i+1}, восстанавливаем...")
+                        cian_parser.refresh_session()
                 
                 if production_mode:
                     dedup_db.mark_processed(lot.id, has_analytics=True)

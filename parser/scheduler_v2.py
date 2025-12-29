@@ -86,19 +86,19 @@ def schedule_daily_runs_v2():
 
 
 def schedule_all():
-    # ВАЖНО: Контейнер работает в UTC! Конвертируем время:
-    # МСК = UTC + 3 часа, значит для запуска в X:XX МСК ставим (X-3):XX UTC
-    # Парсинг: 08:00 UTC = 11:00 МСК (production)
-    # Отправка: 08:10 UTC = 11:10 МСК (production)
+    # ВАЖНО: Сервер работает в Europe/Moscow timezone!
+    # Указываем время напрямую по МСК
+    # Парсинг: 11:00 МСК (production)
+    # Отправка: 11:30 МСК (production) - после завершения парсинга
     
-    PARSE_TIME_UTC = "08:00"  # 11:00 МСК - продакшен
-    SEND_TIME_UTC = "08:10"   # 11:10 МСК - продакшен
+    PARSE_TIME_MSK = "09:00"  # Парсинг в 09:00 МСК (production)
+    SEND_TIME_MSK = "11:00"   # Отправка в 11:00 МСК (production)
     
-    schedule.every().day.at(PARSE_TIME_UTC).do(lambda: asyncio.run(daily_production_run_v2()))
-    logger.info(f"⏰ Запланирован ежедневный запуск main_v2 в {PARSE_TIME_UTC} UTC (11:00 МСК)")
+    schedule.every().day.at(PARSE_TIME_MSK).do(lambda: asyncio.run(daily_production_run_v2()))
+    logger.info(f"⏰ Запланирован ежедневный запуск main_v2 в {PARSE_TIME_MSK} МСК")
     
-    schedule.every().day.at(SEND_TIME_UTC).do(lambda: asyncio.run(bot_service.send_yesterdays_lots()))
-    logger.info(f"⏰ Запланирована ежедневная отправка лотов за вчерашний день в {SEND_TIME_UTC} UTC (11:10 МСК)")
+    schedule.every().day.at(SEND_TIME_MSK).do(lambda: asyncio.run(bot_service.send_yesterdays_lots()))
+    logger.info(f"⏰ Запланирована ежедневная отправка лотов за вчерашний день в {SEND_TIME_MSK} МСК")
     
     while True:
         try:
