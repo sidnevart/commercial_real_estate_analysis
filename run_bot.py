@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """
 Точка входа для запуска Telegram бота
+
+Production режим: бот + планировщик парсинга
+Для локальной разработки используйте: python run_bot_local.py
 """
 import asyncio
 import logging
@@ -12,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from bot.bot_service import bot_service
 from core.config import CONFIG
+from core.feature_flags import feature_flags, is_parser_enabled
 
 logging.basicConfig(
     level=logging.INFO,
@@ -21,6 +25,21 @@ logger = logging.getLogger(__name__)
 
 async def main():
     """Запуск Telegram бота"""
+    
+    # Показываем режим работы
+    logger.info("=" * 50)
+    if feature_flags.local_mode:
+        logger.info("🏠 РЕЖИМ: Локальная разработка")
+    else:
+        logger.info("🚀 РЕЖИМ: Production")
+    logger.info("=" * 50)
+    
+    # Логируем состояние флагов
+    logger.info("📊 Feature Flags:")
+    logger.info(f"   Parser: {'✅' if feature_flags.parser_enabled else '❌'}")
+    logger.info(f"   Scheduler: {'✅' if feature_flags.scheduler_enabled else '❌'}")
+    logger.info(f"   GPT: {'✅' if feature_flags.gpt_enabled else '❌'}")
+    
     # Проверяем наличие токена
     bot_token = CONFIG.get('telegram_bot_token')
     if not bot_token:
@@ -30,8 +49,6 @@ async def main():
         return
     
     logger.info("✅ Токен бота найден в конфигурации")
-    logger.info(f"🤖 Запускаем Telegram бота...")
-    
     logger.info("🤖 Запуск Telegram бота для анализа недвижимости...")
     
     # Фоновый надзиратель за планировщиком (scheduler)
@@ -73,8 +90,14 @@ async def main():
             logger.error("❌ Не удалось инициализировать бота")
             return
         
-        # Запускаем надзиратель за планировщиком в фоне
-        scheduler_task = asyncio.create_task(_scheduler_supervisor())
+        scheduler_task = None
+        
+        # Запускаем планировщик только если включён
+        if feature_flags.scheduler_enabled and is_parser_enabled():
+            scheduler_task = asyncio.create_task(_scheduler_supervisor())
+            logger.info("⏰ Планировщик запущен в фоне")
+        else:
+            logger.info("⏸️ Планировщик отключён (scheduler_enabled=False или parser_enabled=False)")
 
         # Запускаем polling
         bot_task = await bot_service.start_bot_polling()

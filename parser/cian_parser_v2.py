@@ -198,78 +198,72 @@ class CianParserV2:
             os.environ['DISPLAY'] = ':99'  
             os.environ['XVFB_WHD'] = '1920x1080x24'
             
-            opts = uc.ChromeOptions()
-            
             # Проверяем нужен ли headless режим (по умолчанию - да)
             use_headless = os.environ.get('CIAN_HEADLESS', 'true').lower() != 'false'
             if use_headless:
-                opts.add_argument('--headless')
                 os.environ['CHROME_HEADLESS'] = '1'
                 log.info("🖥️ Запуск в headless режиме")
             else:
                 log.info("👁️ Запуск с видимым браузером (для отладки)")
             
-            opts.add_argument('--no-sandbox')
-            opts.add_argument('--disable-dev-shm-usage')
-            opts.add_argument('--disable-gpu')
-            opts.add_argument('--disable-extensions')
-            opts.add_argument('--disable-plugins')
-            # opts.add_argument('--disable-images')  # Оставляем изображения для корректной загрузки
-            # НЕ отключаем JavaScript - он нужен для CIAN!
-            opts.add_argument('--disable-web-security')
-            opts.add_argument('--allow-running-insecure-content')
-            opts.add_argument('--ignore-certificate-errors')
-            opts.add_argument('--ignore-ssl-errors')
-            opts.add_argument('--ignore-certificate-errors-spki-list')
-            opts.add_argument('--disable-background-timer-throttling')
-            opts.add_argument('--disable-renderer-backgrounding')
-            opts.add_argument('--disable-backgrounding-occluded-windows')
-            opts.add_argument('--disable-features=VizDisplayCompositor')
-            opts.add_argument('--disable-ipc-flooding-protection')
-            opts.add_argument('--disable-background-networking')
-            opts.add_argument('--disable-default-apps')
-            opts.add_argument('--disable-sync')
-            opts.add_argument('--disable-component-update')
-            opts.add_argument('--disable-software-rasterizer')
-            opts.add_argument('--disable-dev-tools')
-            opts.add_argument('--no-first-run')
-            opts.add_argument('--no-default-browser-check')
-            opts.add_argument('--disable-logging')
-            opts.add_argument('--disable-log-file')
-            opts.add_argument('--silent')
-            opts.add_argument('--log-level=3')
-            
-            opts.add_argument('--max-old-space-size=2048')
-            opts.add_argument('--memory-pressure-off')
-            opts.add_argument('--disable-background-timer-throttling')
-            opts.add_argument('--disable-renderer-backgrounding')
-            opts.add_argument('--disable-backgrounding-occluded-windows')
-            opts.add_argument('--disable-features=TranslateUI')
-            opts.add_argument('--disable-hang-monitor')
-            opts.add_argument('--disable-client-side-phishing-detection')
-            opts.add_argument('--disable-popup-blocking')
-            opts.add_argument('--disable-prompt-on-repost')
-            opts.add_argument('--disable-domain-reliability')
-            opts.add_argument('--disable-component-extensions-with-background-pages')
-            
-            opts.add_argument("--user-agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-            
-            profile_dir = f'/tmp/chrome_profile_stable_{int(time.time())}_{random.randint(10000, 99999)}'
-            opts.add_argument(f'--user-data-dir={profile_dir}')
-            
-            opts.add_argument('--disable-blink-features=AutomationControlled')
-            opts.add_argument('--disable-features=VizDisplayCompositor')
-            opts.add_argument('--process-per-site')
-            opts.add_argument('--single-process')  
-            opts.add_argument('--no-zygote')
-            opts.add_argument('--disable-features=VizDisplayCompositor')
-            
-            opts.page_load_strategy = 'eager'  
-            
             max_attempts = 3
             for attempt in range(max_attempts):
                 try:
                     log.info(f"🔧 Попытка создания драйвера {attempt + 1}/{max_attempts}...")
+                    
+                    # Создаем НОВЫЙ ChromeOptions для каждой попытки (важно!)
+                    opts = uc.ChromeOptions()
+                    
+                    if use_headless:
+                        opts.add_argument('--headless')
+                    
+                    opts.add_argument('--no-sandbox')
+                    opts.add_argument('--disable-dev-shm-usage')
+                    opts.add_argument('--disable-gpu')
+                    opts.add_argument('--disable-extensions')
+                    opts.add_argument('--disable-plugins')
+                    opts.add_argument('--disable-web-security')
+                    opts.add_argument('--allow-running-insecure-content')
+                    opts.add_argument('--ignore-certificate-errors')
+                    opts.add_argument('--ignore-ssl-errors')
+                    opts.add_argument('--ignore-certificate-errors-spki-list')
+                    opts.add_argument('--disable-background-timer-throttling')
+                    opts.add_argument('--disable-renderer-backgrounding')
+                    opts.add_argument('--disable-backgrounding-occluded-windows')
+                    opts.add_argument('--disable-features=VizDisplayCompositor')
+                    opts.add_argument('--disable-ipc-flooding-protection')
+                    opts.add_argument('--disable-background-networking')
+                    opts.add_argument('--disable-default-apps')
+                    opts.add_argument('--disable-sync')
+                    opts.add_argument('--disable-component-update')
+                    opts.add_argument('--disable-software-rasterizer')
+                    opts.add_argument('--disable-dev-tools')
+                    opts.add_argument('--no-first-run')
+                    opts.add_argument('--no-default-browser-check')
+                    opts.add_argument('--disable-logging')
+                    opts.add_argument('--disable-log-file')
+                    opts.add_argument('--silent')
+                    opts.add_argument('--log-level=3')
+                    opts.add_argument('--max-old-space-size=2048')
+                    opts.add_argument('--memory-pressure-off')
+                    opts.add_argument('--disable-features=TranslateUI')
+                    opts.add_argument('--disable-hang-monitor')
+                    opts.add_argument('--disable-client-side-phishing-detection')
+                    opts.add_argument('--disable-popup-blocking')
+                    opts.add_argument('--disable-prompt-on-repost')
+                    opts.add_argument('--disable-domain-reliability')
+                    opts.add_argument('--disable-component-extensions-with-background-pages')
+                    opts.add_argument("--user-agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+                    
+                    profile_dir = f'/tmp/chrome_profile_stable_{int(time.time())}_{random.randint(10000, 99999)}'
+                    opts.add_argument(f'--user-data-dir={profile_dir}')
+                    
+                    opts.add_argument('--disable-blink-features=AutomationControlled')
+                    opts.add_argument('--process-per-site')
+                    opts.add_argument('--single-process')
+                    opts.add_argument('--no-zygote')
+                    
+                    opts.page_load_strategy = 'eager'
                     
                     self.driver = uc.Chrome(
                         options=opts,

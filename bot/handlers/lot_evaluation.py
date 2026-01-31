@@ -1,0 +1,865 @@
+"""
+Сценарий 2: Оценка лота
+
+Пошаговый диалог:
+1. Ввод адреса / ссылки
+2. Подтверждение геометки
+3. Выбор сегмента
+4. Ввод площади
+5. Ввод цены
+6. Выбор типа сделки
+7. Выбор базы сравнения
+8. Настройка KPI (опционально)
+9. Вывод вердикта
+"""
+
+import logging
+from typing import Dict, Any
+from aiogram import Router, types, F
+from aiogram.filters import Command, StateFilter
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardRemove
+
+from core.geocoder import geocode_address
+from core.market_analyzer import Segment, DealType
+from core.lot_evaluator import (
+    LotEvaluationInput,
+    LotEvaluationResult,
+    KPIThresholds,
+    Verdict,
+    evaluate_lot
+)
+
+logger = logging.getLogger(__name__)
+
+evaluation_router = Router(name="lot_evaluation")
+
+# Кэш для хранения последних результатов оценки (user_id -> result_data)
+_evaluation_cache: Dict[int, Dict[str, Any]] = {}
+
+
+class LotEvaluationStates(StatesGroup):
+    """Состояния для сценария оценки лота"""
+    waiting_for_address = State()
+    confirming_location = State()
+    selecting_segment = State()
+    entering_area = State()
+    entering_price = State()
+    selecting_deal_type = State()
+    selecting_comparison_mode = State()
+    configuring_custom_params = State()
+    selecting_kpi_mode = State()
+    entering_custom_yield = State()
+    entering_custom_capitalization = State()
+    processing = State()
+
+
+# Клавиатуры
+
+def get_segment_keyboard() -> InlineKeyboardMarkup:
+    """Клавиатура выбора сегмента"""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="🏢 Офис", callback_data="eval_seg_office"),
+            InlineKeyboardButton(text="🏪 Стрит-ритейл", callback_data="eval_seg_retail")
+        ],
+        [
+            InlineKeyboardButton(text="🏛️ ОСЗ / здание", callback_data="eval_seg_building"),
+            InlineKeyboardButton(text="📦 Склад", callback_data="eval_seg_warehouse")
+        ],
+        [
+            InlineKeyboardButton(text="🏭 Производство", callback_data="eval_seg_industrial"),
+            InlineKeyboardButton(text="🌍 Земля", callback_data="eval_seg_land")
+        ],
+        [
+            InlineKeyboardButton(text="❓ Другое", callback_data="eval_seg_other")
+        ],
+        [
+            InlineKeyboardButton(text="❌ Отмена", callback_data="eval_cancel")
+        ]
+    ])
+
+
+def get_deal_type_keyboard() -> InlineKeyboardMarkup:
+    """Клавиатура выбора типа сделки"""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="🏷️ Аренда", callback_data="eval_deal_rent"),
+            InlineKeyboardButton(text="💰 Покупка", callback_data="eval_deal_sale")
+        ],
+        [
+            InlineKeyboardButton(text="⬅️ Назад", callback_data="eval_back_price"),
+            InlineKeyboardButton(text="❌ Отмена", callback_data="eval_cancel")
+        ]
+    ])
+
+
+def get_confirm_address_keyboard() -> InlineKeyboardMarkup:
+    """Клавиатура подтверждения адреса"""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="✅ Да, верно", callback_data="eval_address_confirm"),
+            InlineKeyboardButton(text="❌ Нет", callback_data="eval_address_reject")
+        ]
+    ])
+
+
+def get_comparison_mode_keyboard() -> InlineKeyboardMarkup:
+    """Клавиатура выбора базы сравнения"""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="🤖 Автоматическая", callback_data="eval_compare_auto"),
+        ],
+        [
+            InlineKeyboardButton(text="⚙️ Кастомная", callback_data="eval_compare_custom"),
+        ],
+        [
+            InlineKeyboardButton(text="⬅️ Назад", callback_data="eval_back_deal"),
+            InlineKeyboardButton(text="❌ Отмена", callback_data="eval_cancel")
+        ]
+    ])
+
+
+def get_kpi_mode_keyboard(kpi: KPIThresholds) -> InlineKeyboardMarkup:
+    """Клавиатура настройки KPI"""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(
+                text=f"✅ Использовать (доход. {kpi.min_yield_percent}%, капит. {kpi.min_capitalization_percent}%)", 
+                callback_data="eval_kpi_default"
+            ),
+        ],
+        [
+            InlineKeyboardButton(text="⚙️ Изменить пороги", callback_data="eval_kpi_custom"),
+        ],
+        [
+            InlineKeyboardButton(text="⬅️ Назад", callback_data="eval_back_compare"),
+            InlineKeyboardButton(text="❌ Отмена", callback_data="eval_cancel")
+        ]
+    ])
+
+
+def get_result_keyboard(show_breakdown: bool = True) -> InlineKeyboardMarkup:
+    """Клавиатура после результата"""
+    buttons = []
+    
+    if show_breakdown:
+        buttons.append([
+            InlineKeyboardButton(text="📊 Показать расчёты", callback_data="eval_show_breakdown")
+        ])
+    
+    buttons.append([
+        InlineKeyboardButton(text="🔄 Новая оценка", callback_data="eval_new"),
+        InlineKeyboardButton(text="📈 Анализ рынка", callback_data="market_new")
+    ])
+    
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+def get_breakdown_keyboard() -> InlineKeyboardMarkup:
+    """Клавиатура после показа расчётов"""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="⬅️ К результату", callback_data="eval_back_to_result")
+        ],
+        [
+            InlineKeyboardButton(text="🔄 Новая оценка", callback_data="eval_new"),
+            InlineKeyboardButton(text="📈 Анализ рынка", callback_data="market_new")
+        ]
+    ])
+
+
+# Хэндлеры
+
+@evaluation_router.message(Command("evaluate"))
+async def cmd_evaluate(message: types.Message, state: FSMContext):
+    """Начало сценария оценки лота"""
+    await state.clear()
+    
+    text = (
+        "🎯 <b>Оценка лота</b>\n\n"
+        "Введите данные объекта для оценки:\n\n"
+        "• Адрес объекта, или\n"
+        "• Ссылку на CIAN, или\n"
+        "• ID лота с torgi.gov.ru\n\n"
+        "<b>Примеры:</b>\n"
+        "• Москва, Ленинский пр-т 42\n"
+        "• https://cian.ru/sale/commercial/123456\n\n"
+        "Для отмены введите /cancel"
+    )
+    
+    await message.answer(text)
+    await state.set_state(LotEvaluationStates.waiting_for_address)
+
+
+@evaluation_router.callback_query(F.data == "start_evaluation")
+async def start_evaluation_from_callback(callback: types.CallbackQuery, state: FSMContext):
+    """Начало оценки через callback (из результата анализа рынка)"""
+    await callback.answer()
+    await state.clear()
+    
+    text = (
+        "🎯 <b>Оценка лота</b>\n\n"
+        "Введите адрес объекта для оценки:"
+    )
+    
+    await callback.message.edit_text(text)
+    await state.set_state(LotEvaluationStates.waiting_for_address)
+
+
+@evaluation_router.message(Command("cancel"), StateFilter(LotEvaluationStates))
+async def cmd_cancel(message: types.Message, state: FSMContext):
+    """Отмена сценария"""
+    await state.clear()
+    await message.answer(
+        "❌ Операция отменена.\n\n"
+        "Доступные команды:\n"
+        "• /market — анализ рынка\n"
+        "• /evaluate — оценка лота\n"
+        "• /help — справка",
+        reply_markup=ReplyKeyboardRemove()
+    )
+
+
+@evaluation_router.message(LotEvaluationStates.waiting_for_address)
+async def handle_address_input(message: types.Message, state: FSMContext):
+    """Обработка ввода адреса"""
+    text_input = message.text.strip()
+    
+    # Проверка на ссылку CIAN
+    if 'cian.ru' in text_input.lower():
+        # TODO: Парсинг ссылки CIAN
+        await message.answer(
+            "⚠️ Парсинг ссылок CIAN пока не поддерживается.\n"
+            "Введите адрес объекта вручную."
+        )
+        return
+    
+    if len(text_input) < 5:
+        await message.answer(
+            "⚠️ Адрес слишком короткий. Введите полный адрес."
+        )
+        return
+    
+    # Показываем процесс
+    processing_msg = await message.answer("🔍 Определяю координаты...")
+    
+    # Геокодируем
+    result = await geocode_address(text_input)
+    
+    if not result.success:
+        await processing_msg.edit_text(
+            "❌ <b>Адрес не найден</b>\n\n"
+            "Попробуйте ввести адрес заново с указанием города."
+        )
+        return
+    
+    # Сохраняем данные
+    await state.update_data(
+        original_address=text_input,
+        normalized_address=result.normalized_address,
+        latitude=result.latitude,
+        longitude=result.longitude,
+        district=result.district,
+        city=result.city
+    )
+    
+    # Отправляем геометку
+    await processing_msg.delete()
+    
+    await message.answer_location(
+        latitude=result.latitude,
+        longitude=result.longitude
+    )
+    
+    await message.answer(
+        f"📍 <b>Найден адрес:</b>\n"
+        f"{result.normalized_address}\n\n"
+        f"Это верный адрес?",
+        reply_markup=get_confirm_address_keyboard()
+    )
+    
+    await state.set_state(LotEvaluationStates.confirming_location)
+
+
+@evaluation_router.callback_query(F.data == "eval_address_confirm", LotEvaluationStates.confirming_location)
+async def handle_address_confirm(callback: types.CallbackQuery, state: FSMContext):
+    """Подтверждение адреса"""
+    await callback.answer()
+    
+    await callback.message.edit_text(
+        "✅ Адрес подтверждён!\n\n"
+        "🏢 <b>Выберите сегмент недвижимости:</b>",
+        reply_markup=get_segment_keyboard()
+    )
+    
+    await state.set_state(LotEvaluationStates.selecting_segment)
+
+
+@evaluation_router.callback_query(F.data == "eval_address_reject", LotEvaluationStates.confirming_location)
+async def handle_address_reject(callback: types.CallbackQuery, state: FSMContext):
+    """Отклонение адреса"""
+    await callback.answer()
+    
+    await callback.message.edit_text("📍 Введите адрес заново:")
+    await state.set_state(LotEvaluationStates.waiting_for_address)
+
+
+@evaluation_router.callback_query(F.data.startswith("eval_seg_"), LotEvaluationStates.selecting_segment)
+async def handle_segment_selection(callback: types.CallbackQuery, state: FSMContext):
+    """Выбор сегмента"""
+    await callback.answer()
+    
+    segment_map = {
+        "eval_seg_office": Segment.OFFICE,
+        "eval_seg_retail": Segment.RETAIL,
+        "eval_seg_building": Segment.BUILDING,
+        "eval_seg_warehouse": Segment.WAREHOUSE,
+        "eval_seg_industrial": Segment.INDUSTRIAL,
+        "eval_seg_land": Segment.LAND,
+        "eval_seg_other": Segment.OTHER,
+    }
+    
+    segment = segment_map.get(callback.data, Segment.OTHER)
+    await state.update_data(segment=segment.value)
+    
+    await callback.message.edit_text(
+        f"✅ Сегмент: <b>{segment.value}</b>\n\n"
+        f"📐 <b>Введите площадь объекта в м²:</b>\n\n"
+        f"Примеры: 150, 500.5, 1200"
+    )
+    
+    await state.set_state(LotEvaluationStates.entering_area)
+
+
+@evaluation_router.message(LotEvaluationStates.entering_area)
+async def handle_area_input(message: types.Message, state: FSMContext):
+    """Обработка ввода площади"""
+    text = message.text.strip().replace(',', '.').replace(' ', '')
+    
+    try:
+        area = float(text)
+        if area <= 0 or area > 100000:
+            raise ValueError()
+    except ValueError:
+        await message.answer("⚠️ Некорректное значение. Введите число от 1 до 100000.")
+        return
+    
+    await state.update_data(area=area)
+    
+    await message.answer(
+        f"✅ Площадь: <b>{area:,.0f} м²</b>\n\n"
+        f"💵 <b>Введите цену объекта в рублях:</b>\n\n"
+        f"Примеры: 15000000, 25 500 000, 8.5 млн"
+    )
+    
+    await state.set_state(LotEvaluationStates.entering_price)
+
+
+@evaluation_router.message(LotEvaluationStates.entering_price)
+async def handle_price_input(message: types.Message, state: FSMContext):
+    """Обработка ввода цены"""
+    text = message.text.strip().lower()
+    
+    # Парсинг разных форматов
+    text = text.replace(' ', '').replace(',', '.')
+    
+    # Обработка "млн"
+    if 'млн' in text:
+        text = text.replace('млн', '')
+        try:
+            price = float(text) * 1_000_000
+        except ValueError:
+            price = None
+    elif 'тыс' in text:
+        text = text.replace('тыс', '')
+        try:
+            price = float(text) * 1_000
+        except ValueError:
+            price = None
+    else:
+        try:
+            price = float(text)
+        except ValueError:
+            price = None
+    
+    if price is None or price <= 0 or price > 100_000_000_000:
+        await message.answer(
+            "⚠️ Некорректная цена. Введите число.\n\n"
+            "Примеры: 15000000, 25 500 000, 8.5 млн"
+        )
+        return
+    
+    await state.update_data(price=price)
+    
+    await message.answer(
+        f"✅ Цена: <b>{price:,.0f} ₽</b>\n\n"
+        f"💼 <b>Выберите тип сделки:</b>",
+        reply_markup=get_deal_type_keyboard()
+    )
+    
+    await state.set_state(LotEvaluationStates.selecting_deal_type)
+
+
+@evaluation_router.callback_query(F.data == "eval_back_price", LotEvaluationStates.selecting_deal_type)
+async def handle_back_to_price(callback: types.CallbackQuery, state: FSMContext):
+    """Назад к вводу цены"""
+    await callback.answer()
+    
+    await callback.message.edit_text(
+        "💵 <b>Введите цену объекта в рублях:</b>\n\n"
+        "Примеры: 15000000, 25 500 000, 8.5 млн"
+    )
+    
+    await state.set_state(LotEvaluationStates.entering_price)
+
+
+@evaluation_router.callback_query(F.data.startswith("eval_deal_"), LotEvaluationStates.selecting_deal_type)
+async def handle_deal_type_selection(callback: types.CallbackQuery, state: FSMContext):
+    """Выбор типа сделки"""
+    await callback.answer()
+    
+    deal_type = DealType.RENT if callback.data == "eval_deal_rent" else DealType.SALE
+    await state.update_data(deal_type=deal_type.value)
+    
+    await callback.message.edit_text(
+        f"✅ Тип сделки: <b>{deal_type.value}</b>\n\n"
+        f"📊 <b>Выберите базу для сравнения:</b>\n\n"
+        f"🤖 <b>Автоматическая</b> — система подберёт аналоги\n"
+        f"⚙️ <b>Кастомная</b> — настроить параметры вручную",
+        reply_markup=get_comparison_mode_keyboard()
+    )
+    
+    await state.set_state(LotEvaluationStates.selecting_comparison_mode)
+
+
+@evaluation_router.callback_query(F.data == "eval_back_deal", LotEvaluationStates.selecting_comparison_mode)
+async def handle_back_to_deal(callback: types.CallbackQuery, state: FSMContext):
+    """Назад к выбору типа сделки"""
+    await callback.answer()
+    
+    await callback.message.edit_text(
+        "💼 <b>Выберите тип сделки:</b>",
+        reply_markup=get_deal_type_keyboard()
+    )
+    
+    await state.set_state(LotEvaluationStates.selecting_deal_type)
+
+
+@evaluation_router.callback_query(F.data == "eval_compare_auto", LotEvaluationStates.selecting_comparison_mode)
+async def handle_auto_comparison(callback: types.CallbackQuery, state: FSMContext):
+    """Автоматическая база сравнения"""
+    await callback.answer()
+    
+    # Загружаем дефолтные KPI
+    kpi = KPIThresholds.from_config()
+    await state.update_data(kpi=kpi.to_dict())
+    
+    await callback.message.edit_text(
+        f"📈 <b>Пороговые значения KPI:</b>\n\n"
+        f"• Мин. доходность: {kpi.min_yield_percent}%\n"
+        f"• Мин. капитализация: {kpi.min_capitalization_percent}%\n"
+        f"• Макс. срок окупаемости: {kpi.max_payback_years} лет\n\n"
+        f"Использовать эти значения или изменить?",
+        reply_markup=get_kpi_mode_keyboard(kpi)
+    )
+    
+    await state.set_state(LotEvaluationStates.selecting_kpi_mode)
+
+
+@evaluation_router.callback_query(F.data == "eval_compare_custom", LotEvaluationStates.selecting_comparison_mode)
+async def handle_custom_comparison(callback: types.CallbackQuery, state: FSMContext):
+    """Кастомная база сравнения - TODO"""
+    await callback.answer()
+    
+    # Пока переходим к KPI (кастомные параметры сравнения в MVP не реализованы)
+    kpi = KPIThresholds.from_config()
+    await state.update_data(kpi=kpi.to_dict())
+    
+    await callback.message.edit_text(
+        f"⚙️ <i>Кастомные параметры сравнения будут доступны в следующей версии.</i>\n\n"
+        f"📈 <b>Пороговые значения KPI:</b>\n\n"
+        f"• Мин. доходность: {kpi.min_yield_percent}%\n"
+        f"• Мин. капитализация: {kpi.min_capitalization_percent}%\n\n"
+        f"Использовать эти значения или изменить?",
+        reply_markup=get_kpi_mode_keyboard(kpi)
+    )
+    
+    await state.set_state(LotEvaluationStates.selecting_kpi_mode)
+
+
+@evaluation_router.callback_query(F.data == "eval_back_compare", LotEvaluationStates.selecting_kpi_mode)
+async def handle_back_to_compare(callback: types.CallbackQuery, state: FSMContext):
+    """Назад к выбору базы сравнения"""
+    await callback.answer()
+    
+    await callback.message.edit_text(
+        "📊 <b>Выберите базу для сравнения:</b>",
+        reply_markup=get_comparison_mode_keyboard()
+    )
+    
+    await state.set_state(LotEvaluationStates.selecting_comparison_mode)
+
+
+@evaluation_router.callback_query(F.data == "eval_kpi_default", LotEvaluationStates.selecting_kpi_mode)
+async def handle_kpi_default(callback: types.CallbackQuery, state: FSMContext):
+    """Использование дефолтных KPI - запуск оценки"""
+    await callback.answer("⏳ Оцениваю объект...")
+    await run_evaluation(callback, state)
+
+
+@evaluation_router.callback_query(F.data == "eval_kpi_custom", LotEvaluationStates.selecting_kpi_mode)
+async def handle_kpi_custom(callback: types.CallbackQuery, state: FSMContext):
+    """Кастомные KPI"""
+    await callback.answer()
+    
+    await callback.message.edit_text(
+        "📈 <b>Настройка KPI</b>\n\n"
+        "Введите минимальную доходность (%):\n\n"
+        "Пример: 15"
+    )
+    
+    await state.set_state(LotEvaluationStates.entering_custom_yield)
+
+
+@evaluation_router.message(LotEvaluationStates.entering_custom_yield)
+async def handle_custom_yield_input(message: types.Message, state: FSMContext):
+    """Ввод кастомной доходности"""
+    try:
+        yield_val = float(message.text.strip().replace(',', '.').replace('%', ''))
+        if yield_val < 0 or yield_val > 100:
+            raise ValueError()
+    except ValueError:
+        await message.answer("⚠️ Введите число от 0 до 100.")
+        return
+    
+    data = await state.get_data()
+    kpi = data.get('kpi', {})
+    kpi['min_yield_percent'] = yield_val
+    await state.update_data(kpi=kpi)
+    
+    await message.answer(
+        f"✅ Мин. доходность: <b>{yield_val}%</b>\n\n"
+        f"Введите минимальную капитализацию (%):\n\n"
+        f"Пример: 10"
+    )
+    
+    await state.set_state(LotEvaluationStates.entering_custom_capitalization)
+
+
+@evaluation_router.message(LotEvaluationStates.entering_custom_capitalization)
+async def handle_custom_cap_input(message: types.Message, state: FSMContext):
+    """Ввод кастомной капитализации и запуск оценки"""
+    try:
+        cap_val = float(message.text.strip().replace(',', '.').replace('%', ''))
+        if cap_val < -100 or cap_val > 100:
+            raise ValueError()
+    except ValueError:
+        await message.answer("⚠️ Введите число от -100 до 100.")
+        return
+    
+    data = await state.get_data()
+    kpi = data.get('kpi', {})
+    kpi['min_capitalization_percent'] = cap_val
+    await state.update_data(kpi=kpi)
+    
+    processing_msg = await message.answer(
+        f"✅ Мин. капитализация: <b>{cap_val}%</b>\n\n"
+        f"⏳ Оцениваю объект..."
+    )
+    
+    # Создаём fake callback для запуска оценки
+    await run_evaluation_from_message(message, state, processing_msg)
+
+
+async def run_evaluation(callback: types.CallbackQuery, state: FSMContext):
+    """Запуск оценки лота"""
+    data = await state.get_data()
+    user_id = callback.from_user.id
+    
+    await callback.message.edit_text(
+        f"⏳ <b>Оцениваю объект...</b>\n\n"
+        f"📍 {data.get('normalized_address', '')}\n"
+        f"🏢 {data.get('segment', '')}\n"
+        f"📐 {data.get('area', 0):,.0f} м²\n"
+        f"💵 {data.get('price', 0):,.0f} ₽"
+    )
+    
+    await state.set_state(LotEvaluationStates.processing)
+    
+    try:
+        # Собираем KPI
+        kpi_data = data.get('kpi', {})
+        kpi = KPIThresholds(
+            min_yield_percent=kpi_data.get('min_yield_percent', 10),
+            min_capitalization_percent=kpi_data.get('min_capitalization_percent', 10),
+        )
+        
+        # Создаём input
+        input_data = LotEvaluationInput(
+            address=data.get('original_address', ''),
+            normalized_address=data.get('normalized_address', ''),
+            latitude=data.get('latitude', 0),
+            longitude=data.get('longitude', 0),
+            segment=Segment.from_string(data.get('segment', 'Другое')),
+            area=data.get('area', 0),
+            price=data.get('price', 0),
+            deal_type=DealType.from_string(data.get('deal_type', 'Покупка')),
+            district=data.get('district', ''),
+            kpi_thresholds=kpi,
+        )
+        
+        result = await evaluate_lot(input_data)
+        
+        if result.success:
+            response = format_evaluation_result(result)
+            
+            # Кэшируем результат и KPI для показа расчётов
+            _evaluation_cache[user_id] = {
+                'result': result,
+                'kpi': kpi,
+                'formatted_response': response
+            }
+            
+            await callback.message.edit_text(
+                response,
+                reply_markup=get_result_keyboard()
+            )
+        else:
+            await callback.message.edit_text(
+                f"❌ <b>Оценка не удалась</b>\n\n"
+                f"{result.error_message}",
+                reply_markup=get_result_keyboard(show_breakdown=False)
+            )
+    
+    except Exception as e:
+        logger.error(f"Evaluation error: {e}")
+        import traceback
+        logger.error(traceback.format_exc())
+        await callback.message.edit_text(
+            "❌ <b>Ошибка оценки</b>\n\n"
+            "Произошла внутренняя ошибка. Попробуйте позже.",
+            reply_markup=get_result_keyboard(show_breakdown=False)
+        )
+    
+    finally:
+        await state.clear()
+
+
+async def run_evaluation_from_message(message: types.Message, state: FSMContext, processing_msg: types.Message):
+    """Запуск оценки лота (из сообщения, а не callback)"""
+    data = await state.get_data()
+    user_id = message.from_user.id
+    
+    await state.set_state(LotEvaluationStates.processing)
+    
+    try:
+        kpi_data = data.get('kpi', {})
+        kpi = KPIThresholds(
+            min_yield_percent=kpi_data.get('min_yield_percent', 10),
+            min_capitalization_percent=kpi_data.get('min_capitalization_percent', 10),
+        )
+        
+        input_data = LotEvaluationInput(
+            address=data.get('original_address', ''),
+            normalized_address=data.get('normalized_address', ''),
+            latitude=data.get('latitude', 0),
+            longitude=data.get('longitude', 0),
+            segment=Segment.from_string(data.get('segment', 'Другое')),
+            area=data.get('area', 0),
+            price=data.get('price', 0),
+            deal_type=DealType.from_string(data.get('deal_type', 'Покупка')),
+            district=data.get('district', ''),
+            kpi_thresholds=kpi,
+        )
+        
+        result = await evaluate_lot(input_data)
+        
+        if result.success:
+            response = format_evaluation_result(result)
+            
+            # Кэшируем результат для показа расчётов
+            _evaluation_cache[user_id] = {
+                'result': result,
+                'kpi': kpi,
+                'formatted_response': response
+            }
+            
+            await processing_msg.edit_text(
+                response,
+                reply_markup=get_result_keyboard()
+            )
+        else:
+            await processing_msg.edit_text(
+                f"❌ <b>Оценка не удалась</b>\n\n{result.error_message}",
+                reply_markup=get_result_keyboard(show_breakdown=False)
+            )
+    
+    except Exception as e:
+        logger.error(f"Evaluation error: {e}")
+        await processing_msg.edit_text(
+            "❌ <b>Ошибка оценки</b>\n\nПроизошла ошибка. Попробуйте позже.",
+            reply_markup=get_result_keyboard(show_breakdown=False)
+        )
+    
+    finally:
+        await state.clear()
+
+
+@evaluation_router.callback_query(F.data == "eval_new")
+async def handle_new_evaluation(callback: types.CallbackQuery, state: FSMContext):
+    """Новая оценка"""
+    await callback.answer()
+    await state.clear()
+    
+    # Очищаем кэш для этого пользователя
+    user_id = callback.from_user.id
+    if user_id in _evaluation_cache:
+        del _evaluation_cache[user_id]
+    
+    await callback.message.edit_text(
+        "🎯 <b>Оценка лота</b>\n\n"
+        "Введите адрес объекта для оценки:"
+    )
+    
+    await state.set_state(LotEvaluationStates.waiting_for_address)
+
+
+@evaluation_router.callback_query(F.data == "eval_show_breakdown")
+async def handle_show_breakdown(callback: types.CallbackQuery):
+    """Показать детальный расчёт"""
+    await callback.answer()
+    
+    user_id = callback.from_user.id
+    cached = _evaluation_cache.get(user_id)
+    
+    if not cached:
+        await callback.answer("⚠️ Данные не найдены. Выполните оценку заново.", show_alert=True)
+        return
+    
+    result: LotEvaluationResult = cached['result']
+    kpi: KPIThresholds = cached['kpi']
+    
+    # Генерируем детальный расчёт
+    breakdown = result.generate_calculation_breakdown(kpi)
+    
+    await callback.message.edit_text(
+        breakdown,
+        reply_markup=get_breakdown_keyboard()
+    )
+
+
+@evaluation_router.callback_query(F.data == "eval_back_to_result")
+async def handle_back_to_result(callback: types.CallbackQuery):
+    """Вернуться к результату оценки"""
+    await callback.answer()
+    
+    user_id = callback.from_user.id
+    cached = _evaluation_cache.get(user_id)
+    
+    if not cached:
+        await callback.answer("⚠️ Данные не найдены. Выполните оценку заново.", show_alert=True)
+        return
+    
+    response = cached['formatted_response']
+    
+    await callback.message.edit_text(
+        response,
+        reply_markup=get_result_keyboard()
+    )
+
+
+@evaluation_router.callback_query(F.data == "eval_cancel")
+async def handle_cancel_callback(callback: types.CallbackQuery, state: FSMContext):
+    """Отмена через callback"""
+    await callback.answer()
+    await state.clear()
+    
+    await callback.message.edit_text(
+        "❌ Операция отменена.\n\n"
+        "Доступные команды:\n"
+        "• /market — анализ рынка\n"
+        "• /evaluate — оценка лота\n"
+        "• /help — справка"
+    )
+
+
+def format_evaluation_result(result: LotEvaluationResult) -> str:
+    """Форматирование результата оценки"""
+    
+    # Эмодзи вердикта
+    if result.verdict == Verdict.PROFITABLE:
+        verdict_emoji = "✅"
+        verdict_color = "ВЫГОДНО"
+    elif result.verdict == Verdict.NEEDS_REVIEW:
+        verdict_emoji = "⚠️"
+        verdict_color = "ТРЕБУЕТ АНАЛИЗА"
+    else:
+        verdict_emoji = "❌"
+        verdict_color = "НЕ ВЫГОДНО"
+    
+    text = (
+        f"🎯 <b>ОЦЕНКА ЛОТА</b>\n\n"
+        f"📍 <b>Адрес:</b> {result.address}\n"
+        f"🏗️ <b>Сегмент:</b> {result.segment}\n"
+        f"📐 <b>Площадь:</b> {result.area:,.0f} м²\n"
+        f"💵 <b>Цена:</b> {result.price:,.0f} ₽\n\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━\n\n"
+        f"📊 <b>СРАВНЕНИЕ С РЫНКОМ</b>\n\n"
+        f"• Ваша цена за м²: {result.price_per_sqm:,.0f} ₽\n"
+        f"• Рыночная цена за м²: {result.market_price_per_sqm:,.0f} ₽\n"
+    )
+    
+    # Отклонение с эмодзи
+    if result.market_deviation_percent < 0:
+        text += f"• Отклонение от рынка: 📉 <b>{result.market_deviation_percent:.1f}%</b> (ниже рынка!)\n"
+    else:
+        text += f"• Отклонение от рынка: 📈 {result.market_deviation_percent:+.1f}%\n"
+    
+    text += "\n━━━━━━━━━━━━━━━━━━━━━━\n\n"
+    
+    # Инвестиционные показатели (для покупки)
+    if result.deal_type == "Покупка":
+        text += "💰 <b>ИНВЕСТИЦИОННЫЕ ПОКАЗАТЕЛИ</b>\n\n"
+        
+        if result.gap_yearly > 0:
+            text += f"• ГАП (годовой): {result.gap_yearly:,.0f} ₽\n"
+        
+        yield_emoji = "✅" if result.annual_yield_percent >= 10 else "❌"
+        text += f"• Доходность: {yield_emoji} <b>{result.annual_yield_percent:.1f}%</b>\n"
+        
+        if result.payback_years > 0:
+            payback_emoji = "✅" if result.payback_years <= 15 else "❌"
+            text += f"• Срок окупаемости: {payback_emoji} {result.payback_years:.1f} лет\n"
+        
+        cap_emoji = "✅" if result.capitalization_percent >= 10 else "❌"
+        text += f"• Капитализация: {cap_emoji} {result.capitalization_rub:,.0f} ₽ (<b>{result.capitalization_percent:.1f}%</b>)\n"
+        
+        text += "\n━━━━━━━━━━━━━━━━━━━━━━\n\n"
+    
+    # Вердикт
+    text += f"🧠 <b>ВЕРДИКТ:</b> {verdict_emoji} <b>{verdict_color}</b>\n\n"
+    
+    text += "━━━━━━━━━━━━━━━━━━━━━━\n\n"
+    
+    # Объяснение
+    text += f"💡 <b>ОБОСНОВАНИЕ</b>\n\n{result.explanation}\n"
+    
+    # Цена отсечения (если есть)
+    if result.cutoff_price > 0 and result.deal_type == "Покупка":
+        text += "\n━━━━━━━━━━━━━━━━━━━━━━\n\n"
+        text += f"🎯 <b>ЦЕНА ОТСЕЧЕНИЯ</b>\n\n"
+        text += f"Макс. цена для прохождения KPI: <b>{result.cutoff_price:,.0f} ₽</b>\n"
+        
+        if result.savings_potential > 0:
+            text += f"Потенциальная экономия: {result.savings_potential:,.0f} ₽"
+    
+    # Мнение ИИ (экранируем HTML)
+    if result.ai_opinion:
+        import html
+        safe_opinion = html.escape(result.ai_opinion)
+        text += "\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n"
+        text += f"💬 <b>МНЕНИЕ ИИ</b>\n\n{safe_opinion}"
+    
+    return text

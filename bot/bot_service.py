@@ -44,6 +44,13 @@ class BotService:
 
     async def send_yesterdays_lots(self):
         """Отправляет все лоты за вчерашний день в Telegram"""
+        from core.feature_flags import feature_flags
+        
+        # Проверяем, включены ли уведомления
+        if not feature_flags.notifications_enabled:
+            logger.info("🔕 Рассылка лотов отключена через админ-панель")
+            return
+        
         yesterday = (datetime.now() - timedelta(days=1)).strftime('%d.%m.%Y')
         lots = find_lots_by_date(yesterday)
         logger.info(f"📊 Найдено {len(lots)} лотов за {yesterday} для отправки")
@@ -53,6 +60,12 @@ class BotService:
 
     async def send_todays_lots(self):
         """Отправляет все лоты за сегодняшний день в Telegram"""
+        from core.feature_flags import feature_flags
+        
+        if not feature_flags.notifications_enabled:
+            logger.info("🔕 Рассылка лотов отключена через админ-панель")
+            return
+        
         today = datetime.now().strftime('%d.%m.%Y')
         lots = find_lots_by_date(today)
         logger.info(f"📊 Найдено {len(lots)} лотов за {today} для отправки")

@@ -20,6 +20,28 @@ from core.deduplication_db import dedup_db
 
 MOSCOW_TZ = pytz.timezone('Europe/Moscow')
 
+# Глобальный event loop для scheduler
+_loop = None
+
+def get_or_create_event_loop():
+    """Получаем или создаем event loop (один на всё время работы scheduler)"""
+    global _loop
+    try:
+        loop = asyncio.get_running_loop()
+        return loop
+    except RuntimeError:
+        pass
+    
+    if _loop is None or _loop.is_closed():
+        _loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(_loop)
+    return _loop
+
+def run_async(coro):
+    """Запускаем async функцию в общем event loop (не закрывая его)"""
+    loop = get_or_create_event_loop()
+    return loop.run_until_complete(coro)
+
 os.makedirs("logs", exist_ok=True)
 
 logging.basicConfig(
@@ -41,7 +63,7 @@ async def daily_production_run_v2():
         stats_before = dedup_db.get_stats()
         logger.info(f"📊 Статистика до запуска: {stats_before}")
         
-        await parser_main_v2(max_pages=2, production_mode=True)
+        await parser_main_v2(max_pages=10, production_mode=True)
         
         stats_after = dedup_db.get_stats()
         logger.info(f"📊 Статистика после запуска: {stats_after}")
@@ -58,16 +80,16 @@ async def daily_production_run_v2():
         logger.error(f"Трейсбек: {traceback.format_exc()}")
 
 def schedule_bot_daily_send():
-    schedule.every().day.at("13:00").do(lambda: asyncio.run(bot_service.send_yesterdays_lots()))
-    logger.info("⏰ Запланирована ежедневная отправка лотов за вчерашний день в 12:00 МСК")
+    schedule.every().day.at("13:00").do(lambda: run_async(bot_service.send_yesterdays_lots()))
+    logger.info("⏰ Запланирована ежедневная отправка лотов за вчерашний день в 13:00 МСК")
     while True:
         schedule.run_pending()
         time.sleep(60)
 
 def schedule_daily_runs_v2():
-    schedule.every().day.at("14:00").do(lambda: asyncio.run(daily_production_run_v2()))
+    schedule.every().day.at("14:00").do(lambda: run_async(daily_production_run_v2()))
 
-    logger.info("⏰ Запланирован ежедневный запуск main_v2 в 13:18 МСК")
+    logger.info("⏰ Запланирован ежедневный запуск main_v2 в 14:00 МСК")
     logger.info("🔧 Будет использоваться CianParserV2 для максимальной эффективности")
     
     moscow_time = datetime.now(MOSCOW_TZ)
@@ -88,16 +110,16 @@ def schedule_daily_runs_v2():
 def schedule_all():
     # ВАЖНО: Сервер работает в Europe/Moscow timezone!
     # Указываем время напрямую по МСК
-    # Парсинг: 11:00 МСК (production)
-    # Отправка: 11:30 МСК (production) - после завершения парсинга
+    # Парсинг: 04:00 МСК (production)
+    # Отправка: 12:00 МСК (production) - после завершения парсинга
     
     PARSE_TIME_MSK = "04:00"  # Парсинг в 04:00 МСК (production)
-    SEND_TIME_MSK = "11:00"   # Отправка в 11:00 МСК (production)
+    SEND_TIME_MSK = "12:00"   # Отправка в 12:00 МСК (production)
     
-    schedule.every().day.at(PARSE_TIME_MSK).do(lambda: asyncio.run(daily_production_run_v2()))
+    schedule.every().day.at(PARSE_TIME_MSK).do(lambda: run_async(daily_production_run_v2()))
     logger.info(f"⏰ Запланирован ежедневный запуск main_v2 в {PARSE_TIME_MSK} МСК")
     
-    schedule.every().day.at(SEND_TIME_MSK).do(lambda: asyncio.run(bot_service.send_todays_lots()))
+    schedule.every().day.at(SEND_TIME_MSK).do(lambda: run_async(bot_service.send_todays_lots()))
     logger.info(f"⏰ Запланирована ежедневная отправка лотов за сегодня в {SEND_TIME_MSK} МСК")
     
     while True:
@@ -146,7 +168,7 @@ if __name__ == "__main__":
     
     if "--test" in sys.argv:
         logger.info("🧪 Запуск в тестовом режиме")
-        asyncio.run(test_run_v2())
+        run_async(test_run_v2())
         sys.exit(0)
 
     bot_token = CONFIG.get('telegram_bot_token')

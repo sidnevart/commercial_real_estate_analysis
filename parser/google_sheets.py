@@ -206,7 +206,208 @@ def find_analogs_in_sheets_optimized(lot_uuid: str, radius_km: float = 3.0) -> L
         return []
 
 
+def _get_offers_by_address_from_sheet(sheet_name: str, address: str, radius_km: float, offer_type: str) -> List[Offer]:
+    """
+    Поиск аналогов в таблице по адресу.
+    Сначала пробует Google Sheets API, потом fallback на локальный CSV.
+    """
+    import os
+    from pathlib import Path
+    
+    # Fallback на локальный CSV файл
+    csv_path = Path(__file__).parent.parent / f"{sheet_name}.csv"
+    
+    if csv_path.exists():
+        return _get_offers_from_local_csv(csv_path, address, radius_km, offer_type)
+    
+    # Пробуем Google Sheets API
+    try:
+        return _get_offers_by_address_from_google_sheet(sheet_name, address, radius_km, offer_type)
+    except Exception as e:
+        logger.warning(f"Google Sheets API failed: {e}, trying local CSV")
+        return []
 
+
+def _get_offers_from_local_csv(csv_path, address: str, radius_km: float, offer_type: str) -> List[Offer]:
+    """Загрузка аналогов из локального CSV файла"""
+    import csv
+    
+    logger.info(f"📂 Загружаем аналоги из локального CSV: {csv_path}")
+    logger.info(f"   Ищем по адресу: '{address}', радиус: {radius_km} км")
+    
+    offers = []
+    address_lower = address.lower()
+    
+    # Извлекаем город из адреса (ищем "Москва", "Санкт-Петербург" и т.д.)
+    city_keywords = ['москва', 'санкт-петербург', 'петербург', 'спб']
+    target_city = None
+    for city in city_keywords:
+        if city in address_lower:
+            target_city = city
+            break
+    
+    if not target_city:
+        # Пробуем первое значимое слово
+        for part in address_lower.split(','):
+            part = part.strip()
+            if len(part) > 3 and part not in ['россия', 'рф', 'russia']:
+                target_city = part
+                break
+    
+    logger.info(f"   Целевой город: '{target_city}'")
+    
+    matched_count = 0
+    skipped_city = 0
+    skipped_distance = 0
+    
+    try:
+        with open(csv_path, 'r', encoding='utf-8') as f:
+            reader = csv.DictReader(f)
+            
+            for i, row in enumerate(reader):
+                try:
+                    row_address = row.get('Адрес', '')
+                    row_address_lower = row_address.lower()
+                    
+                    # Проверяем совпадение города
+                    if target_city and target_city not in row_address_lower:
+                        skipped_city += 1
+                        continue
+                    
+                    # Парсим данные
+                    area_str = row.get('Площадь, м²', '0').replace('м²', '').replace(',', '.').strip()
+                    area = float(''.join(c for c in area_str if c.isdigit() or c == '.') or '0')
+                    
+                    price_str = row.get('Общая стоимость, ₽', '0').replace('₽', '').replace(' ', '').replace(',', '.').strip()
+                    price = float(''.join(c for c in price_str if c.isdigit() or c == '.') or '0')
+                    
+                    if area <= 0 or price <= 0:
+                        continue
+                    
+                    # Фильтруем по расстоянию
+                    distance = 0.0
+                    dist_str = row.get('Расстояние, км', '0')
+                    if dist_str:
+                        try:
+                            distance = float(dist_str.replace('км', '').replace(',', '.').strip() or '0')
+                        except:
+                            distance = 0.0
+                    
+                    if radius_km > 0 and distance > radius_km:
+                        skipped_distance += 1
+                        continue
+                    
+                    matched_count += 1
+                    
+                    offer = Offer(
+                        id=row.get('ID объявления', f"csv_{i}"),
+                        title=f"Аналог {offer_type}",
+                        address=row_address,
+                        area=area,
+                        price=price,
+                        url=row.get('Ссылка', ''),
+                        type=offer_type,
+                        lot_uuid=row.get('UUID лота', ''),  # Берём из CSV или пустая строка
+                    )
+                    
+                    offer.distance_to_lot = distance
+                    
+                    price_per_sqm_str = row.get('Цена за м²', '0').replace('₽', '').replace(' ', '').replace(',', '.').strip()
+                    offer.price_per_sqm = float(''.join(c for c in price_per_sqm_str if c.isdigit() or c == '.') or '0')
+                    
+                    offer.district = row.get('Район', '')
+                    
+                    offers.append(offer)
+                    
+                except Exception as e:
+                    logger.debug(f"Ошибка парсинга строки {i}: {e}")
+                    continue
+        
+        logger.info(f"✅ Загружено {len(offers)} аналогов из CSV "
+                   f"(matched: {matched_count}, skipped_city: {skipped_city}, skipped_dist: {skipped_distance})")
+        return offers
+        
+    except Exception as e:
+        logger.error(f"❌ Ошибка чтения CSV: {e}")
+        return []
+
+
+def _get_offers_by_address_from_google_sheet(sheet_name: str, address: str, radius_km: float, offer_type: str) -> List[Offer]:
+    """Поиск аналогов в Google Sheets по адресу"""
+    try:
+        result = _svc.spreadsheets().values().get(
+            spreadsheetId=GSHEET_ID,
+            range=f"{sheet_name}!A:J"
+        ).execute()
+        
+        values = result.get('values', [])
+        if not values:
+            return []
+        
+        offers = []
+        headers = values[0] if values else []
+        
+        # Индексы колонок
+        try:
+            address_idx = headers.index('Адрес') if 'Адрес' in headers else 1
+            area_idx = headers.index('Площадь, м²') if 'Площадь, м²' in headers else 3
+            price_idx = headers.index('Общая стоимость, ₽') if 'Общая стоимость, ₽' in headers else 5
+            url_idx = headers.index('Ссылка') if 'Ссылка' in headers else 7
+            id_idx = headers.index('ID объявления') if 'ID объявления' in headers else 9
+            district_idx = headers.index('Район') if 'Район' in headers else 2
+        except:
+            address_idx, area_idx, price_idx, url_idx, id_idx, district_idx = 1, 3, 5, 7, 9, 2
+        
+        address_lower = address.lower()
+        address_parts = address_lower.split(',')
+        
+        for i, row in enumerate(values[1:], start=1):
+            try:
+                if len(row) < max(address_idx, area_idx, price_idx) + 1:
+                    continue
+                
+                row_address = row[address_idx] if len(row) > address_idx else ''
+                row_address_lower = row_address.lower()
+                
+                # Проверяем совпадение
+                match = False
+                for part in address_parts[:2]:
+                    part = part.strip()
+                    if len(part) > 3 and part in row_address_lower:
+                        match = True
+                        break
+                
+                if not match:
+                    continue
+                
+                area = _safe_parse_float(row[area_idx] if len(row) > area_idx else '0')
+                price = _safe_parse_float(row[price_idx] if len(row) > price_idx else '0')
+                
+                if area <= 0 or price <= 0:
+                    continue
+                
+                offer = Offer(
+                    id=row[id_idx] if len(row) > id_idx else f"gs_{i}",
+                    title=f"Аналог {offer_type}",
+                    address=row_address,
+                    area=area,
+                    price=price,
+                    url=row[url_idx] if len(row) > url_idx else '',
+                    type=offer_type,
+                )
+                
+                offer.district = row[district_idx] if len(row) > district_idx else ''
+                
+                offers.append(offer)
+                
+            except Exception as e:
+                continue
+        
+        return offers
+        
+    except Exception as e:
+        logger.error(f"Google Sheets API error: {e}")
+        return []
 
 
 def find_analogs_by_address_in_sheets(address: str, radius_km: float = 3.0) -> List[Offer]:

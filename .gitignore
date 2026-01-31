@@ -1,7 +1,35 @@
 /venv
+/.venv
+/ci-venv
 /google-auth
 .env
 proxies.txt
 /cian_debug_logs
 .DS_Store
 config.yaml
+
+# Archive (legacy files)
+/archive
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Data files
+*.xlsx
+*.csv
+checkpoint_*.pkl
+
+# Logs
+*.log
+logs/

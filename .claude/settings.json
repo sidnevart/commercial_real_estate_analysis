@@ -1,0 +1,46 @@
+{
+  "project_type": "telegram_bot",
+  "language": "python",
+  "framework": "aiogram",
+  "python_version": "3.11+",
+  "test_framework": "pytest",
+  
+  "workflow": {
+    "before_coding": [
+      "decompose_task",
+      "define_acceptance_criteria",
+      "identify_affected_files"
+    ],
+    "after_coding": [
+      "run_tests",
+      "check_criteria",
+      "self_review"
+    ]
+  },
+  
+  "test_commands": {
+    "all": "pytest tests/ -v",
+    "coverage": "pytest tests/ -v --cov=bot --cov=core --cov-report=html",
+    "single": "pytest tests/{file} -v",
+    "quick": "pytest tests/ -x --tb=short"
+  },
+  
+  "run_commands": {
+    "local": "python run_bot_local.py",
+    "production": "python run_bot.py"
+  },
+  
+  "key_directories": {
+    "handlers": "bot/handlers/",
+    "core_logic": "core/",
+    "tests": "tests/",
+    "config": "config.yaml"
+  },
+  
+  "conventions": {
+    "async": true,
+    "type_hints": true,
+    "docstrings": "google",
+    "test_naming": "test_*.py"
+  }
+}

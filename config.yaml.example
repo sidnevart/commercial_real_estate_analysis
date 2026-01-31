@@ -1,0 +1,65 @@
+# =====================================
+# Commercial Real Estate Analysis Bot
+# EXAMPLE CONFIG - Copy to config.yaml
+# =====================================
+
+# --- Настройки анализа ---
+advantage_price_threshold: -30    # Порог выгодной цены (%)
+area_search_radius: 2             # Радиус поиска (км)
+daily_check_enabled: true
+gpt_analysis_enabled: true
+market_deviation_threshold: -15   # Отклонение от рынка (%)
+market_yield_threshold: 10        # Порог доходности (%)
+min_capitalization_threshold: 500000
+search_area_granularity: "район"
+
+# --- GPT Prompt ---
+gpt_prompt_template: |
+  You are a real estate classification expert. Based on the
+  property description and details, classify it into one of these categories:
+  
+  1. Street retail (with entrance from street)
+  2. Offices
+  3. Standalone building
+  4. Industrial premises
+  5. Commercial land
+  
+  Property details:
+  - Name: {name}
+  - Description: {description}
+  - Area: {area} m²
+  - Property category: {category}
+  
+  Format your answer as JSON:
+  {"category": "category_name", "size_category": "size_range", "has_basement": true/false, "is_top_floor": true/false}
+
+# --- Telegram Bot ---
+# Production токен (используется по умолчанию)
+# ВАЖНО: Замените на свой токен от @BotFather
+telegram_bot_token: YOUR_PRODUCTION_BOT_TOKEN
+
+# Тестовый токен (используется когда test_mode=true)
+# Создайте отдельного бота для тестирования
+test_bot_token: YOUR_TEST_BOT_TOKEN
+
+# ID группы для уведомлений о новых лотах
+telegram_group_id: -100XXXXXXXXXX
+
+telegram_notifications_enabled: true
+
+# --- Администраторы ---
+# Telegram user IDs с доступом к /admin
+admin_user_ids:
+  - 123456789  # Замените на свой Telegram ID
+
+# --- E2E тестирование (опционально) ---
+# Получите на https://my.telegram.org/apps
+# telegram_api_id: YOUR_API_ID
+# telegram_api_hash: YOUR_API_HASH
+
+# --- Настройки производительности бота ---
+bot_max_concurrent_requests: 5
+bot_rate_limit_delay: 0.5
+bot_request_timeout: 15
+bot_polling_timeout: 20
+bot_retry_attempts: 3

@@ -12,6 +12,7 @@ from aiogram.client.default import DefaultBotProperties
 from typing import List, Optional
 from core.models import Lot, Offer
 from core.config import CONFIG
+from core.feature_flags import feature_flags
 from datetime import datetime, timedelta
 from parser.google_sheets import find_lots_by_date
 from parser.google_sheets import export_lots_to_csv, export_lots_to_xlsx, export_sale_to_csv, export_sale_to_xlsx, export_rent_to_csv, export_rent_to_xlsx
@@ -41,6 +42,13 @@ class RealEstateBot:
             self.counter_file.parent.mkdir(exist_ok=True)
             self._load_daily_counter()
             self.group_id = CONFIG.get('telegram_group_id', -1002863220161)
+            
+            # Private chat mode для тестирования
+            self._private_chat_mode = feature_flags.private_chat_mode
+            self._private_chat_id: Optional[int] = None  # Устанавливается при первом сообщении
+            
+            if self._private_chat_mode:
+                logger.info("🧪 PRIVATE CHAT MODE: Уведомления будут в личный чат")
             
             self._request_count = 0
             self._active_requests = 0
@@ -123,16 +131,37 @@ class RealEstateBot:
 
 
     def setup_handlers(self):
+        # Подключаем новые роутеры для MVP сценариев
+        try:
+            from bot.handlers import market_router, evaluation_router, admin_router
+            self.dp.include_router(market_router)
+            self.dp.include_router(evaluation_router)
+            self.dp.include_router(admin_router)
+            logger.info("✅ MVP handlers (market, evaluation, admin) registered")
+        except ImportError as e:
+            logger.warning(f"⚠️ Could not import MVP handlers: {e}")
+        
+        # Существующие обработчики
         self.dp.message(Command("start"))(self.start_command)
         self.dp.message(Command("subscribe"))(self.subscribe_command)
         self.dp.message(Command("unsubscribe"))(self.unsubscribe_command)
         self.dp.message(Command("download"))(self.download_command)
         self.dp.message(Command("analogs"))(self.analogs_command)
         self.dp.message(Command("help"))(self.help_command)
-        self.dp.callback_query()(self.handle_callback)
+        
+        # Callback handler ТОЛЬКО для старых callback-ов (analogs_, back_to_lot_, usage_)
+        # НЕ перехватывает market_*, eval_*, admin_* - они обрабатываются роутерами
+        from aiogram import F
+        legacy_callbacks = F.data.startswith("analogs_") | F.data.startswith("back_to_lot_") | F.data.startswith("usage_") | F.data.startswith("back_from_usage_")
+        self.dp.callback_query(legacy_callbacks)(self.handle_callback)
     
     async def start_command(self, message: types.Message):
         chat_type = message.chat.type
+        
+        # В private_chat_mode запоминаем chat_id для отправки уведомлений
+        if self._private_chat_mode and chat_type == "private":
+            self._private_chat_id = message.chat.id
+            logger.info(f"🧪 Private chat mode: сохранён chat_id {self._private_chat_id}")
         
         if chat_type in ["group", "supergroup"]:
             welcome_text = (
@@ -141,6 +170,20 @@ class RealEstateBot:
                 "• `/analogs [адрес]` - найти аналоги\n"
                 "• `/help` - справка\n\n"
                 "Бот будет автоматически отправлять уведомления о выгодных лотах в эту группу."
+            )
+        elif self._private_chat_mode:
+            # Тестовый режим - полный функционал в личном чате
+            welcome_text = (
+                "🧪 *Бот анализа коммерческой недвижимости — ТЕСТОВЫЙ РЕЖИМ*\n\n"
+                "Вы работаете с тестовой версией бота.\n"
+                "Все уведомления будут приходить в этот чат.\n\n"
+                "*Доступные команды:*\n"
+                "• `/market` - анализ рынка по адресу\n"
+                "• `/evaluate` - оценка лота по KPI\n"
+                "• `/analogs [адрес]` - найти аналоги\n"
+                "• `/admin` - панель администратора\n"
+                "• `/help` - справка\n\n"
+                "🔬 Тестируйте без ограничений!"
             )
         else:
             welcome_text = (
@@ -244,13 +287,20 @@ class RealEstateBot:
     async def help_command(self, message: types.Message):
         help_text = (
             "🤖 *Справка по командам бота*\n\n"
-            "*Основные команды:*\n"
+            "*📊 Анализ и оценка (MVP):*\n"
+            "• `/market` - анализ рынка по адресу\n"
+            "• `/evaluate` - оценка лота по KPI\n\n"
+            "*🔍 Поиск:*\n"
+            "• `/analogs [адрес]` - быстрый поиск аналогов\n\n"
+            "*⚙️ Прочее:*\n"
             "• `/start` - начать работу с ботом\n"
-            "• `/analogs [адрес]` - найти аналоги\n"
+            "• `/download` - выгрузить данные\n"
+            "• `/admin` - панель администратора\n"
             "• `/help` - эта справка\n\n"
             "*Примеры использования:*\n"
-            "• `/analogs Москва, Тверская улица, 1`\n"
-            "• `/analogs Московская область, Химки`\n\n"
+            "• `/market` → ввод адреса → параметры → результат\n"
+            "• `/evaluate` → ввод данных лота → вердикт\n"
+            "• `/analogs Москва, Тверская улица, 1`\n\n"
             "*О боте:*\n"
             "Бот анализирует лоты коммерческой недвижимости на торгах "
             "и предоставляет детальную аналитику с рекомендациями.\n\n"
@@ -280,8 +330,7 @@ class RealEstateBot:
                     await self._handle_usage_callback(callback, data, username)
                 elif data.startswith("back_from_usage_"):  
                     await self._handle_back_from_usage_callback(callback, data, username)
-                else:
-                    logger.warning(f"Unknown callback data: {data}")
+                # else: другие callback обрабатываются MVP роутерами
                     
         except Exception as e:
             logger.error(f"Error in callback handler for user {user_id}: {e}")
@@ -425,8 +474,15 @@ class RealEstateBot:
 
 
     async def send_lot_analysis(self, lot: Lot):
-        if not self.group_id:
-            logger.warning("No group id configured to send lot analysis")
+        # Определяем куда отправлять: в личный чат (тест) или группу (production)
+        if self._private_chat_mode and self._private_chat_id:
+            target_chat_id = self._private_chat_id
+            logger.info(f"🧪 Отправка в личный чат: {target_chat_id}")
+        else:
+            target_chat_id = self.group_id
+        
+        if not target_chat_id:
+            logger.warning("No chat id configured to send lot analysis")
             return
 
         self.daily_lot_counter += 1
@@ -453,7 +509,7 @@ class RealEstateBot:
             logger.info(f"📊 Создаем кнопки с UUID: {lot_uuid_str}")
             
             await self.bot.send_message(
-                chat_id=self.group_id,
+                chat_id=target_chat_id,
                 text=message_text,
                 parse_mode="Markdown",
                 reply_markup=keyboard,
@@ -462,10 +518,10 @@ class RealEstateBot:
             
             await asyncio.sleep(self._rate_limit_delay)
             
-            logger.info(f"Lot analysis sent to group {self.group_id} with UUID {lot_uuid_str}")
+            logger.info(f"Lot analysis sent to chat {target_chat_id} with UUID {lot_uuid_str}")
             
         except Exception as e:
-            logger.error(f"Failed to send lot analysis to group {self.group_id}: {e}")
+            logger.error(f"Failed to send lot analysis to chat {target_chat_id}: {e}")
     
 
     async def _handle_usage_callback(self, callback: types.CallbackQuery, data: str, username: str):

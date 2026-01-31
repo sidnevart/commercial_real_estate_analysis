@@ -1,3 +1,8 @@
+# =====================================
+# Commercial Real Estate Analysis Bot
+# =====================================
+
+# --- Настройки анализа ---
 advantage_price_threshold: -30
 area_search_radius: 2
 daily_check_enabled: true
@@ -19,18 +24,30 @@ market_deviation_threshold: -15
 market_yield_threshold: 10
 min_capitalization_threshold: 500000
 search_area_granularity: "\u0440\u0430\u0439\u043E\u043D"
+
+# --- Telegram Bot ---
+# Production токен (используется по умолчанию)
 telegram_bot_token: 7927196434:AAFFuvxIGSI3IWnkYbyNrEUPUAhdVsvoEnQ
-telegram_group_id: -1002863220161  # ID группы для уведомлений
+# Тестовый токен (используется когда test_mode=true)
+test_bot_token: 8125050363:AAFTqfL_7QlIyZ7CLbiNVnGDu-Fk4g0wtik
+
+telegram_group_id: -1002863220161  # Production группа для уведомлений
 telegram_notifications_enabled: true
 
-# Настройки производительности бота
-bot_max_concurrent_requests: 10  # Максимум одновременных запросов
-bot_rate_limit_delay: 0.1  # Задержка между сообщениями (секунды)
-telegram_notifications_enabled: true
+# --- Администраторы ---
+admin_user_ids:
+  - 764315256  # Основной админ
 
+# --- E2E тестирование (Telegram API) ---
+telegram_api_id: 6986924
+telegram_api_hash: bfef4282ac377648e528d934f8ccd751
 
-bot_max_concurrent_requests: 5  # Уменьшено для стабильности
-bot_rate_limit_delay: 0.5  # Увеличено для предотвращения rate limit
-bot_request_timeout: 15  # Таймаут запросов (секунды)
-bot_polling_timeout: 20  # Таймаут polling (секунды)
-bot_retry_attempts: 3  # Количество попыток при ошибках
+# --- Yandex Geocoding API ---
+yandex_geocoder_api_key: 57a8cc50-0fa6-4dd7-9fdf-d1e43cf98b26
+
+# --- Настройки производительности бота ---
+bot_max_concurrent_requests: 5
+bot_rate_limit_delay: 0.5
+bot_request_timeout: 15
+bot_polling_timeout: 20
+bot_retry_attempts: 3
