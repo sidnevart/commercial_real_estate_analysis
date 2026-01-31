@@ -2,7 +2,7 @@
 import os, httpx, asyncio, logging
 logger = logging.getLogger(__name__)
 
-API_KEY  = 'shds-b01Ta8kUXUaK9mQMz07bX9UmJny'                
+API_KEY  = 'shds-y0P1TTXbG7ggoDtjORPyrEihJNp'                
 BASE_URL = "https://gptunnel.ru/v1"
 
 HEADERS  = {"Authorization": API_KEY}
