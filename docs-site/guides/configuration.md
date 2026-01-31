@@ -82,10 +82,14 @@ ENV variable > config.yaml > default
 
 ```bash
 # Telegram Bot
-export TELEGRAM_BOT_TOKEN="7927196434:AAFF..."
+export TELEGRAM_BOT_TOKEN="your_bot_token_here"
+export TEST_BOT_TOKEN="your_test_bot_token_here"
+
+# GPT Tunnel
+export GPT_TUNNEL_API_KEY="your_gpt_tunnel_key"
 
 # Yandex Geocoder
-export YANDEX_GEOCODER_API_KEY="your_key"
+export YANDEX_GEOCODER_API_KEY="your_yandex_key"
 
 # Feature Flags
 export PARSER_ENABLED=true
@@ -94,16 +98,18 @@ export PRIVATE_CHAT_MODE=false
 export TEST_MODE=false
 
 # Admin
-export ADMIN_IDS="764315256,123456789"
+export ADMIN_IDS="123456789"
 ```
 
 ### .env файл
 
 ```bash
 # .env
-TELEGRAM_BOT_TOKEN=7927196434:AAFF...
-YANDEX_GEOCODER_API_KEY=your_key
-ADMIN_IDS=764315256
+TELEGRAM_BOT_TOKEN=your_bot_token_here
+TEST_BOT_TOKEN=your_test_bot_token_here
+GPT_TUNNEL_API_KEY=your_gpt_tunnel_key
+YANDEX_GEOCODER_API_KEY=your_yandex_key
+ADMIN_IDS=123456789
 ```
 
 ## Загрузка конфигурации

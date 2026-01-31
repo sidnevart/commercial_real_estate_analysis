@@ -84,13 +84,33 @@ def load_config() -> Dict[str, Any]:
                 print(f"Error parsing config file: {e}")
 
     # Перекрываем чувствительные значения из переменных окружения
+    # Telegram токены
     telegram_token = os.getenv("TELEGRAM_BOT_TOKEN")
     if telegram_token:
         config["telegram_bot_token"] = telegram_token
 
+    test_bot_token = os.getenv("TEST_BOT_TOKEN")
+    if test_bot_token:
+        config["test_bot_token"] = test_bot_token
+
+    # Yandex Geocoder
     yandex_api_key = os.getenv("YANDEX_GEOCODER_API_KEY")
     if yandex_api_key:
         config["yandex_geocoder_api_key"] = yandex_api_key
+
+    # Telegram API для E2E тестов
+    telegram_api_id = os.getenv("TELEGRAM_API_ID")
+    if telegram_api_id:
+        config["telegram_api_id"] = int(telegram_api_id)
+
+    telegram_api_hash = os.getenv("TELEGRAM_API_HASH")
+    if telegram_api_hash:
+        config["telegram_api_hash"] = telegram_api_hash
+
+    # GPT Tunnel (также читается напрямую в gpt_tunnel_client.py)
+    gpt_tunnel_key = os.getenv("GPT_TUNNEL_API_KEY")
+    if gpt_tunnel_key:
+        config["gpt_tunnel_api_key"] = gpt_tunnel_key
 
     return config
 
@@ -99,9 +119,19 @@ def save_config(config: Dict[str, Any]) -> None:
     """Сохраняем конфиг на диск без чувствительных значений из окружения."""
     safe_config = config.copy()
 
-    # Не сохраняем токены обратно в файл, чтобы не утекли в репозиторий
-    for sensitive_key in ("telegram_bot_token", "yandex_geocoder_api_key"):
-        if sensitive_key in safe_config and os.getenv(sensitive_key.upper()):
+    # Список всех секретных ключей - НЕ сохраняем их в файл
+    sensitive_keys = (
+        "telegram_bot_token",
+        "test_bot_token",
+        "yandex_geocoder_api_key",
+        "telegram_api_id",
+        "telegram_api_hash",
+        "gpt_tunnel_api_key",
+    )
+    
+    # Не сохраняем секреты обратно в файл, чтобы не утекли в репозиторий
+    for sensitive_key in sensitive_keys:
+        if sensitive_key in safe_config:
             safe_config[sensitive_key] = None
 
     with open(CONFIG_FILE_PATH, "w") as f:

@@ -23,13 +23,13 @@ gpt_prompt_template: "\nYou are a real estate classification expert. Based on th
 market_deviation_threshold: -15
 market_yield_threshold: 10
 min_capitalization_threshold: 500000
-search_area_granularity: "\u0440\u0430\u0439\u043E\u043D"
+search_area_granularity: "район"
 
 # --- Telegram Bot ---
-# Production токен (используется по умолчанию)
-telegram_bot_token: 7927196434:AAFFuvxIGSI3IWnkYbyNrEUPUAhdVsvoEnQ
-# Тестовый токен (используется когда test_mode=true)
-test_bot_token: 8125050363:AAFTqfL_7QlIyZ7CLbiNVnGDu-Fk4g0wtik
+# СЕКРЕТЫ БЕРУТСЯ ИЗ .env ФАЙЛА ИЛИ ПЕРЕМЕННЫХ ОКРУЖЕНИЯ
+# НЕ храните токены здесь!
+# telegram_bot_token: из TELEGRAM_BOT_TOKEN
+# test_bot_token: из TEST_BOT_TOKEN
 
 telegram_group_id: -1002863220161  # Production группа для уведомлений
 telegram_notifications_enabled: true
@@ -39,11 +39,14 @@ admin_user_ids:
   - 764315256  # Основной админ
 
 # --- E2E тестирование (Telegram API) ---
-telegram_api_id: 6986924
-telegram_api_hash: bfef4282ac377648e528d934f8ccd751
+# telegram_api_id: из TELEGRAM_API_ID
+# telegram_api_hash: из TELEGRAM_API_HASH
 
 # --- Yandex Geocoding API ---
-yandex_geocoder_api_key: 57a8cc50-0fa6-4dd7-9fdf-d1e43cf98b26
+# yandex_geocoder_api_key: из YANDEX_GEOCODER_API_KEY
+
+# --- GPT Tunnel API ---
+# gpt_tunnel_api_key: из GPT_TUNNEL_API_KEY
 
 # --- Настройки производительности бота ---
 bot_max_concurrent_requests: 5

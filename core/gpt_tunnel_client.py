@@ -2,7 +2,8 @@
 import os, httpx, asyncio, logging
 logger = logging.getLogger(__name__)
 
-API_KEY  = 'shds-y0P1TTXbG7ggoDtjORPyrEihJNp'                
+# Получаем ключ из переменной окружения
+API_KEY  = os.getenv('GPT_TUNNEL_API_KEY', '')
 BASE_URL = "https://gptunnel.ru/v1"
 
 HEADERS  = {"Authorization": API_KEY}

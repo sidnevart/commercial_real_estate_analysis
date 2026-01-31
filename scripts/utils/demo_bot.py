@@ -93,7 +93,9 @@ async def demo_bot_features():
         
         # Проверяем критерии уведомления
         from bot.telegram_bot import RealEstateBot
-        bot_instance = RealEstateBot("7927196434:AAFFuvxIGSI3IWnkYbyNrEUPUAhdVsvoEnQ")
+        import os
+        bot_token = os.getenv('TELEGRAM_BOT_TOKEN', 'demo_token')
+        bot_instance = RealEstateBot(bot_token)
         should_notify = bot_instance._should_notify_about_lot(test_lot)
         
         logger.info(f"🔔 Стоит ли отправлять уведомление: {'ДА' if should_notify else 'НЕТ'}")

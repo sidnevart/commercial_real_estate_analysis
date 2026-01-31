@@ -240,9 +240,10 @@ def mock_config():
                 # Тестируемый код
                 pass
     """
+    import os
     return {
-        'telegram_bot_token': 'test_token',
-        'test_bot_token': '8125050363:AAFTqfL_7QlIyZ7CLbiNVnGDu-Fk4g0wtik',
+        'telegram_bot_token': os.getenv('TELEGRAM_BOT_TOKEN', 'test_token'),
+        'test_bot_token': os.getenv('TEST_BOT_TOKEN', 'test_bot_token'),
         'telegram_group_id': -1002863220161,
         'admin_user_ids': [764315256],
         'area_search_radius': 2,

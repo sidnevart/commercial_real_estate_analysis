@@ -179,8 +179,10 @@ bot_request_timeout: 15
 
 ```bash
 # .env файл
-TELEGRAM_BOT_TOKEN=7927196434:AAFFuvxIGSI3IWnkYbyNrEUPUAhdVsvoEnQ
-YANDEX_GEOCODER_API_KEY=57a8cc50-0fa6-4dd7-9fdf-d1e43cf98b26
+TELEGRAM_BOT_TOKEN=your_telegram_bot_token_here
+TEST_BOT_TOKEN=your_test_bot_token_here
+YANDEX_GEOCODER_API_KEY=your_yandex_api_key_here
+GPT_TUNNEL_API_KEY=your_gpt_tunnel_key_here
 
 # Feature Flags
 PARSER_ENABLED=true
@@ -189,7 +191,7 @@ PRIVATE_CHAT_MODE=false
 TEST_MODE=false
 
 # Admin
-ADMIN_IDS=764315256,123456789
+ADMIN_IDS=123456789
 ```
 
 ## Тесты
