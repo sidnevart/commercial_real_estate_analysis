@@ -32,4 +32,4 @@ checkpoint_*.pkl
 
 # Logs
 *.log
-logs/
+logs/docs-site/node_modules/
