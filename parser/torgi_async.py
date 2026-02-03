@@ -33,24 +33,47 @@ UAS = [
 ]
 
 async def _attempt(session: aiohttp.ClientSession, url: str, proxy: str | None) -> Dict[str, Any]:
-    async with session.get(url, proxy=proxy) as resp:
-        if resp.status in (403, 407):
-            raise ClientHttpProxyError(req_info=resp.request_info, history=(), code=resp.status, message="proxy block!")
-        try:
-            data = await resp.json(content_type=None)
-        except (ContentTypeError, json.JSONDecodeError) as e:
-            raise ValueError(f"Non-JSON response: {e}") from e
-        if not isinstance(data, dict):
-            raise ValueError("JSON root is not an object")
-        return data
+    """Попытка запроса с обработкой ошибок"""
+    try:
+        async with session.get(url, proxy=proxy, ssl=False) as resp:
+            if resp.status in (403, 407):
+                raise ClientHttpProxyError(req_info=resp.request_info, history=(), code=resp.status, message="proxy block!")
+            if resp.status != 200:
+                raise ValueError(f"HTTP {resp.status}")
+            try:
+                data = await resp.json(content_type=None)
+            except (ContentTypeError, json.JSONDecodeError) as e:
+                raise ValueError(f"Non-JSON response: {e}") from e
+            if not isinstance(data, dict):
+                raise ValueError("JSON root is not an object")
+            return data
+    except aiohttp.ClientConnectorError as e:
+        raise ValueError(f"Connection error: {e}") from e
 
 @retry()
 async def _fetch_json(url: str) -> Dict[str, Any]:
-    headers = {"User-Agent": random.choice(UAS)}
-    timeout = aiohttp.ClientTimeout(total=10, connect=5)
+    """Получение JSON с автоматическим fallback на прямое соединение"""
+    headers = {
+        "User-Agent": random.choice(UAS),
+        "Accept": "application/json",
+        "Accept-Language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7",
+    }
+    # Увеличенные таймауты для стабильности
+    timeout = aiohttp.ClientTimeout(total=30, connect=15)
+    
     async with aiohttp.ClientSession(headers=headers, timeout=timeout) as session:
+        # Сначала пробуем без прокси (более надёжно)
+        try:
+            logger.debug(f"Попытка прямого запроса: {url[:80]}...")
+            return await _attempt(session, url, None)
+        except Exception as direct_error:
+            logger.warning(f"Прямой запрос не удался: {direct_error}")
+        
+        # Затем пробуем с прокси
         tried: set[str] = set()
-        while True:
+        max_proxy_attempts = 5
+        
+        for _ in range(max_proxy_attempts):
             proxy = proxy_get()
             if not proxy or proxy in tried:
                 break
@@ -64,6 +87,7 @@ async def _fetch_json(url: str) -> Dict[str, Any]:
                 logger.warning("Прокси %s ошибка: %s → удаляем", proxy, e)
                 proxy_drop(proxy)
 
+        # Финальная попытка без прокси
         return await _attempt(session, url, None)
 
 def _char(chars: list[dict[str, Any]], code: str, default: Any = "") -> Any:
