@@ -571,7 +571,7 @@ def load_checkpoint() -> Optional[Dict[str, Any]]:
 
 
 
-async def main_v2(max_pages: int = 2, production_mode: bool = False):
+async def main_v2(max_pages: int = 20, production_mode: bool = False):
     try:
         logger.info("🚀 ЗАПУСК ИСПРАВЛЕННОГО MAIN_V2")
         logger.info("=" * 80)
@@ -584,8 +584,8 @@ async def main_v2(max_pages: int = 2, production_mode: bool = False):
         setup_all_headers()
         
         if production_mode:
-            logger.info("🔥 PRODUCTION РЕЖИМ: обрабатываем все 40 страниц")
-            max_pages = 4
+            logger.info("🔥 PRODUCTION РЕЖИМ: обрабатываем все 20 страниц")
+            max_pages = 20
         else:
             logger.info(f"🧪 ТЕСТОВЫЙ РЕЖИМ: обрабатываем {max_pages} страниц")
         
