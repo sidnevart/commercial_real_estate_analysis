@@ -50,9 +50,14 @@ async def _attempt(session: aiohttp.ClientSession, url: str, proxy: str | None) 
     except aiohttp.ClientConnectorError as e:
         raise ValueError(f"Connection error: {e}") from e
 
+# Глобальный флаг - все прокси мёртвые, сразу идём напрямую
+_all_proxies_dead = False
+
 @retry()
 async def _fetch_json(url: str) -> Dict[str, Any]:
-    """Получение JSON: сначала пробуем прокси, затем прямое соединение"""
+    """Получение JSON: сначала пробуем прокси (если живые), затем прямое соединение"""
+    global _all_proxies_dead
+    
     headers = {
         "User-Agent": random.choice(UAS),
         "Accept": "application/json",
@@ -61,9 +66,14 @@ async def _fetch_json(url: str) -> Dict[str, Any]:
     timeout = aiohttp.ClientTimeout(total=5)
     
     async with aiohttp.ClientSession(headers=headers, timeout=timeout) as session:
-        # Сначала пробуем с прокси (если доступны)
+        # Если все прокси уже помечены как мёртвые - сразу идём напрямую
+        if _all_proxies_dead:
+            return await _attempt(session, url, None)
+        
+        # Пробуем с прокси (максимум 3 попытки чтобы не тратить время)
         tried: set[str] = set()
-        for _ in range(10):
+        dead_count = 0
+        for _ in range(3):
             proxy = proxy_get()
             if not proxy or proxy in tried:
                 break
@@ -73,11 +83,19 @@ async def _fetch_json(url: str) -> Dict[str, Any]:
             except ClientHttpProxyError:
                 logger.warning("Прокси %s заблокирован → удаляем", proxy)
                 proxy_drop(proxy)
+                dead_count += 1
             except Exception as e:
                 logger.warning("Прокси %s ошибка: %s → удаляем", proxy, e)
                 proxy_drop(proxy)
+                dead_count += 1
+        
+        # Если 3 прокси подряд мёртвые - помечаем все как мёртвые
+        if dead_count >= 3:
+            if not _all_proxies_dead:
+                logger.info("⚡ Все прокси мёртвые, переключаемся на прямое соединение")
+                _all_proxies_dead = True
 
-        # Финальная попытка без прокси (для серверов с российским IP)
+        # Прямое соединение
         return await _attempt(session, url, None)
 
 def _char(chars: list[dict[str, Any]], code: str, default: Any = "") -> Any:

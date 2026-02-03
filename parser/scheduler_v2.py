@@ -63,7 +63,7 @@ async def daily_production_run_v2():
         stats_before = dedup_db.get_stats()
         logger.info(f"📊 Статистика до запуска: {stats_before}")
         
-        await parser_main_v2(max_pages=10, production_mode=True)
+        await parser_main_v2(max_pages=20, production_mode=True)
         
         stats_after = dedup_db.get_stats()
         logger.info(f"📊 Статистика после запуска: {stats_after}")
