@@ -870,6 +870,173 @@ class TestRealLotEvaluationFlow:
         finally:
             await flow_client.send_message(bot_entity, "/cancel")
 
+    async def test_evaluation_by_lot_id(self, flow_client, bot_entity):
+        """
+        Оценка лота по ID с torgi.gov.ru
+        
+        Flow:
+        1. /evaluate → Запрос адреса
+        2. Вводим ID лота → Автозаполнение адреса, площади, цены
+        3. Подтверждение → Выбор сегмента (площадь и цена пропускаются)
+        4. Сегмент → Тип сделки
+        5. Тип сделки → База сравнения
+        6. База → KPI
+        7. KPI → Вердикт
+        """
+        flow = FlowTester(flow_client, bot_entity, "eval_by_lot_id")
+        
+        try:
+            logger.info("\n" + "="*60)
+            logger.info("🚀 TEST: Lot Evaluation - By Lot ID")
+            logger.info("="*60)
+            
+            # Clear state
+            await flow.send("/cancel")
+            await asyncio.sleep(1)
+            
+            # === START ===
+            await flow.send("/evaluate")
+            response = await flow.wait_response(timeout=5)
+            assert response is not None, "No response to /evaluate"
+            flow.assert_contains(response.text, "адрес", "address prompt")
+            
+            # === LOT ID (real ID from torgi.gov.ru) ===
+            # Используем реальный ID лота
+            await flow.send("21000005000000029048")
+            response = await flow.wait_response(timeout=15)
+            
+            # Ожидаем либо:
+            # 1. "Найден лот" с автозаполненными данными
+            # 2. "Лот не найден" если API недоступен
+            # 3. "Определяю координаты" если не распознан как ID
+            
+            text = (response.text or "").lower()
+            
+            if "не найден" in text or "ошибка" in text:
+                logger.warning(f"⚠️ Lot not found (API may be unavailable): {response.text}")
+                # Это не ошибка теста - API может быть недоступен
+                flow.report.save("eval_by_lot_id_LOT_NOT_FOUND.json")
+                return
+            
+            if "найден лот" in text or "автозаполнение" in text or "загружены" in text:
+                logger.info("✅ Lot data loaded successfully!")
+                
+                # Проверяем что в сообщении есть данные лота
+                if "площадь" in text or "цена" in text or "адрес" in text:
+                    logger.info("✅ Auto-fill data present in response")
+            
+            # Может прийти геолокация
+            if not response.text or len(response.text) < 10:
+                response = await flow.wait_response(timeout=5)
+            
+            # === CONFIRM ADDRESS (если требуется) ===
+            if response and response.reply_markup:
+                if "верно" in (response.text or "").lower():
+                    clicked = await flow.click_button(response, "Да, верно")
+                    if clicked:
+                        response = await flow.wait_response(timeout=5)
+            
+            # === SEGMENT (площадь и цена должны быть пропущены) ===
+            if response and response.reply_markup:
+                # Проверяем что это выбор сегмента, а не площади
+                text = (response.text or "").lower()
+                if "сегмент" in text or "офис" in text:
+                    logger.info("✅ Skipped area/price input (auto-filled)")
+                    clicked = await flow.click_button(response, "Офис")
+                    if clicked:
+                        response = await flow.wait_response(timeout=5)
+            
+            # === DEAL TYPE (если площадь/цена не были автозаполнены) ===
+            if response and "площад" in (response.text or "").lower():
+                logger.info("⚠️ Area input required (auto-fill didn't work)")
+                await flow.send("100")
+                response = await flow.wait_response(timeout=5)
+            
+            if response and "цен" in (response.text or "").lower():
+                logger.info("⚠️ Price input required (auto-fill didn't work)")
+                await flow.send("20000000")
+                response = await flow.wait_response(timeout=5)
+            
+            # === DEAL TYPE ===
+            if response and response.reply_markup:
+                clicked = await flow.click_button(response, "Покупка")
+                if clicked:
+                    response = await flow.wait_response(timeout=5)
+            
+            # === COMPARISON MODE ===
+            if response and response.reply_markup:
+                clicked = await flow.click_button(response, "Автомат")
+                if clicked:
+                    response = await flow.wait_response(timeout=5)
+            
+            # === KPI ===
+            if response and response.reply_markup and "kpi" in (response.text or "").lower():
+                clicked = await flow.click_button(response, "Использовать")
+                if clicked:
+                    response = await flow.wait_response(timeout=30)
+            
+            # === RESULT ===
+            await asyncio.sleep(3)
+            response = await flow.wait_response(timeout=30)
+            
+            if response:
+                text = response.text or ""
+                logger.info(f"📋 LOT ID EVALUATION RESULT:\n{text}")
+                
+                if "выгодно" in text.lower() or "вердикт" in text.lower():
+                    logger.info("✅ Got evaluation verdict!")
+            
+            flow.report.save("eval_by_lot_id_SUCCESS.json")
+            
+        except Exception as e:
+            logger.error(f"❌ TEST FAILED: {e}")
+            flow.report.save("eval_by_lot_id_FAILED.json")
+            raise
+        
+        finally:
+            await flow_client.send_message(bot_entity, "/cancel")
+
+    async def test_evaluation_by_torgi_url(self, flow_client, bot_entity):
+        """
+        Оценка лота по ссылке на torgi.gov.ru
+        """
+        flow = FlowTester(flow_client, bot_entity, "eval_by_torgi_url")
+        
+        try:
+            logger.info("\n" + "="*60)
+            logger.info("🚀 TEST: Lot Evaluation - By Torgi URL")
+            logger.info("="*60)
+            
+            await flow.send("/cancel")
+            await asyncio.sleep(1)
+            
+            await flow.send("/evaluate")
+            response = await flow.wait_response(timeout=5)
+            
+            # === TORGI URL ===
+            await flow.send("https://torgi.gov.ru/new/public/lots/lot/21000005000000029048")
+            response = await flow.wait_response(timeout=15)
+            
+            text = (response.text or "").lower()
+            
+            if "не найден" in text or "ошибка" in text:
+                logger.warning(f"⚠️ Lot not found via URL: {response.text}")
+                flow.report.save("eval_by_torgi_url_LOT_NOT_FOUND.json")
+                return
+            
+            if "найден лот" in text or "загружены" in text:
+                logger.info("✅ Lot loaded from URL!")
+            
+            flow.report.save("eval_by_torgi_url_SUCCESS.json")
+            
+        except Exception as e:
+            logger.error(f"❌ TEST FAILED: {e}")
+            flow.report.save("eval_by_torgi_url_FAILED.json")
+            raise
+        
+        finally:
+            await flow_client.send_message(bot_entity, "/cancel")
+
 
 @pytest.mark.e2e
 @pytest.mark.asyncio

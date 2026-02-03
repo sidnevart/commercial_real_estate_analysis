@@ -134,6 +134,7 @@ def remove_admin(user_id: int) -> bool:
 def get_admin_main_keyboard(user_id: int = None) -> InlineKeyboardMarkup:
     """Главное меню админки"""
     parser_on = feature_flags.parser_enabled
+    torgi_parser_on = feature_flags.torgi_parser_enabled
     notifications_on = feature_flags.notifications_enabled
     
     buttons = [
@@ -148,6 +149,10 @@ def get_admin_main_keyboard(user_id: int = None) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(
             text=f"🔔 Рассылка новых лотов {'✅' if notifications_on else '❌'}", 
             callback_data="admin_notifications"
+        )],
+        [InlineKeyboardButton(
+            text=f"🏛️ Парсер torgi.gov.ru {'✅' if torgi_parser_on else '❌'}", 
+            callback_data="admin_torgi_parser"
         )],
         [InlineKeyboardButton(
             text=f"🔧 Парсер CIAN {'✅' if parser_on else '❌'}", 
@@ -206,13 +211,25 @@ def get_settings_keyboard() -> InlineKeyboardMarkup:
 
 
 def get_parser_keyboard() -> InlineKeyboardMarkup:
-    """Меню управления парсером"""
+    """Меню управления парсером CIAN"""
     is_enabled = feature_flags.parser_enabled
     toggle_text = "🔴 Выключить" if is_enabled else "🟢 Включить"
     
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=toggle_text, callback_data="admin_toggle_parser")],
         [InlineKeyboardButton(text="🔄 Запустить сейчас", callback_data="admin_run_parser")],
+        [InlineKeyboardButton(text="⬅️ Назад", callback_data="admin_back_main")]
+    ])
+
+
+def get_torgi_parser_keyboard() -> InlineKeyboardMarkup:
+    """Меню управления парсером torgi.gov.ru"""
+    is_enabled = feature_flags.torgi_parser_enabled
+    toggle_text = "🔴 Выключить" if is_enabled else "🟢 Включить"
+    
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=toggle_text, callback_data="admin_toggle_torgi_parser")],
+        [InlineKeyboardButton(text="🔄 Запустить сейчас", callback_data="admin_run_torgi_parser")],
         [InlineKeyboardButton(text="⬅️ Назад", callback_data="admin_back_main")]
     ])
 
@@ -660,6 +677,125 @@ async def handle_run_parser(callback: types.CallbackQuery):
     except Exception as e:
         logger.error(f"Parser error: {e}")
         await callback.answer(f"❌ Ошибка: {e}", show_alert=True)
+
+
+# =====================
+# ПАРСЕР TORGI.GOV.RU
+# =====================
+
+@admin_router.callback_query(F.data == "admin_torgi_parser")
+async def handle_torgi_parser(callback: types.CallbackQuery):
+    """Меню управления парсером торгов"""
+    await callback.answer()
+    
+    if not is_admin(callback.from_user.id):
+        await callback.answer("⛔ Нет доступа", show_alert=True)
+        return
+    
+    is_enabled = feature_flags.torgi_parser_enabled
+    local_mode = feature_flags.local_mode
+    
+    text = (
+        "🏛️ <b>Парсер torgi.gov.ru</b>\n\n"
+        f"Статус: {'✅ Работает' if is_enabled else '❌ Остановлен'}\n\n"
+    )
+    
+    if local_mode:
+        text += (
+            "⚠️ <b>Локальный режим включён</b>\n"
+            "Парсер отключён, система работает с CSV-файлами.\n"
+        )
+    else:
+        text += (
+            "<b>Что делает парсер:</b>\n"
+            "• Собирает лоты с государственных торгов\n"
+            "• Фильтрует по площади (≥60 м²) и типу\n"
+            "• Запускается каждый день в 14:00 МСК\n"
+            "• Сохраняет новые лоты для анализа\n\n"
+            "<b>Регионы:</b> Москва, Московская область\n"
+        )
+    
+    await callback.message.edit_text(text, reply_markup=get_torgi_parser_keyboard())
+
+
+@admin_router.callback_query(F.data == "admin_toggle_torgi_parser")
+async def handle_toggle_torgi_parser(callback: types.CallbackQuery):
+    """Переключить парсер торгов"""
+    await callback.answer()
+    
+    if not is_admin(callback.from_user.id):
+        await callback.answer("⛔ Нет доступа", show_alert=True)
+        return
+    
+    if feature_flags.local_mode:
+        await callback.answer("⚠️ В локальном режиме парсер недоступен", show_alert=True)
+        return
+    
+    new_value = not feature_flags.torgi_parser_enabled
+    feature_flags.set_flag('torgi_parser_enabled', new_value)
+    
+    status = "✅ включён" if new_value else "❌ выключен"
+    await callback.answer(f"Парсер торгов {status}", show_alert=True)
+    
+    # Обновляем меню
+    text = (
+        "🏛️ <b>Парсер torgi.gov.ru</b>\n\n"
+        f"Статус: {'✅ Работает' if new_value else '❌ Остановлен'}\n\n"
+        "<b>Что делает парсер:</b>\n"
+        "• Собирает лоты с государственных торгов\n"
+        "• Фильтрует по площади (≥60 м²) и типу\n"
+        "• Запускается каждый день в 14:00 МСК\n"
+    )
+    
+    await callback.message.edit_text(text, reply_markup=get_torgi_parser_keyboard())
+
+
+@admin_router.callback_query(F.data == "admin_run_torgi_parser")
+async def handle_run_torgi_parser(callback: types.CallbackQuery):
+    """Запустить парсер торгов вручную"""
+    await callback.answer("⏳ Запуск парсера торгов...")
+    
+    if not is_admin(callback.from_user.id):
+        await callback.answer("⛔ Нет доступа", show_alert=True)
+        return
+    
+    if feature_flags.local_mode:
+        await callback.answer("⚠️ В локальном режиме парсер недоступен", show_alert=True)
+        return
+    
+    try:
+        import asyncio
+        from parser.torgi_async import fetch_lots
+        
+        await callback.message.edit_text(
+            "🏛️ <b>Парсер torgi.gov.ru</b>\n\n"
+            "⏳ <b>Парсер запущен...</b>\n"
+            "Собираем лоты с 20 страниц, это займёт ~1-2 минуты."
+        )
+        
+        # Запускаем и ждём результат
+        lots = await fetch_lots(max_pages=20)
+        
+        text = (
+            "🏛️ <b>Парсер torgi.gov.ru</b>\n\n"
+            f"✅ <b>Готово!</b>\n\n"
+            f"📦 Найдено лотов: <b>{len(lots)}</b>\n"
+        )
+        
+        if lots:
+            text += "\n<b>Примеры:</b>\n"
+            for lot in lots[:3]:
+                text += f"• {lot.area}м², {lot.price:,.0f}₽\n"
+        
+        await callback.message.edit_text(text, reply_markup=get_torgi_parser_keyboard())
+        
+    except Exception as e:
+        logger.error(f"Torgi parser error: {e}")
+        await callback.message.edit_text(
+            f"🏛️ <b>Парсер torgi.gov.ru</b>\n\n"
+            f"❌ <b>Ошибка:</b> {e}",
+            reply_markup=get_torgi_parser_keyboard()
+        )
 
 
 # =====================

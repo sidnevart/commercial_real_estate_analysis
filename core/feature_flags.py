@@ -21,8 +21,9 @@ class FeatureFlags:
     
     # Дефолтные значения флагов
     DEFAULTS = {
-        'parser_enabled': True,           # Включён ли парсер
-        'scheduler_enabled': True,        # Включён ли планировщик
+        'parser_enabled': False,          # Включён ли парсер CIAN (по умолчанию выключен)
+        'torgi_parser_enabled': False,    # Включён ли парсер torgi.gov.ru (по умолчанию выключен)
+        'scheduler_enabled': False,       # Включён ли планировщик (по умолчанию выключен)
         'notifications_enabled': True,    # Включены ли уведомления
         'gpt_analysis_enabled': True,     # Включён ли GPT-анализ
         'local_mode': False,              # Локальный режим (без парсера)
@@ -150,6 +151,10 @@ class FeatureFlags:
     @property
     def test_mode(self) -> bool:
         return self.is_enabled('test_mode')
+    
+    @property
+    def torgi_parser_enabled(self) -> bool:
+        return self.is_enabled('torgi_parser_enabled')
 
 
 # Глобальный экземпляр

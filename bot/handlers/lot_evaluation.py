@@ -2,7 +2,7 @@
 Сценарий 2: Оценка лота
 
 Пошаговый диалог:
-1. Ввод адреса / ссылки
+1. Ввод адреса / ссылки / ID лота с torgi.gov.ru
 2. Подтверждение геометки
 3. Выбор сегмента
 4. Ввод площади
@@ -14,7 +14,8 @@
 """
 
 import logging
-from typing import Dict, Any
+import re
+from typing import Dict, Any, Optional, Tuple
 from aiogram import Router, types, F
 from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
@@ -30,8 +31,41 @@ from core.lot_evaluator import (
     Verdict,
     evaluate_lot
 )
+from parser.torgi_async import fetch_lot_by_id
 
 logger = logging.getLogger(__name__)
+
+
+# Регулярки для распознавания ввода
+TORGI_URL_PATTERN = re.compile(r'torgi\.gov\.ru/new/public/lots/lot/([A-Za-z0-9_]+)', re.IGNORECASE)
+TORGI_ID_PATTERN = re.compile(r'^(\d{17,25})(?:_\d+)?$')  # ID типа 21000005000000029048 или 21000005000000029048_1
+
+
+def parse_torgi_input(text: str) -> Optional[str]:
+    """
+    Распознаёт ID лота из ввода пользователя.
+    
+    Поддерживает:
+    - Прямой ID: 21000005000000029048
+    - ID с суффиксом: 21000005000000029048_1
+    - Ссылку: https://torgi.gov.ru/new/public/lots/lot/21000005000000029048
+    
+    Returns:
+        ID лота или None если не распознано
+    """
+    text = text.strip()
+    
+    # Проверяем ссылку на torgi.gov.ru
+    url_match = TORGI_URL_PATTERN.search(text)
+    if url_match:
+        return url_match.group(1)
+    
+    # Проверяем прямой ID
+    id_match = TORGI_ID_PATTERN.match(text)
+    if id_match:
+        return text
+    
+    return None
 
 evaluation_router = Router(name="lot_evaluation")
 
@@ -185,7 +219,8 @@ async def cmd_evaluate(message: types.Message, state: FSMContext):
         "• ID лота с torgi.gov.ru\n\n"
         "<b>Примеры:</b>\n"
         "• Москва, Ленинский пр-т 42\n"
-        "• https://cian.ru/sale/commercial/123456\n\n"
+        "• 21000005000000029048\n"
+        "• https://torgi.gov.ru/new/public/lots/lot/...\n\n"
         "Для отмены введите /cancel"
     )
     
@@ -201,7 +236,7 @@ async def start_evaluation_from_callback(callback: types.CallbackQuery, state: F
     
     text = (
         "🎯 <b>Оценка лота</b>\n\n"
-        "Введите адрес объекта для оценки:"
+        "Введите адрес, ID лота или ссылку на torgi.gov.ru:"
     )
     
     await callback.message.edit_text(text)
@@ -224,15 +259,20 @@ async def cmd_cancel(message: types.Message, state: FSMContext):
 
 @evaluation_router.message(LotEvaluationStates.waiting_for_address)
 async def handle_address_input(message: types.Message, state: FSMContext):
-    """Обработка ввода адреса"""
+    """Обработка ввода адреса или ID лота"""
     text_input = message.text.strip()
+    
+    # Проверка на ID лота или ссылку torgi.gov.ru
+    lot_id = parse_torgi_input(text_input)
+    if lot_id:
+        await _handle_lot_id_input(message, state, lot_id)
+        return
     
     # Проверка на ссылку CIAN
     if 'cian.ru' in text_input.lower():
-        # TODO: Парсинг ссылки CIAN
         await message.answer(
             "⚠️ Парсинг ссылок CIAN пока не поддерживается.\n"
-            "Введите адрес объекта вручную."
+            "Введите адрес объекта или ID лота с torgi.gov.ru."
         )
         return
     
@@ -283,6 +323,113 @@ async def handle_address_input(message: types.Message, state: FSMContext):
     await state.set_state(LotEvaluationStates.confirming_location)
 
 
+async def _handle_lot_id_input(message: types.Message, state: FSMContext, lot_id: str):
+    """Обработка ввода ID лота с torgi.gov.ru"""
+    processing_msg = await message.answer("🔍 Загружаю данные лота с torgi.gov.ru...")
+    
+    try:
+        lot = await fetch_lot_by_id(lot_id)
+        
+        if not lot:
+            await processing_msg.edit_text(
+                "❌ <b>Лот не найден</b>\n\n"
+                f"ID: <code>{lot_id}</code>\n\n"
+                "Проверьте правильность ID или введите адрес вручную."
+            )
+            return
+        
+        # Геокодируем адрес лота
+        geo_result = await geocode_address(lot.address)
+        
+        if not geo_result.success:
+            await processing_msg.edit_text(
+                f"⚠️ <b>Лот найден, но адрес не геокодируется</b>\n\n"
+                f"📍 Адрес: {lot.address}\n"
+                f"📐 Площадь: {lot.area:,.1f} м²\n"
+                f"💰 Цена: {lot.price:,.0f} ₽\n\n"
+                "Введите адрес вручную для продолжения."
+            )
+            return
+        
+        # Сохраняем все данные лота
+        await state.update_data(
+            lot_id=lot.id,
+            original_address=lot.address,
+            normalized_address=geo_result.normalized_address,
+            latitude=geo_result.latitude,
+            longitude=geo_result.longitude,
+            district=geo_result.district,
+            city=geo_result.city,
+            # Автозаполняемые поля
+            prefilled_area=lot.area,
+            prefilled_price=lot.price,
+            lot_name=lot.name,
+            auction_url=lot.auction_url
+        )
+        
+        await processing_msg.delete()
+        
+        # Показываем геометку
+        await message.answer_location(
+            latitude=geo_result.latitude,
+            longitude=geo_result.longitude
+        )
+        
+        # Показываем данные лота
+        text = (
+            f"✅ <b>Лот найден!</b>\n\n"
+            f"📍 <b>Адрес:</b> {geo_result.normalized_address}\n"
+            f"📐 <b>Площадь:</b> {lot.area:,.1f} м²\n"
+            f"💰 <b>Цена:</b> {lot.price:,.0f} ₽\n"
+            f"💵 <b>Цена за м²:</b> {lot.price / lot.area:,.0f} ₽\n\n"
+            f"🔗 <a href=\"{lot.auction_url}\">Открыть на torgi.gov.ru</a>\n\n"
+            f"Данные верны?"
+        )
+        
+        await message.answer(text, reply_markup=get_confirm_lot_keyboard(), disable_web_page_preview=True)
+        await state.set_state(LotEvaluationStates.confirming_location)
+        
+    except Exception as e:
+        logger.error(f"Ошибка при загрузке лота {lot_id}: {e}")
+        await processing_msg.edit_text(
+            "❌ <b>Ошибка загрузки лота</b>\n\n"
+            f"Попробуйте позже или введите адрес вручную."
+        )
+
+
+def get_confirm_lot_keyboard() -> InlineKeyboardMarkup:
+    """Клавиатура подтверждения данных лота"""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="✅ Да, продолжить", callback_data="eval_lot_confirm"),
+            InlineKeyboardButton(text="❌ Нет", callback_data="eval_address_reject")
+        ]
+    ])
+
+
+@evaluation_router.callback_query(F.data == "eval_lot_confirm", LotEvaluationStates.confirming_location)
+async def handle_lot_confirm(callback: types.CallbackQuery, state: FSMContext):
+    """Подтверждение данных лота — пропускаем ввод площади и цены"""
+    await callback.answer()
+    
+    data = await state.get_data()
+    
+    # Если есть предзаполненные данные — сохраняем и переходим к выбору сегмента
+    if data.get('prefilled_area') and data.get('prefilled_price'):
+        await state.update_data(
+            area=data['prefilled_area'],
+            price=data['prefilled_price']
+        )
+    
+    await callback.message.edit_text(
+        "✅ Данные подтверждены!\n\n"
+        "🏢 <b>Выберите сегмент недвижимости:</b>",
+        reply_markup=get_segment_keyboard()
+    )
+    
+    await state.set_state(LotEvaluationStates.selecting_segment)
+
+
 @evaluation_router.callback_query(F.data == "eval_address_confirm", LotEvaluationStates.confirming_location)
 async def handle_address_confirm(callback: types.CallbackQuery, state: FSMContext):
     """Подтверждение адреса"""
@@ -323,6 +470,20 @@ async def handle_segment_selection(callback: types.CallbackQuery, state: FSMCont
     
     segment = segment_map.get(callback.data, Segment.OTHER)
     await state.update_data(segment=segment.value)
+    
+    data = await state.get_data()
+    
+    # Если данные уже предзаполнены (из лота) — пропускаем ввод площади и цены
+    if data.get('area') and data.get('price'):
+        await callback.message.edit_text(
+            f"✅ Сегмент: <b>{segment.value}</b>\n"
+            f"📐 Площадь: <b>{data['area']:,.1f} м²</b>\n"
+            f"💰 Цена: <b>{data['price']:,.0f} ₽</b>\n\n"
+            f"🏷️ <b>Выберите тип сделки:</b>",
+            reply_markup=get_deal_type_keyboard()
+        )
+        await state.set_state(LotEvaluationStates.selecting_deal_type)
+        return
     
     await callback.message.edit_text(
         f"✅ Сегмент: <b>{segment.value}</b>\n\n"

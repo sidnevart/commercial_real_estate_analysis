@@ -101,6 +101,76 @@ async def _fetch_json(url: str) -> Dict[str, Any]:
 def _char(chars: list[dict[str, Any]], code: str, default: Any = "") -> Any:
     return next((c["characteristicValue"] for c in chars if c.get("code") == code), default)
 
+
+async def fetch_lot_by_id(lot_id: str) -> Lot | None:
+    """
+    Получение лота по ID с torgi.gov.ru
+    
+    Args:
+        lot_id: ID лота (например, '21000005000000029048' или '21000005000000029048_1')
+    
+    Returns:
+        Lot или None если лот не найден
+    """
+    # Убираем суффикс _1, _2 если есть
+    clean_id = lot_id.split('_')[0] if '_' in lot_id else lot_id
+    
+    logger.info(f"Получение лота по ID: {clean_id}")
+    
+    try:
+        detail_url = LOT.format(clean_id)
+        detail = await _fetch_json(detail_url)
+        
+        if not detail:
+            logger.warning(f"Лот {clean_id} не найден")
+            return None
+        
+        lot = _to_lot_full(detail)
+        logger.info(f"Получен лот: {lot.address[:50]}... ({lot.area}м², {lot.price:,.0f}₽)")
+        return lot
+        
+    except Exception as e:
+        logger.error(f"Ошибка при получении лота {clean_id}: {e}")
+        return None
+
+
+def _to_lot_full(d: dict[str, Any]) -> Lot:
+    """Преобразование JSON в Lot (без фильтрации по площади)"""
+    chars = d.get("characteristics", [])
+    area = float(_char(chars, "totalAreaRealty", 0))
+    
+    dt = lambda k: isoparse(d[k]).astimezone(timezone.utc) if d.get(k) else datetime.now(timezone.utc)
+    return Lot(
+        id=str(d["id"]),
+        name=d.get("lotName", ""),
+        address=d.get("estateAddress", ""),
+        coords=None,
+        area=area,
+        price=d.get("priceMin", 0.0),
+        notice_number=d.get("noticeNumber", ""),
+        lot_number=d.get("lotNumber", 0),
+        auction_type=d.get("biddForm", {}).get("name", ""),
+        sale_type=d.get("biddType", {}).get("name", ""),
+        law_reference=d.get("npaHintCode", ""),
+        application_start=dt("biddStartTime"),
+        application_end=dt("biddEndTime"),
+        auction_start=dt("auctionStartDate"),
+        cadastral_number=_char(chars, "cadastralNumberRealty", ""),
+        property_category=d.get("category", {}).get("name", ""),
+        ownership_type=d.get("ownershipForm", {}).get("name", ""),
+        auction_step=d.get("priceStep", 0.0),
+        deposit=d.get("deposit", 0.0),
+        recipient=d.get("depositRecipientName", ""),
+        recipient_inn=d.get("depositRecipientINN", ""),
+        recipient_kpp=d.get("depositRecipientKPP", ""),
+        bank_name=d.get("depositBankName", ""),
+        bank_bic=d.get("depositBIK", ""),
+        bank_account=d.get("depositPayAccount", ""),
+        correspondent_account=d.get("depositCorAccount", ""),
+        auction_url=PUBLIC.format(d["id"]),
+    )
+
+
 def _to_lot(d: dict[str, Any]) -> Lot:
     chars = d.get("characteristics", [])
     area = float(_char(chars, "totalAreaRealty", 0))
