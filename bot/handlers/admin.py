@@ -136,6 +136,7 @@ def get_admin_main_keyboard(user_id: int = None) -> InlineKeyboardMarkup:
     parser_on = feature_flags.parser_enabled
     torgi_parser_on = feature_flags.torgi_parser_enabled
     notifications_on = feature_flags.notifications_enabled
+    group_mode_on = feature_flags.group_mode_enabled
     
     buttons = [
         [InlineKeyboardButton(
@@ -145,6 +146,10 @@ def get_admin_main_keyboard(user_id: int = None) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(
             text="⚙️ Настройки KPI", 
             callback_data="admin_settings"
+        )],
+        [InlineKeyboardButton(
+            text=f"👥 Работа в группах {'✅' if group_mode_on else '❌'}", 
+            callback_data="admin_group_mode"
         )],
         [InlineKeyboardButton(
             text=f"🔔 Рассылка новых лотов {'✅' if notifications_on else '❌'}", 
@@ -230,6 +235,17 @@ def get_torgi_parser_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=toggle_text, callback_data="admin_toggle_torgi_parser")],
         [InlineKeyboardButton(text="🔄 Запустить сейчас", callback_data="admin_run_torgi_parser")],
+        [InlineKeyboardButton(text="⬅️ Назад", callback_data="admin_back_main")]
+    ])
+
+
+def get_group_mode_keyboard() -> InlineKeyboardMarkup:
+    """Меню управления режимом работы в группах"""
+    is_enabled = feature_flags.group_mode_enabled
+    toggle_text = "🔴 Выключить в группах" if is_enabled else "🟢 Включить в группах"
+    
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=toggle_text, callback_data="admin_toggle_group_mode")],
         [InlineKeyboardButton(text="⬅️ Назад", callback_data="admin_back_main")]
     ])
 
@@ -748,6 +764,65 @@ async def handle_toggle_torgi_parser(callback: types.CallbackQuery):
     )
     
     await callback.message.edit_text(text, reply_markup=get_torgi_parser_keyboard())
+
+
+@admin_router.callback_query(F.data == "admin_group_mode")
+async def handle_group_mode(callback: types.CallbackQuery):
+    """Меню управления режимом работы в группах"""
+    await callback.answer()
+    
+    if not is_admin(callback.from_user.id):
+        await callback.answer("⛔ Нет доступа", show_alert=True)
+        return
+    
+    is_enabled = feature_flags.group_mode_enabled
+    
+    text = (
+        "👥 <b>Работа бота в группах</b>\n\n"
+        f"Статус: {'✅ Включено' if is_enabled else '❌ Выключено'}\n\n"
+        "<b>Когда выключено:</b>\n"
+        "• Бот игнорирует все команды в группах\n"
+        "• Пользователи не могут взаимодействовать с ботом\n"
+        "• Уведомления всё ещё отправляются в группу\n\n"
+        "<b>Когда включено:</b>\n"
+        "• Все команды работают в группах\n"
+        "• /market, /evaluate, /analogs доступны\n\n"
+        "⚠️ <i>Рекомендуется держать выключенным и использовать бота в личных сообщениях</i>"
+    )
+    
+    await callback.message.edit_text(text, reply_markup=get_group_mode_keyboard())
+
+
+@admin_router.callback_query(F.data == "admin_toggle_group_mode")
+async def handle_toggle_group_mode(callback: types.CallbackQuery):
+    """Переключить режим работы в группах"""
+    await callback.answer()
+    
+    if not is_admin(callback.from_user.id):
+        await callback.answer("⛔ Нет доступа", show_alert=True)
+        return
+    
+    new_value = not feature_flags.group_mode_enabled
+    feature_flags.set_flag('group_mode_enabled', new_value)
+    
+    status = "✅ включён" if new_value else "❌ выключен"
+    await callback.answer(f"Режим группы {status}", show_alert=True)
+    
+    # Обновляем меню
+    text = (
+        "👥 <b>Работа бота в группах</b>\n\n"
+        f"Статус: {'✅ Включено' if new_value else '❌ Выключено'}\n\n"
+        "<b>Когда выключено:</b>\n"
+        "• Бот игнорирует все команды в группах\n"
+        "• Пользователи не могут взаимодействовать с ботом\n"
+        "• Уведомления всё ещё отправляются в группу\n\n"
+        "<b>Когда включено:</b>\n"
+        "• Все команды работают в группах\n"
+        "• /market, /evaluate, /analogs доступны\n\n"
+        "⚠️ <i>Рекомендуется держать выключенным</i>"
+    )
+    
+    await callback.message.edit_text(text, reply_markup=get_group_mode_keyboard())
 
 
 @admin_router.callback_query(F.data == "admin_run_torgi_parser")

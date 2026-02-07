@@ -33,6 +33,7 @@ class FeatureFlags:
         'admin_panel_enabled': True,      # Админ-панель (MVP)
         'private_chat_mode': False,       # Режим приватного чата (тестирование)
         'test_mode': False,               # Тестовый режим (использовать тестовый токен)
+        'group_mode_enabled': False,      # Работа бота в группах (по умолчанию ВЫКЛЮЧЕНО)
     }
     
     def __init__(self):
@@ -155,6 +156,10 @@ class FeatureFlags:
     @property
     def torgi_parser_enabled(self) -> bool:
         return self.is_enabled('torgi_parser_enabled')
+    
+    @property
+    def group_mode_enabled(self) -> bool:
+        return self.is_enabled('group_mode_enabled')
 
 
 # Глобальный экземпляр

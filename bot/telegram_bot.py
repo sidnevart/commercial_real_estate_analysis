@@ -131,6 +131,44 @@ class RealEstateBot:
 
 
     def setup_handlers(self):
+        # Middleware для блокировки команд в группах (если group_mode выключен)
+        @self.dp.message.outer_middleware()
+        async def group_filter_middleware(handler, event: types.Message, data):
+            """Блокирует команды в группах если group_mode_enabled = False"""
+            chat_type = event.chat.type
+            
+            # Пропускаем личные чаты - всегда работаем
+            if chat_type == "private":
+                return await handler(event, data)
+            
+            # Для групп проверяем флаг
+            if chat_type in ["group", "supergroup"]:
+                if not feature_flags.group_mode_enabled:
+                    # Группа выключена - игнорируем ВСЕ команды кроме /admin
+                    if event.text and event.text.startswith('/'):
+                        cmd = event.text.split()[0].lower()
+                        # Разрешаем только /admin чтобы можно было включить группу
+                        if cmd not in ['/admin']:
+                            logger.debug(f"🚫 Group mode disabled, ignoring: {event.text[:50]}")
+                            return  # Просто игнорируем, не отвечаем
+                    return  # Игнорируем все сообщения из группы
+            
+            return await handler(event, data)
+        
+        @self.dp.callback_query.outer_middleware()
+        async def group_callback_filter_middleware(handler, event: types.CallbackQuery, data):
+            """Блокирует callback в группах если group_mode_enabled = False"""
+            if event.message:
+                chat_type = event.message.chat.type
+                if chat_type in ["group", "supergroup"]:
+                    if not feature_flags.group_mode_enabled:
+                        # Разрешаем только admin callbacks
+                        if event.data and not event.data.startswith('admin'):
+                            await event.answer("⛔ Бот отключён в этой группе", show_alert=True)
+                            return
+            
+            return await handler(event, data)
+        
         # Подключаем новые роутеры для MVP сценариев
         try:
             from bot.handlers import market_router, evaluation_router, admin_router
