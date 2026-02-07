@@ -16,4 +16,20 @@ services:
       timeout: 10s
       retries: 3
 
+  docs:
+    image: nginx:alpine
+    restart: always
+    ports:
+      - "80:80"
+    volumes:
+      - ./docs:/usr/share/nginx/html/docs:ro
+      - ./ADMIN_GUIDE.md:/usr/share/nginx/html/ADMIN_GUIDE.md:ro
+      - ./docs/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./docs/index.html:/usr/share/nginx/html/index.html:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
 

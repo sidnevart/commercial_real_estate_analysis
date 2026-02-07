@@ -1,0 +1,53 @@
+{
+  "test_name": "admin_panel",
+  "started_at": "2026-01-29T04:56:49.511202",
+  "finished_at": "2026-01-29T04:56:55.922411",
+  "success": false,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-01-29T04:56:49.620859",
+      "description": "Send: /cancel",
+      "data": {
+        "text": "/cancel",
+        "message_id": 1545922
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 108
+    },
+    {
+      "step_num": 2,
+      "step_type": "send_message",
+      "timestamp": "2026-01-29T04:56:50.716881",
+      "description": "Send: /admin",
+      "data": {
+        "text": "/admin",
+        "message_id": 1545923
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 94
+    },
+    {
+      "step_num": 3,
+      "step_type": "receive_message",
+      "timestamp": "2026-01-29T04:56:55.921973",
+      "description": "Wait for bot response",
+      "data": {},
+      "success": false,
+      "error": "Timeout after 5s",
+      "duration_ms": null
+    }
+  ],
+  "errors": [
+    "Step 3: Timeout after 5s"
+  ],
+  "summary": {
+    "total_steps": 3,
+    "successful_steps": 2,
+    "failed_steps": 1,
+    "total_errors": 1
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "test_name": "cmd_analogs",
+  "started_at": "2026-02-03T17:10:01.468206",
+  "finished_at": "2026-02-03T17:10:03.352053",
+  "success": true,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:10:01.578216",
+      "description": "Send: /analogs Москва, Тверская 12",
+      "data": {
+        "text": "/analogs Москва, Тверская 12",
+        "message_id": 1549872
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 109
+    },
+    {
+      "step_num": 2,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:10:03.351649",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549873,
+        "text": "📊 Аналоги найдены (запрос от sidnevart)\n\n📍 Москва, Тверская 12\n\n🔷 **Продажа:**\n1. 📍 Москва, район Выхино-Жулебино, ул. Авиаконструктора Миля, 4к1\n   • 120 м²\n   • 10,000 ₽/м²\n   • **Цена:** 1,200,000 ₽\n   • **Расстояние:** 0.1 км\n   🔗 [Ссылка](https://www.cian.ru/sale/commercial/325214354/)\n\n2. 📍 Москва, район Даниловский, Большая Тульская ул., 2\n   • 512 м²\n   • 388,672 ₽/м²\n   • **Цена:** 199,000,000 ₽\n   • **Расстояние:** 0.2 км\n   🔗 [Ссылка](https://www.cian.ru/sale/commercial/323677295/)\n\n3",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1772
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total_steps": 2,
+    "successful_steps": 2,
+    "failed_steps": 0,
+    "total_errors": 0
+  }
+}

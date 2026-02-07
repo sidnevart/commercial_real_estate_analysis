@@ -1,0 +1,128 @@
+{
+  "test_name": "admin_kpi",
+  "started_at": "2026-02-03T17:11:23.787108",
+  "finished_at": "2026-02-03T17:11:29.062687",
+  "success": true,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:11:23.946618",
+      "description": "Send: /cancel",
+      "data": {
+        "text": "/cancel",
+        "message_id": 1549911
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 158
+    },
+    {
+      "step_num": 2,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:11:25.074577",
+      "description": "Send: /admin",
+      "data": {
+        "text": "/admin",
+        "message_id": 1549912
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 126
+    },
+    {
+      "step_num": 3,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:11:26.955739",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549913,
+        "text": "⚙️ **Панель управления**\n\n**📌 Текущий режим работы:**\n🏠 Локальный (работа с CSV-файлами, без парсинга)\n\n**🔔 Модули системы:**\n• Рассылка новых лотов: ✅ Включена\n• Парсер CIAN: ❌ Остановлен\n\n**📐 Настройки KPI:**\n• Радиус поиска аналогов: 2 км\n• Мин. доходность: 10%\n• Мин. капитализация: 10%\n\n👇 **Выберите раздел:**",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "📊 Статистика системы",
+            "data": "admin_stats"
+          },
+          {
+            "text": "⚙️ Настройки KPI",
+            "data": "admin_settings"
+          },
+          {
+            "text": "🔔 Рассылка новых лотов ✅",
+            "data": "admin_notifications"
+          },
+          {
+            "text": "🔧 Парсер CIAN ❌",
+            "data": "admin_parser"
+          },
+          {
+            "text": "👥 Управление админами",
+            "data": "admin_manage_admins"
+          },
+          {
+            "text": "❌ Закрыть",
+            "data": "admin_close"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1880
+    },
+    {
+      "step_num": 4,
+      "step_type": "click_button",
+      "timestamp": "2026-02-03T17:11:27.276131",
+      "description": "Click button: Настройки",
+      "data": {
+        "button_text": "⚙️ Настройки KPI",
+        "callback_data": "admin_settings"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 319
+    },
+    {
+      "step_num": 5,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:11:29.062412",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549913,
+        "text": "⚙️ **Настройки KPI**\n\n**Что это значит:**\n\n📍 **Радиус поиска: 2 км**\nВ каком радиусе от объекта искать аналоги для сравнения цен.\n\n📈 **Мин. доходность: 10%**\nМинимальная годовая доходность, при которой лот считается выгодным.\nФормула: (аренда в год) / (цена покупки) × 100%\n\n💰 **Мин. капитализация: 10%**\nНа сколько % цена объекта должна быть ниже рынка.\n\n👇 **Нажмите для изменения:**",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "📍 Радиус поиска: 2 км",
+            "data": "admin_edit_radius"
+          },
+          {
+            "text": "📈 Мин. доходность: 10%",
+            "data": "admin_edit_yield"
+          },
+          {
+            "text": "💰 Мин. капитализация: 10%",
+            "data": "admin_edit_capitalization"
+          },
+          {
+            "text": "⬅️ Назад",
+            "data": "admin_back_main"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1785
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total_steps": 5,
+    "successful_steps": 5,
+    "failed_steps": 0,
+    "total_errors": 0
+  }
+}

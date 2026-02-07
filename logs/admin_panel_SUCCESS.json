@@ -1,0 +1,92 @@
+{
+  "test_name": "admin_panel",
+  "started_at": "2026-02-03T17:11:11.493125",
+  "finished_at": "2026-02-03T17:11:14.598160",
+  "success": true,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:11:11.610519",
+      "description": "Send: /cancel",
+      "data": {
+        "text": "/cancel",
+        "message_id": 1549905
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 116
+    },
+    {
+      "step_num": 2,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:11:12.757169",
+      "description": "Send: /admin",
+      "data": {
+        "text": "/admin",
+        "message_id": 1549906
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 145
+    },
+    {
+      "step_num": 3,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:11:14.597870",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549907,
+        "text": "⚙️ **Панель управления**\n\n**📌 Текущий режим работы:**\n🏠 Локальный (работа с CSV-файлами, без парсинга)\n\n**🔔 Модули системы:**\n• Рассылка новых лотов: ✅ Включена\n• Парсер CIAN: ❌ Остановлен\n\n**📐 Настройки KPI:**\n• Радиус поиска аналогов: 2 км\n• Мин. доходность: 10%\n• Мин. капитализация: 10%\n\n👇 **Выберите раздел:**",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "📊 Статистика системы",
+            "data": "admin_stats"
+          },
+          {
+            "text": "⚙️ Настройки KPI",
+            "data": "admin_settings"
+          },
+          {
+            "text": "🔔 Рассылка новых лотов ✅",
+            "data": "admin_notifications"
+          },
+          {
+            "text": "🔧 Парсер CIAN ❌",
+            "data": "admin_parser"
+          },
+          {
+            "text": "👥 Управление админами",
+            "data": "admin_manage_admins"
+          },
+          {
+            "text": "❌ Закрыть",
+            "data": "admin_close"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1839
+    },
+    {
+      "step_num": 4,
+      "step_type": "assertion",
+      "timestamp": "2026-02-03T17:11:14.598034",
+      "description": "Assert message has buttons admin panel buttons",
+      "data": {},
+      "success": true,
+      "error": null,
+      "duration_ms": null
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total_steps": 4,
+    "successful_steps": 4,
+    "failed_steps": 0,
+    "total_errors": 0
+  }
+}

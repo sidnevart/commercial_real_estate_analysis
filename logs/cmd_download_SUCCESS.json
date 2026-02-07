@@ -1,0 +1,118 @@
+{
+  "test_name": "cmd_download",
+  "started_at": "2026-02-03T17:10:04.083319",
+  "finished_at": "2026-02-03T17:10:18.280189",
+  "success": true,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:10:04.190569",
+      "description": "Send: /download",
+      "data": {
+        "text": "/download",
+        "message_id": 1549874
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 107
+    },
+    {
+      "step_num": 2,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:10:07.568012",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549875,
+        "text": "Таблица lots_all (CSV)",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 3376
+    },
+    {
+      "step_num": 3,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:10:09.739485",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549877,
+        "text": "Таблица cian_sale_all (CSV)",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2170
+    },
+    {
+      "step_num": 4,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:10:11.918863",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549878,
+        "text": "Таблица cian_sale_all (Excel)",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2179
+    },
+    {
+      "step_num": 5,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:10:14.076964",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549880,
+        "text": "Таблица cian_rent_all (Excel)",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2157
+    },
+    {
+      "step_num": 6,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:10:16.171603",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549880,
+        "text": "Таблица cian_rent_all (Excel)",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2092
+    },
+    {
+      "step_num": 7,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:10:18.279596",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549880,
+        "text": "Таблица cian_rent_all (Excel)",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2107
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total_steps": 7,
+    "successful_steps": 7,
+    "failed_steps": 0,
+    "total_errors": 0
+  }
+}

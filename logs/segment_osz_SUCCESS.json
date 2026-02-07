@@ -1,0 +1,268 @@
+{
+  "test_name": "segment_osz",
+  "started_at": "2026-02-03T17:13:09.540855",
+  "finished_at": "2026-02-03T17:13:22.851739",
+  "success": true,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:13:09.646843",
+      "description": "Send: /cancel",
+      "data": {
+        "text": "/cancel",
+        "message_id": 1549981
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 105
+    },
+    {
+      "step_num": 2,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:13:10.299141",
+      "description": "Send: /market",
+      "data": {
+        "text": "/market",
+        "message_id": 1549982
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 151
+    },
+    {
+      "step_num": 3,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:13:12.132394",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549983,
+        "text": "📊 **Анализ рынка недвижимости**\n\nВведите адрес объекта для анализа.\n\n**Примеры:**\n• Москва, ул. Тверская, 12\n• Подольск, Ленина 15\n• МО, Химки, Юбилейный пр-т 1\n\n💡 __Совет: указывайте полный адрес для точного геокодирования.__\n\nДля отмены введите /cancel",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1832
+    },
+    {
+      "step_num": 4,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:13:12.307823",
+      "description": "Send: Москва, Петровка 15",
+      "data": {
+        "text": "Москва, Петровка 15",
+        "message_id": 1549984
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 175
+    },
+    {
+      "step_num": 5,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:13:14.434552",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549987,
+        "text": "📍 **Найден адрес:**\nРоссия, Москва, улица Петровка, 15с3\n\nЭто верный адрес?",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "✅ Да, верно",
+            "data": "market_address_confirm"
+          },
+          {
+            "text": "❌ Нет, ввести заново",
+            "data": "market_address_reject"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2126
+    },
+    {
+      "step_num": 6,
+      "step_type": "click_button",
+      "timestamp": "2026-02-03T17:13:14.820470",
+      "description": "Click button: Да, верно",
+      "data": {
+        "button_text": "✅ Да, верно",
+        "callback_data": "market_address_confirm"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 385
+    },
+    {
+      "step_num": 7,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:13:16.597461",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549987,
+        "text": "✅ Адрес подтверждён!\n\n🏢 **Выберите сегмент недвижимости:**",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "🏢 Офис",
+            "data": "market_seg_office"
+          },
+          {
+            "text": "🏪 Стрит-ритейл",
+            "data": "market_seg_retail"
+          },
+          {
+            "text": "🏛️ ОСЗ / здание",
+            "data": "market_seg_building"
+          },
+          {
+            "text": "📦 Склад",
+            "data": "market_seg_warehouse"
+          },
+          {
+            "text": "🏭 Производство",
+            "data": "market_seg_industrial"
+          },
+          {
+            "text": "🌍 Земля",
+            "data": "market_seg_land"
+          },
+          {
+            "text": "❓ Другое",
+            "data": "market_seg_other"
+          },
+          {
+            "text": "❌ Отмена",
+            "data": "market_cancel"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1776
+    },
+    {
+      "step_num": 8,
+      "step_type": "click_button",
+      "timestamp": "2026-02-03T17:13:16.785865",
+      "description": "Click button: ОСЗ",
+      "data": {
+        "button_text": "🏛️ ОСЗ / здание",
+        "callback_data": "market_seg_building"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 188
+    },
+    {
+      "step_num": 9,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:13:18.599062",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549987,
+        "text": "✅ Сегмент: **ОСЗ / здание**\n\n📐 **Введите площадь объекта в м²:**\n\nПримеры: 150, 500.5, 1200",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1812
+    },
+    {
+      "step_num": 10,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:13:18.759942",
+      "description": "Send: 3000",
+      "data": {
+        "text": "3000",
+        "message_id": 1549988
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 160
+    },
+    {
+      "step_num": 11,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:13:20.515949",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549989,
+        "text": "✅ Площадь: **3,000 м²**\n\n💼 **Выберите тип сделки:**",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "🏷️ Аренда",
+            "data": "market_deal_rent"
+          },
+          {
+            "text": "💰 Покупка",
+            "data": "market_deal_sale"
+          },
+          {
+            "text": "⬅️ Назад",
+            "data": "market_back_area"
+          },
+          {
+            "text": "❌ Отмена",
+            "data": "market_cancel"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1755
+    },
+    {
+      "step_num": 12,
+      "step_type": "click_button",
+      "timestamp": "2026-02-03T17:13:20.706650",
+      "description": "Click button: Покупка",
+      "data": {
+        "button_text": "💰 Покупка",
+        "callback_data": "market_deal_sale"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 190
+    },
+    {
+      "step_num": 13,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:13:22.851471",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549989,
+        "text": "📊 **АНАЛИЗ РЫНКА**\n\n📍 **Адрес:** Россия, Москва, улица Петровка, 15с3\n🏗️ **Сегмент:** Другое\n📐 **Площадь:** 3,000 м²\n💼 **Тип сделки:** Покупка\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**\n\n• Медианная цена за м²: **459,561** ₽/м²\n• Диапазон: 10,000 — 1,175,299 ₽/м²\n• Оценка стоимости объекта: **1,378,682,578** ₽\n• Найдено аналогов: **353**\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📝 **СИТУАЦИЯ НА РЫНКЕ**\n\nРынок неоднородный, большой разброс цен. Достаточно данных для точной оценки.\n\n━━━━━━━━━━━━━━━━━━━━━━\n",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "🔄 Новый анализ",
+            "data": "market_new"
+          },
+          {
+            "text": "📋 Оценить лот",
+            "data": "start_evaluation"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2144
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total_steps": 13,
+    "successful_steps": 13,
+    "failed_steps": 0,
+    "total_errors": 0
+  }
+}

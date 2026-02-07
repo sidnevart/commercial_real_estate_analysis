@@ -1,0 +1,204 @@
+{
+  "test_name": "market_office_sale",
+  "started_at": "2026-01-29T02:40:13.458178",
+  "finished_at": "2026-01-29T02:40:20.861795",
+  "success": false,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-01-29T02:40:13.557710",
+      "description": "Clear previous state",
+      "data": {
+        "text": "/cancel",
+        "message_id": 1545136
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 99
+    },
+    {
+      "step_num": 2,
+      "step_type": "send_message",
+      "timestamp": "2026-01-29T02:40:14.651187",
+      "description": "Start market analysis",
+      "data": {
+        "text": "/market",
+        "message_id": 1545137
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 92
+    },
+    {
+      "step_num": 3,
+      "step_type": "receive_message",
+      "timestamp": "2026-01-29T02:40:16.407304",
+      "description": "Wait for address prompt",
+      "data": {
+        "message_id": 1545138,
+        "text": "📊 **Анализ рынка недвижимости**\n\nВведите адрес объекта для анализа.\n\n**Примеры:**\n• Москва, ул. Тверская, 12\n• Подольск, Ленина 15\n• МО, Химки, Юбилейный пр-т 1\n\n💡 __Совет: указывайте полный адрес для точного геокодирования.__\n\nДля отмены введите /cancel",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1754
+    },
+    {
+      "step_num": 4,
+      "step_type": "assertion",
+      "timestamp": "2026-01-29T02:40:16.407422",
+      "description": "Assert 'адрес' in response address prompt",
+      "data": {
+        "expected": "адрес",
+        "actual_preview": "📊 **Анализ рынка недвижимости**\n\nВведите адрес объекта для анализа.\n\n**Примеры:**\n• Москва, ул. Тверская, 12\n• Подольск, Ленина 15\n• МО, Химки, Юбилейный пр-т 1\n\n💡 __Совет: указывайте полный адрес для"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": null
+    },
+    {
+      "step_num": 5,
+      "step_type": "send_message",
+      "timestamp": "2026-01-29T02:40:16.499813",
+      "description": "Enter address",
+      "data": {
+        "text": "Москва, Тверская 12",
+        "message_id": 1545139
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 92
+    },
+    {
+      "step_num": 6,
+      "step_type": "receive_message",
+      "timestamp": "2026-01-29T02:40:18.587320",
+      "description": "Wait for geocoding result",
+      "data": {
+        "message_id": 1545142,
+        "text": "📍 **Найден адрес:**\nРоссия, Москва, Тверская улица, 12с17\n\nЭто верный адрес?",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "✅ Да, верно",
+            "data": "market_address_confirm"
+          },
+          {
+            "text": "❌ Нет, ввести заново",
+            "data": "market_address_reject"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2087
+    },
+    {
+      "step_num": 7,
+      "step_type": "assertion",
+      "timestamp": "2026-01-29T02:40:18.587372",
+      "description": "Assert 'адрес' in response address confirmation",
+      "data": {
+        "expected": "адрес",
+        "actual_preview": "📍 **Найден адрес:**\nРоссия, Москва, Тверская улица, 12с17\n\nЭто верный адрес?"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": null
+    },
+    {
+      "step_num": 8,
+      "step_type": "assertion",
+      "timestamp": "2026-01-29T02:40:18.587403",
+      "description": "Assert message has buttons confirm address buttons",
+      "data": {},
+      "success": true,
+      "error": null,
+      "duration_ms": null
+    },
+    {
+      "step_num": 9,
+      "step_type": "click_button",
+      "timestamp": "2026-01-29T02:40:19.089350",
+      "description": "Confirm address",
+      "data": {
+        "button_text": "✅ Да, верно",
+        "callback_data": "market_address_confirm"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 501
+    },
+    {
+      "step_num": 10,
+      "step_type": "receive_message",
+      "timestamp": "2026-01-29T02:40:20.860545",
+      "description": "Wait for segment selection",
+      "data": {
+        "message_id": 1545142,
+        "text": "📍 **Найден адрес:**\nРоссия, Москва, Тверская улица, 12с17\n\nЭто верный адрес?",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "✅ Да, верно",
+            "data": "market_address_confirm"
+          },
+          {
+            "text": "❌ Нет, ввести заново",
+            "data": "market_address_reject"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1770
+    },
+    {
+      "step_num": 11,
+      "step_type": "assertion",
+      "timestamp": "2026-01-29T02:40:20.860760",
+      "description": "Assert 'сегмент' in response segment prompt",
+      "data": {
+        "expected": "сегмент",
+        "actual_preview": "📍 **Найден адрес:**\nРоссия, Москва, Тверская улица, 12с17\n\nЭто верный адрес?"
+      },
+      "success": false,
+      "error": "'сегмент' not found in response",
+      "duration_ms": null
+    },
+    {
+      "step_num": 12,
+      "step_type": "assertion",
+      "timestamp": "2026-01-29T02:40:20.860914",
+      "description": "Assert message has buttons segment buttons",
+      "data": {},
+      "success": true,
+      "error": null,
+      "duration_ms": null
+    },
+    {
+      "step_num": 13,
+      "step_type": "click_button",
+      "timestamp": "2026-01-29T02:40:20.861480",
+      "description": "Select Office segment",
+      "data": {},
+      "success": false,
+      "error": "Button 'Офис' not found. Available: ['✅ Да, верно', '❌ Нет, ввести заново']",
+      "duration_ms": null
+    }
+  ],
+  "errors": [
+    "Step 11: 'сегмент' not found in response",
+    "Step 13: Button 'Офис' not found. Available: ['✅ Да, верно', '❌ Нет, ввести заново']"
+  ],
+  "summary": {
+    "total_steps": 13,
+    "successful_steps": 11,
+    "failed_steps": 2,
+    "total_errors": 2
+  }
+}

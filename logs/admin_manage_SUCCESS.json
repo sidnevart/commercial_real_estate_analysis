@@ -1,0 +1,172 @@
+{
+  "test_name": "admin_manage",
+  "started_at": "2026-02-03T17:11:30.122431",
+  "finished_at": "2026-02-03T17:11:37.146188",
+  "success": true,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:11:30.241516",
+      "description": "Send: /cancel",
+      "data": {
+        "text": "/cancel",
+        "message_id": 1549914
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 118
+    },
+    {
+      "step_num": 2,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:11:31.348396",
+      "description": "Send: /admin",
+      "data": {
+        "text": "/admin",
+        "message_id": 1549915
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 105
+    },
+    {
+      "step_num": 3,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:11:33.112724",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549916,
+        "text": "⚙️ **Панель управления**\n\n**📌 Текущий режим работы:**\n🏠 Локальный (работа с CSV-файлами, без парсинга)\n\n**🔔 Модули системы:**\n• Рассылка новых лотов: ✅ Включена\n• Парсер CIAN: ❌ Остановлен\n\n**📐 Настройки KPI:**\n• Радиус поиска аналогов: 2 км\n• Мин. доходность: 10%\n• Мин. капитализация: 10%\n\n👇 **Выберите раздел:**",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "📊 Статистика системы",
+            "data": "admin_stats"
+          },
+          {
+            "text": "⚙️ Настройки KPI",
+            "data": "admin_settings"
+          },
+          {
+            "text": "🔔 Рассылка новых лотов ✅",
+            "data": "admin_notifications"
+          },
+          {
+            "text": "🔧 Парсер CIAN ❌",
+            "data": "admin_parser"
+          },
+          {
+            "text": "👥 Управление админами",
+            "data": "admin_manage_admins"
+          },
+          {
+            "text": "❌ Закрыть",
+            "data": "admin_close"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1763
+    },
+    {
+      "step_num": 4,
+      "step_type": "click_button",
+      "timestamp": "2026-02-03T17:11:33.329407",
+      "description": "Click button: Управление админами",
+      "data": {
+        "button_text": "👥 Управление админами",
+        "callback_data": "admin_manage_admins"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 216
+    },
+    {
+      "step_num": 5,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:11:35.097045",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549916,
+        "text": "👥 **Управление администраторами**\n\nВсего админов: 0\n\nВыберите действие:",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "📋 Список админов",
+            "data": "admin_list_admins"
+          },
+          {
+            "text": "➕ Добавить админа",
+            "data": "admin_add_admin"
+          },
+          {
+            "text": "➖ Удалить админа",
+            "data": "admin_remove_admin"
+          },
+          {
+            "text": "⬅️ Назад",
+            "data": "admin_back_main"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1767
+    },
+    {
+      "step_num": 6,
+      "step_type": "assertion",
+      "timestamp": "2026-02-03T17:11:35.097242",
+      "description": "Assert message has buttons admin management buttons",
+      "data": {},
+      "success": true,
+      "error": null,
+      "duration_ms": null
+    },
+    {
+      "step_num": 7,
+      "step_type": "click_button",
+      "timestamp": "2026-02-03T17:11:35.369008",
+      "description": "Click button: Список админов",
+      "data": {
+        "button_text": "📋 Список админов",
+        "callback_data": "admin_list_admins"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 271
+    },
+    {
+      "step_num": 8,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:11:37.145986",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549916,
+        "text": "📋 **Список администраторов**\n\n⚠️ Список пуст\n\n__Ваш ID: __`764315256`",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "⬅️ Назад",
+            "data": "admin_manage_admins"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1776
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total_steps": 8,
+    "successful_steps": 8,
+    "failed_steps": 0,
+    "total_errors": 0
+  }
+}

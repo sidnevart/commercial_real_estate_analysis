@@ -1,0 +1,56 @@
+{
+  "test_name": "cmd_start",
+  "started_at": "2026-02-03T17:09:55.717369",
+  "finished_at": "2026-02-03T17:09:57.598702",
+  "success": true,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:09:55.820512",
+      "description": "Send: /start",
+      "data": {
+        "text": "/start",
+        "message_id": 1549868
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 103
+    },
+    {
+      "step_num": 2,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:09:57.598217",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549869,
+        "text": "🧪 **Бот анализа коммерческой недвижимости — ТЕСТОВЫЙ РЕЖИМ**\n\nВы работаете с тестовой версией бота.\nВсе уведомления будут приходить в этот чат.\n\n**Доступные команды:**\n• `/market` - анализ рынка по адресу\n• `/evaluate` - оценка лота по KPI\n• `/analogs [адрес]` - найти аналоги\n• `/admin` - панель администратора\n• `/help` - справка\n\n🔬 Тестируйте без ограничений!",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1776
+    },
+    {
+      "step_num": 3,
+      "step_type": "assertion",
+      "timestamp": "2026-02-03T17:09:57.598445",
+      "description": "Assert 'анализ' in response start message",
+      "data": {
+        "expected": "анализ",
+        "actual_preview": "🧪 **Бот анализа коммерческой недвижимости — ТЕСТОВЫЙ РЕЖИМ**\n\nВы работаете с тестовой версией бота.\nВсе уведомления будут приходить в этот чат.\n\n**Доступные команды:**\n• `/market` - анализ рынка по ад"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": null
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total_steps": 3,
+    "successful_steps": 3,
+    "failed_steps": 0,
+    "total_errors": 0
+  }
+}

@@ -1,0 +1,268 @@
+{
+  "test_name": "edge_warehouse",
+  "started_at": "2026-01-29T04:10:04.064464",
+  "finished_at": "2026-01-29T04:10:17.533512",
+  "success": true,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-01-29T04:10:04.157613",
+      "description": "Send: /cancel",
+      "data": {
+        "text": "/cancel",
+        "message_id": 1545610
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 92
+    },
+    {
+      "step_num": 2,
+      "step_type": "send_message",
+      "timestamp": "2026-01-29T04:10:05.262250",
+      "description": "Send: /market",
+      "data": {
+        "text": "/market",
+        "message_id": 1545611
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 103
+    },
+    {
+      "step_num": 3,
+      "step_type": "receive_message",
+      "timestamp": "2026-01-29T04:10:07.016685",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1545612,
+        "text": "📊 **Анализ рынка недвижимости**\n\nВведите адрес объекта для анализа.\n\n**Примеры:**\n• Москва, ул. Тверская, 12\n• Подольск, Ленина 15\n• МО, Химки, Юбилейный пр-т 1\n\n💡 __Совет: указывайте полный адрес для точного геокодирования.__\n\nДля отмены введите /cancel",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1753
+    },
+    {
+      "step_num": 4,
+      "step_type": "send_message",
+      "timestamp": "2026-01-29T04:10:07.111521",
+      "description": "Send: Москва, Ленинский проспект 15",
+      "data": {
+        "text": "Москва, Ленинский проспект 15",
+        "message_id": 1545613
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 94
+    },
+    {
+      "step_num": 5,
+      "step_type": "receive_message",
+      "timestamp": "2026-01-29T04:10:09.196128",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1545616,
+        "text": "📍 **Найден адрес:**\nРоссия, Москва, Ленинский проспект, 15\n\nЭто верный адрес?",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "✅ Да, верно",
+            "data": "market_address_confirm"
+          },
+          {
+            "text": "❌ Нет, ввести заново",
+            "data": "market_address_reject"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2084
+    },
+    {
+      "step_num": 6,
+      "step_type": "click_button",
+      "timestamp": "2026-01-29T04:10:09.516505",
+      "description": "Click button: Да, верно",
+      "data": {
+        "button_text": "✅ Да, верно",
+        "callback_data": "market_address_confirm"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 319
+    },
+    {
+      "step_num": 7,
+      "step_type": "receive_message",
+      "timestamp": "2026-01-29T04:10:11.363950",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1545616,
+        "text": "✅ Адрес подтверждён!\n\n🏢 **Выберите сегмент недвижимости:**",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "🏢 Офис",
+            "data": "market_seg_office"
+          },
+          {
+            "text": "🏪 Стрит-ритейл",
+            "data": "market_seg_retail"
+          },
+          {
+            "text": "🏛️ ОСЗ / здание",
+            "data": "market_seg_building"
+          },
+          {
+            "text": "📦 Склад",
+            "data": "market_seg_warehouse"
+          },
+          {
+            "text": "🏭 Производство",
+            "data": "market_seg_industrial"
+          },
+          {
+            "text": "🌍 Земля",
+            "data": "market_seg_land"
+          },
+          {
+            "text": "❓ Другое",
+            "data": "market_seg_other"
+          },
+          {
+            "text": "❌ Отмена",
+            "data": "market_cancel"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1846
+    },
+    {
+      "step_num": 8,
+      "step_type": "click_button",
+      "timestamp": "2026-01-29T04:10:11.547707",
+      "description": "Click button: Склад",
+      "data": {
+        "button_text": "📦 Склад",
+        "callback_data": "market_seg_warehouse"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 183
+    },
+    {
+      "step_num": 9,
+      "step_type": "receive_message",
+      "timestamp": "2026-01-29T04:10:13.379729",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1545616,
+        "text": "✅ Сегмент: **Склад**\n\n📐 **Введите площадь объекта в м²:**\n\nПримеры: 150, 500.5, 1200",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1830
+    },
+    {
+      "step_num": 10,
+      "step_type": "send_message",
+      "timestamp": "2026-01-29T04:10:13.478162",
+      "description": "Send: 500",
+      "data": {
+        "text": "500",
+        "message_id": 1545617
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 94
+    },
+    {
+      "step_num": 11,
+      "step_type": "receive_message",
+      "timestamp": "2026-01-29T04:10:15.253973",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1545618,
+        "text": "✅ Площадь: **500 м²**\n\n💼 **Выберите тип сделки:**",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "🏷️ Аренда",
+            "data": "market_deal_rent"
+          },
+          {
+            "text": "💰 Покупка",
+            "data": "market_deal_sale"
+          },
+          {
+            "text": "⬅️ Назад",
+            "data": "market_back_area"
+          },
+          {
+            "text": "❌ Отмена",
+            "data": "market_cancel"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1775
+    },
+    {
+      "step_num": 12,
+      "step_type": "click_button",
+      "timestamp": "2026-01-29T04:10:15.429749",
+      "description": "Click button: Аренда",
+      "data": {
+        "button_text": "🏷️ Аренда",
+        "callback_data": "market_deal_rent"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 175
+    },
+    {
+      "step_num": 13,
+      "step_type": "receive_message",
+      "timestamp": "2026-01-29T04:10:17.533351",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1545618,
+        "text": "📊 **АНАЛИЗ РЫНКА**\n\n📍 **Адрес:** Россия, Москва, Ленинский проспект, 15\n🏗️ **Сегмент:** Склад\n📐 **Площадь:** 500 м²\n💼 **Тип сделки:** Аренда\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**\n\n• Медианная цена за м²: **3,308** ₽/м²/год\n• Диапазон: 907 — 381,579 ₽/м²/год\n• Оценка аренды объекта: **1,654,167** ₽\n• ГАП (годовой): **1,654,167** ₽\n• ГАП (месячный): 137,847 ₽\n• Найдено аналогов: **832**\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📝 **СИТУАЦИЯ НА РЫНКЕ**\n\nРынок неоднородный, большой разброс цен. Достаточ",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "🔄 Новый анализ",
+            "data": "market_new"
+          },
+          {
+            "text": "📋 Оценить лот",
+            "data": "start_evaluation"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2102
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total_steps": 13,
+    "successful_steps": 13,
+    "failed_steps": 0,
+    "total_errors": 0
+  }
+}

@@ -1,0 +1,268 @@
+{
+  "test_name": "segment_retail",
+  "started_at": "2026-02-03T17:12:23.131108",
+  "finished_at": "2026-02-03T17:12:38.069720",
+  "success": true,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:12:23.244157",
+      "description": "Send: /cancel",
+      "data": {
+        "text": "/cancel",
+        "message_id": 1549954
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 112
+    },
+    {
+      "step_num": 2,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:12:23.870623",
+      "description": "Send: /market",
+      "data": {
+        "text": "/market",
+        "message_id": 1549955
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 125
+    },
+    {
+      "step_num": 3,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:12:25.654058",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549956,
+        "text": "📊 **Анализ рынка недвижимости**\n\nВведите адрес объекта для анализа.\n\n**Примеры:**\n• Москва, ул. Тверская, 12\n• Подольск, Ленина 15\n• МО, Химки, Юбилейный пр-т 1\n\n💡 __Совет: указывайте полный адрес для точного геокодирования.__\n\nДля отмены введите /cancel",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1782
+    },
+    {
+      "step_num": 4,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:12:25.792173",
+      "description": "Send: Москва, Арбат 20",
+      "data": {
+        "text": "Москва, Арбат 20",
+        "message_id": 1549957
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 138
+    },
+    {
+      "step_num": 5,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:12:27.943329",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549960,
+        "text": "📍 **Найден адрес:**\nРоссия, Москва, улица Арбат, 20\n\nЭто верный адрес?",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "✅ Да, верно",
+            "data": "market_address_confirm"
+          },
+          {
+            "text": "❌ Нет, ввести заново",
+            "data": "market_address_reject"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2150
+    },
+    {
+      "step_num": 6,
+      "step_type": "click_button",
+      "timestamp": "2026-02-03T17:12:28.241312",
+      "description": "Click button: Да, верно",
+      "data": {
+        "button_text": "✅ Да, верно",
+        "callback_data": "market_address_confirm"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 297
+    },
+    {
+      "step_num": 7,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:12:30.093430",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549960,
+        "text": "✅ Адрес подтверждён!\n\n🏢 **Выберите сегмент недвижимости:**",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "🏢 Офис",
+            "data": "market_seg_office"
+          },
+          {
+            "text": "🏪 Стрит-ритейл",
+            "data": "market_seg_retail"
+          },
+          {
+            "text": "🏛️ ОСЗ / здание",
+            "data": "market_seg_building"
+          },
+          {
+            "text": "📦 Склад",
+            "data": "market_seg_warehouse"
+          },
+          {
+            "text": "🏭 Производство",
+            "data": "market_seg_industrial"
+          },
+          {
+            "text": "🌍 Земля",
+            "data": "market_seg_land"
+          },
+          {
+            "text": "❓ Другое",
+            "data": "market_seg_other"
+          },
+          {
+            "text": "❌ Отмена",
+            "data": "market_cancel"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1851
+    },
+    {
+      "step_num": 8,
+      "step_type": "click_button",
+      "timestamp": "2026-02-03T17:12:30.337539",
+      "description": "Click button: Стрит-ритейл",
+      "data": {
+        "button_text": "🏪 Стрит-ритейл",
+        "callback_data": "market_seg_retail"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 243
+    },
+    {
+      "step_num": 9,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:12:32.170247",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549960,
+        "text": "✅ Сегмент: **Стрит-ритейл**\n\n📐 **Введите площадь объекта в м²:**\n\nПримеры: 150, 500.5, 1200",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1831
+    },
+    {
+      "step_num": 10,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:12:32.302441",
+      "description": "Send: 150",
+      "data": {
+        "text": "150",
+        "message_id": 1549961
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 132
+    },
+    {
+      "step_num": 11,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:12:34.570417",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549962,
+        "text": "✅ Площадь: **150 м²**\n\n💼 **Выберите тип сделки:**",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "🏷️ Аренда",
+            "data": "market_deal_rent"
+          },
+          {
+            "text": "💰 Покупка",
+            "data": "market_deal_sale"
+          },
+          {
+            "text": "⬅️ Назад",
+            "data": "market_back_area"
+          },
+          {
+            "text": "❌ Отмена",
+            "data": "market_cancel"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2267
+    },
+    {
+      "step_num": 12,
+      "step_type": "click_button",
+      "timestamp": "2026-02-03T17:12:34.923305",
+      "description": "Click button: Покупка",
+      "data": {
+        "button_text": "💰 Покупка",
+        "callback_data": "market_deal_sale"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 352
+    },
+    {
+      "step_num": 13,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:12:38.069276",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549962,
+        "text": "📊 **АНАЛИЗ РЫНКА**\n\n📍 **Адрес:** Россия, Москва, улица Арбат, 20\n🏗️ **Сегмент:** Стрит-ритейл\n📐 **Площадь:** 150 м²\n💼 **Тип сделки:** Покупка\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**\n\n• Медианная цена за м²: **430,000** ₽/м²\n• Диапазон: 10,000 — 965,094 ₽/м²\n• Оценка стоимости объекта: **64,500,000** ₽\n• Найдено аналогов: **118**\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📝 **СИТУАЦИЯ НА РЫНКЕ**\n\nРынок неоднородный, большой разброс цен. Достаточно данных для точной оценки.\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n🔗 **Т",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "🔄 Новый анализ",
+            "data": "market_new"
+          },
+          {
+            "text": "📋 Оценить лот",
+            "data": "start_evaluation"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 3144
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total_steps": 13,
+    "successful_steps": 13,
+    "failed_steps": 0,
+    "total_errors": 0
+  }
+}

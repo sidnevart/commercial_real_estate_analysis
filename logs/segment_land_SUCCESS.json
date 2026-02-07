@@ -1,0 +1,268 @@
+{
+  "test_name": "segment_land",
+  "started_at": "2026-02-03T17:12:54.276197",
+  "finished_at": "2026-02-03T17:13:08.806972",
+  "success": true,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:12:54.412789",
+      "description": "Send: /cancel",
+      "data": {
+        "text": "/cancel",
+        "message_id": 1549972
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 136
+    },
+    {
+      "step_num": 2,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:12:55.062691",
+      "description": "Send: /market",
+      "data": {
+        "text": "/market",
+        "message_id": 1549973
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 148
+    },
+    {
+      "step_num": 3,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:12:56.834957",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549974,
+        "text": "📊 **Анализ рынка недвижимости**\n\nВведите адрес объекта для анализа.\n\n**Примеры:**\n• Москва, ул. Тверская, 12\n• Подольск, Ленина 15\n• МО, Химки, Юбилейный пр-т 1\n\n💡 __Совет: указывайте полный адрес для точного геокодирования.__\n\nДля отмены введите /cancel",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1771
+    },
+    {
+      "step_num": 4,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:12:56.943773",
+      "description": "Send: Московская область, Красногорск, Ильинское шоссе",
+      "data": {
+        "text": "Московская область, Красногорск, Ильинское шоссе",
+        "message_id": 1549975
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 108
+    },
+    {
+      "step_num": 5,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:12:59.058784",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549978,
+        "text": "📍 **Найден адрес:**\nРоссия, Московская область, Красногорск, Ильинское шоссе\n\nЭто верный адрес?",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "✅ Да, верно",
+            "data": "market_address_confirm"
+          },
+          {
+            "text": "❌ Нет, ввести заново",
+            "data": "market_address_reject"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2114
+    },
+    {
+      "step_num": 6,
+      "step_type": "click_button",
+      "timestamp": "2026-02-03T17:12:59.262776",
+      "description": "Click button: Да, верно",
+      "data": {
+        "button_text": "✅ Да, верно",
+        "callback_data": "market_address_confirm"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 203
+    },
+    {
+      "step_num": 7,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:13:01.055495",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549978,
+        "text": "✅ Адрес подтверждён!\n\n🏢 **Выберите сегмент недвижимости:**",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "🏢 Офис",
+            "data": "market_seg_office"
+          },
+          {
+            "text": "🏪 Стрит-ритейл",
+            "data": "market_seg_retail"
+          },
+          {
+            "text": "🏛️ ОСЗ / здание",
+            "data": "market_seg_building"
+          },
+          {
+            "text": "📦 Склад",
+            "data": "market_seg_warehouse"
+          },
+          {
+            "text": "🏭 Производство",
+            "data": "market_seg_industrial"
+          },
+          {
+            "text": "🌍 Земля",
+            "data": "market_seg_land"
+          },
+          {
+            "text": "❓ Другое",
+            "data": "market_seg_other"
+          },
+          {
+            "text": "❌ Отмена",
+            "data": "market_cancel"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1792
+    },
+    {
+      "step_num": 8,
+      "step_type": "click_button",
+      "timestamp": "2026-02-03T17:13:01.351662",
+      "description": "Click button: Земля",
+      "data": {
+        "button_text": "🌍 Земля",
+        "callback_data": "market_seg_land"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 295
+    },
+    {
+      "step_num": 9,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:13:03.245899",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549978,
+        "text": "✅ Сегмент: **Земля**\n\n📐 **Введите площадь объекта в м²:**\n\nПримеры: 150, 500.5, 1200",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1893
+    },
+    {
+      "step_num": 10,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:13:03.489162",
+      "description": "Send: 5000",
+      "data": {
+        "text": "5000",
+        "message_id": 1549979
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 243
+    },
+    {
+      "step_num": 11,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:13:06.275167",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549980,
+        "text": "✅ Площадь: **5,000 м²**\n\n💼 **Выберите тип сделки:**",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "🏷️ Аренда",
+            "data": "market_deal_rent"
+          },
+          {
+            "text": "💰 Покупка",
+            "data": "market_deal_sale"
+          },
+          {
+            "text": "⬅️ Назад",
+            "data": "market_back_area"
+          },
+          {
+            "text": "❌ Отмена",
+            "data": "market_cancel"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2785
+    },
+    {
+      "step_num": 12,
+      "step_type": "click_button",
+      "timestamp": "2026-02-03T17:13:06.706382",
+      "description": "Click button: Покупка",
+      "data": {
+        "button_text": "💰 Покупка",
+        "callback_data": "market_deal_sale"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 430
+    },
+    {
+      "step_num": 13,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:13:08.806643",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549980,
+        "text": "❌ **Анализ не удался**\n\nНе найдено аналогов в заданной зоне\n\nПопробуйте изменить параметры поиска.",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "🔄 Новый анализ",
+            "data": "market_new"
+          },
+          {
+            "text": "📋 Оценить лот",
+            "data": "start_evaluation"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2099
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total_steps": 13,
+    "successful_steps": 13,
+    "failed_steps": 0,
+    "total_errors": 0
+  }
+}

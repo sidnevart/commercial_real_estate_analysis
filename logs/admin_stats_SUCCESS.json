@@ -1,0 +1,116 @@
+{
+  "test_name": "admin_stats",
+  "started_at": "2026-02-03T17:11:15.389375",
+  "finished_at": "2026-02-03T17:11:22.671846",
+  "success": true,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:11:15.510201",
+      "description": "Send: /cancel",
+      "data": {
+        "text": "/cancel",
+        "message_id": 1549908
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 120
+    },
+    {
+      "step_num": 2,
+      "step_type": "send_message",
+      "timestamp": "2026-02-03T17:11:16.632091",
+      "description": "Send: /admin",
+      "data": {
+        "text": "/admin",
+        "message_id": 1549909
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 120
+    },
+    {
+      "step_num": 3,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:11:19.378116",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549910,
+        "text": "⚙️ **Панель управления**\n\n**📌 Текущий режим работы:**\n🏠 Локальный (работа с CSV-файлами, без парсинга)\n\n**🔔 Модули системы:**\n• Рассылка новых лотов: ✅ Включена\n• Парсер CIAN: ❌ Остановлен\n\n**📐 Настройки KPI:**\n• Радиус поиска аналогов: 2 км\n• Мин. доходность: 10%\n• Мин. капитализация: 10%\n\n👇 **Выберите раздел:**",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "📊 Статистика системы",
+            "data": "admin_stats"
+          },
+          {
+            "text": "⚙️ Настройки KPI",
+            "data": "admin_settings"
+          },
+          {
+            "text": "🔔 Рассылка новых лотов ✅",
+            "data": "admin_notifications"
+          },
+          {
+            "text": "🔧 Парсер CIAN ❌",
+            "data": "admin_parser"
+          },
+          {
+            "text": "👥 Управление админами",
+            "data": "admin_manage_admins"
+          },
+          {
+            "text": "❌ Закрыть",
+            "data": "admin_close"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2745
+    },
+    {
+      "step_num": 4,
+      "step_type": "click_button",
+      "timestamp": "2026-02-03T17:11:19.657315",
+      "description": "Click button: Статистика",
+      "data": {
+        "button_text": "📊 Статистика системы",
+        "callback_data": "admin_stats"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 278
+    },
+    {
+      "step_num": 5,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-03T17:11:22.671632",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1549910,
+        "text": "📊 **Статистика системы**\n\n**📦 База данных:**\n• Лотов в базе: 30\n• Предложений CIAN: 0\n\n**⚙️ Состояние модулей:**\n• Рассылка лотов: ✅ Работает\n• Парсер CIAN: ❌ Остановлен\n• GPT-аналитика: ✅ Включена",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "⬅️ Назад",
+            "data": "admin_back_main"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 3013
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total_steps": 5,
+    "successful_steps": 5,
+    "failed_steps": 0,
+    "total_errors": 0
+  }
+}

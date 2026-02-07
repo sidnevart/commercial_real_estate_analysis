@@ -1,0 +1,128 @@
+{
+  "test_name": "admin_kpi",
+  "started_at": "2026-01-29T04:09:21.829266",
+  "finished_at": "2026-01-29T04:09:26.712142",
+  "success": true,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-01-29T04:09:21.922731",
+      "description": "Send: /cancel",
+      "data": {
+        "text": "/cancel",
+        "message_id": 1545575
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 93
+    },
+    {
+      "step_num": 2,
+      "step_type": "send_message",
+      "timestamp": "2026-01-29T04:09:23.015619",
+      "description": "Send: /admin",
+      "data": {
+        "text": "/admin",
+        "message_id": 1545576
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 91
+    },
+    {
+      "step_num": 3,
+      "step_type": "receive_message",
+      "timestamp": "2026-01-29T04:09:24.768267",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1545577,
+        "text": "⚙️ **Панель администратора**\n\n**Текущие состояния:**\n• Парсер: ❌ Выключен\n• Планировщик: ❌ Выключен\n• GPT: ✅ Включён\n• Локальный режим: 🏠 Да\n\n**Настройки:**\n• Радиус поиска: 2 км\n• Порог доходности: 10%\n• Порог капитализации: 10%\n\nВыберите действие:",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "📊 Статистика",
+            "data": "admin_stats"
+          },
+          {
+            "text": "⚙️ Настройки",
+            "data": "admin_settings"
+          },
+          {
+            "text": "🔧 Парсер ❌",
+            "data": "admin_parser"
+          },
+          {
+            "text": "� Управление админами",
+            "data": "admin_manage_admins"
+          },
+          {
+            "text": "�🔄 Обновить флаги",
+            "data": "admin_reload_flags"
+          },
+          {
+            "text": "❌ Закрыть",
+            "data": "admin_close"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1751
+    },
+    {
+      "step_num": 4,
+      "step_type": "click_button",
+      "timestamp": "2026-01-29T04:09:24.955110",
+      "description": "Click button: Настройки",
+      "data": {
+        "button_text": "⚙️ Настройки",
+        "callback_data": "admin_settings"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 186
+    },
+    {
+      "step_num": 5,
+      "step_type": "receive_message",
+      "timestamp": "2026-01-29T04:09:26.711549",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1545577,
+        "text": "⚙️ **Настройки анализа**\n\nНажмите на параметр для изменения:",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "📍 Радиус поиска: 2 км",
+            "data": "admin_edit_radius"
+          },
+          {
+            "text": "📈 Порог доходности: 10%",
+            "data": "admin_edit_yield"
+          },
+          {
+            "text": "💰 Порог капитализации: 10%",
+            "data": "admin_edit_capitalization"
+          },
+          {
+            "text": "⬅️ Назад",
+            "data": "admin_back_main"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1755
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total_steps": 5,
+    "successful_steps": 5,
+    "failed_steps": 0,
+    "total_errors": 0
+  }
+}
