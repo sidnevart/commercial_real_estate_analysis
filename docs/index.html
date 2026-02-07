@@ -12,6 +12,7 @@
             margin: 0;
             padding: 0;
             background: #f6f8fa;
+            color: #24292f;
         }
         .container {
             max-width: 1200px;
@@ -85,10 +86,55 @@
         }
         .markdown-body {
             display: none;
-            padding: 20px;
+            padding: 40px;
             background: white;
             border-radius: 8px;
             margin-top: 20px;
+            box-sizing: border-box;
+            color: #24292f !important;
+        }
+        .markdown-body h1,
+        .markdown-body h2,
+        .markdown-body h3,
+        .markdown-body h4,
+        .markdown-body h5,
+        .markdown-body h6 {
+            color: #24292f !important;
+            border-bottom-color: #d0d7de;
+        }
+        .markdown-body p,
+        .markdown-body li,
+        .markdown-body td,
+        .markdown-body th {
+            color: #24292f !important;
+        }
+        .markdown-body a {
+            color: #0969da !important;
+        }
+        .markdown-body code {
+            background: #f6f8fa;
+            color: #24292f;
+        }
+        .markdown-body pre {
+            background: #f6f8fa !important;
+        }
+        .markdown-body blockquote {
+            color: #57606a !important;
+            border-left-color: #d0d7de;
+        }
+        .markdown-body table {
+            border-color: #d0d7de;
+        }
+        .markdown-body table th,
+        .markdown-body table td {
+            border-color: #d0d7de;
+        }
+        .markdown-body table tr {
+            background-color: white;
+            border-top-color: #d0d7de;
+        }
+        .markdown-body table tr:nth-child(2n) {
+            background-color: #f6f8fa;
         }
         .back-btn {
             display: none;
@@ -114,6 +160,14 @@
         .badge-admin { background: #ff6b6b; color: white; }
         .badge-tech { background: #4ecdc4; color: white; }
         .badge-arch { background: #45b7d1; color: white; }
+        .error-msg {
+            background: #ffebe9;
+            border: 1px solid #ff8182;
+            color: #cf222e;
+            padding: 16px;
+            border-radius: 6px;
+            margin: 20px 0;
+        }
     </style>
 </head>
 <body>
@@ -129,55 +183,55 @@
             <div class="doc-card featured">
                 <h3>📋 Руководство администратора <span class="badge badge-admin">ADMIN</span></h3>
                 <p>Полное руководство по управлению ботом: команды, настройки, админ-панель, работа с флагами.</p>
-                <a href="#" onclick="loadDoc('../ADMIN_GUIDE.md'); return false;">Открыть руководство</a>
+                <a href="#" onclick="loadDoc('ADMIN_GUIDE.md'); return false;">Открыть руководство</a>
             </div>
             
             <div class="doc-card">
                 <h3>🏗️ Архитектура <span class="badge badge-arch">ARCH</span></h3>
                 <p>Общая архитектура системы, компоненты и их взаимодействие.</p>
-                <a href="#" onclick="loadDoc('architecture.md'); return false;">Читать</a>
+                <a href="#" onclick="loadDoc('docs/architecture.md'); return false;">Читать</a>
             </div>
             
             <div class="doc-card">
                 <h3>🔌 API Flows <span class="badge badge-tech">TECH</span></h3>
                 <p>Документация по API и потокам данных между сервисами.</p>
-                <a href="#" onclick="loadDoc('api_flows.md'); return false;">Читать</a>
+                <a href="#" onclick="loadDoc('docs/api_flows.md'); return false;">Читать</a>
             </div>
             
             <div class="doc-card">
                 <h3>📚 Контекст проекта</h3>
                 <p>Бизнес-контекст, цели и задачи проекта.</p>
-                <a href="#" onclick="loadDoc('context.md'); return false;">Читать</a>
+                <a href="#" onclick="loadDoc('docs/context.md'); return false;">Читать</a>
             </div>
             
             <div class="doc-card">
                 <h3>🏠 Доменная область</h3>
                 <p>Описание предметной области - рынок коммерческой недвижимости.</p>
-                <a href="#" onclick="loadDoc('domain.md'); return false;">Читать</a>
+                <a href="#" onclick="loadDoc('docs/domain.md'); return false;">Читать</a>
             </div>
             
             <div class="doc-card">
                 <h3>🧪 E2E Сценарии <span class="badge badge-tech">TECH</span></h3>
                 <p>End-to-end тестовые сценарии и примеры использования.</p>
-                <a href="#" onclick="loadDoc('e2e_scenarios.md'); return false;">Читать</a>
+                <a href="#" onclick="loadDoc('docs/e2e_scenarios.md'); return false;">Читать</a>
             </div>
             
             <div class="doc-card">
                 <h3>💡 Улучшения</h3>
                 <p>Планируемые улучшения и roadmap развития проекта.</p>
-                <a href="#" onclick="loadDoc('improvements.md'); return false;">Читать</a>
+                <a href="#" onclick="loadDoc('docs/improvements.md'); return false;">Читать</a>
             </div>
             
             <div class="doc-card">
                 <h3>⚠️ Риски и сбои</h3>
                 <p>Известные риски, возможные сбои и способы их устранения.</p>
-                <a href="#" onclick="loadDoc('risks_and_failures.md'); return false;">Читать</a>
+                <a href="#" onclick="loadDoc('docs/risks_and_failures.md'); return false;">Читать</a>
             </div>
             
             <div class="doc-card">
                 <h3>📊 Отчёт о работе</h3>
                 <p>История изменений и отчёты о проделанной работе.</p>
-                <a href="#" onclick="loadDoc('work_report.md'); return false;">Читать</a>
+                <a href="#" onclick="loadDoc('docs/work_report.md'); return false;">Читать</a>
             </div>
         </div>
         
@@ -188,7 +242,7 @@
         function loadDoc(path) {
             fetch(path)
                 .then(response => {
-                    if (!response.ok) throw new Error('Файл не найден');
+                    if (!response.ok) throw new Error('Файл не найден: ' + path);
                     return response.text();
                 })
                 .then(text => {
@@ -199,7 +253,11 @@
                     content.innerHTML = marked.parse(text);
                 })
                 .catch(err => {
-                    alert('Ошибка загрузки документа: ' + err.message);
+                    document.getElementById('docs-index').style.display = 'none';
+                    document.querySelector('.back-btn').style.display = 'inline-block';
+                    const content = document.getElementById('markdown-content');
+                    content.style.display = 'block';
+                    content.innerHTML = '<div class="error-msg">❌ ' + err.message + '</div>';
                 });
         }
         
