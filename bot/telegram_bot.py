@@ -187,9 +187,13 @@ class RealEstateBot:
         self.dp.message(Command("analogs"))(self.analogs_command)
         self.dp.message(Command("help"))(self.help_command)
         
+        # Callback handler для кнопок /start
+        from aiogram import F
+        start_callbacks = F.data.startswith("start_")
+        self.dp.callback_query(start_callbacks)(self.handle_start_callback)
+        
         # Callback handler ТОЛЬКО для старых callback-ов (analogs_, back_to_lot_, usage_)
         # НЕ перехватывает market_*, eval_*, admin_* - они обрабатываются роутерами
-        from aiogram import F
         legacy_callbacks = F.data.startswith("analogs_") | F.data.startswith("back_to_lot_") | F.data.startswith("usage_") | F.data.startswith("back_from_usage_")
         self.dp.callback_query(legacy_callbacks)(self.handle_callback)
     
@@ -201,38 +205,88 @@ class RealEstateBot:
             self._private_chat_id = message.chat.id
             logger.info(f"🧪 Private chat mode: сохранён chat_id {self._private_chat_id}")
         
+        # Создаём клавиатуру с основными действиями
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [
+                InlineKeyboardButton(text="📈 Анализ рынка", callback_data="start_market"),
+                InlineKeyboardButton(text="🎯 Оценка лота", callback_data="start_evaluate"),
+            ],
+            [
+                InlineKeyboardButton(text="❓ Помощь", callback_data="start_help"),
+                InlineKeyboardButton(text="⚙️ Админ-панель", callback_data="start_admin"),
+            ],
+            [
+                InlineKeyboardButton(text="📖 Документация", url="http://185.207.1.67"),
+            ]
+        ])
+        
         if chat_type in ["group", "supergroup"]:
             welcome_text = (
-                "🏢 *Бот анализа коммерческой недвижимости запущен в группе!*\n\n"
-                "*Доступные команды:*\n"
-                "• `/analogs [адрес]` - найти аналоги\n"
-                "• `/help` - справка\n\n"
-                "Бот будет автоматически отправлять уведомления о выгодных лотах в эту группу."
+                "🏢 *Бот анализа коммерческой недвижимости*\n\n"
+                "Бот запущен в группе!\n\n"
+                "*Выберите действие:*"
             )
         elif self._private_chat_mode:
-            # Тестовый режим - полный функционал в личном чате
             welcome_text = (
-                "🧪 *Бот анализа коммерческой недвижимости — ТЕСТОВЫЙ РЕЖИМ*\n\n"
-                "Вы работаете с тестовой версией бота.\n"
-                "Все уведомления будут приходить в этот чат.\n\n"
-                "*Доступные команды:*\n"
-                "• `/market` - анализ рынка по адресу\n"
-                "• `/evaluate` - оценка лота по KPI\n"
-                "• `/analogs [адрес]` - найти аналоги\n"
-                "• `/admin` - панель администратора\n"
-                "• `/help` - справка\n\n"
-                "🔬 Тестируйте без ограничений!"
+                "🏢 *Бот анализа коммерческой недвижимости*\n\n"
+                "🧪 *Тестовый режим* — все функции доступны\n\n"
+                "📊 *Что умеет бот:*\n"
+                "• Анализировать рынок по адресу\n"
+                "• Оценивать лоты с torgi.gov.ru\n"
+                "• Рассчитывать инвестиционные метрики\n\n"
+                "*Выберите действие:*"
             )
         else:
             welcome_text = (
                 "🏢 *Бот анализа коммерческой недвижимости*\n\n"
-                "Я отправляю уведомления о выгодных лотах в группу @real_estate_analytics_group.\n\n"
-                "*Доступные команды:*\n"
-                "• `/analogs [адрес]` - найти аналоги для адреса\n"
-                "• `/help` - справка по командам"
+                "Помогаю анализировать рынок коммерческой недвижимости "
+                "и находить выгодные лоты на торгах.\n\n"
+                "📊 *Что умеет бот:*\n"
+                "• Анализировать цены в локации\n"
+                "• Оценивать лоты по ID или ссылке\n"
+                "• Сравнивать с рыночными аналогами\n\n"
+                "*Выберите действие:*"
             )
         
-        await message.answer(welcome_text, parse_mode="Markdown")
+        await message.answer(welcome_text, parse_mode="Markdown", reply_markup=keyboard)
+    
+    async def handle_start_callback(self, callback: types.CallbackQuery):
+        """Обработчик кнопок из меню /start"""
+        action = callback.data.replace("start_", "")
+        
+        if action == "market":
+            await callback.message.answer(
+                "📈 *Анализ рынка*\n\n"
+                "Отправьте команду /market и следуйте инструкциям.\n\n"
+                "Бот запросит:\n"
+                "1️⃣ Адрес объекта\n"
+                "2️⃣ Сегмент недвижимости\n"
+                "3️⃣ Тип сделки (аренда/продажа)\n\n"
+                "И покажет рыночные цены в локации.",
+                parse_mode="Markdown"
+            )
+        elif action == "evaluate":
+            await callback.message.answer(
+                "🎯 *Оценка лота*\n\n"
+                "Отправьте команду /evaluate и следуйте инструкциям.\n\n"
+                "Можно ввести:\n"
+                "• Адрес объекта\n"
+                "• ID лота с torgi.gov.ru\n"
+                "• Ссылку на лот\n\n"
+                "Бот рассчитает GAP, доходность и даст вердикт.",
+                parse_mode="Markdown"
+            )
+        elif action == "help":
+            await self.help_command(callback.message)
+        elif action == "admin":
+            await callback.message.answer(
+                "⚙️ *Панель администратора*\n\n"
+                "Отправьте команду /admin для доступа к настройкам.\n\n"
+                "Доступно только администраторам.",
+                parse_mode="Markdown"
+            )
+        
+        await callback.answer()
     
     async def subscribe_command(self, message: types.Message):
         chat_type = message.chat.type
