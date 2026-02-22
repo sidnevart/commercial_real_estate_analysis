@@ -216,7 +216,7 @@ class RealEstateBot:
                 InlineKeyboardButton(text="⚙️ Админ-панель", callback_data="start_admin"),
             ],
             [
-                InlineKeyboardButton(text="📖 Документация", url="http://185.207.1.67"),
+                InlineKeyboardButton(text="📖 Документация", url="http://45.11.93.22"),
             ]
         ])
         

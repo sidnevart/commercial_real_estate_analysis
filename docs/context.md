@@ -129,7 +129,7 @@ logger.error(f"❌ Failed to geocode: {e}")
 ## Инфраструктура
 
 ### Production сервер
-- IP: 185.207.1.67
+- IP: 45.11.93.22
 - User: root
 - Приложение: Docker containers
 - Расписание: парсинг 04:00 МСК, отправка 12:00 МСК
