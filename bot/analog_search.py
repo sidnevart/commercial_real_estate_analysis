@@ -28,19 +28,11 @@ class AnalogSearchService:
                 logger.info(f"Found {len(analogs)} analogs in database for {address}")
                 return AnalogSearchService._sort_offers_by_relevance(analogs)
             
-            # Fallback: поиск онлайн (только если в базе ничего нет)
-            logger.warning(f"No analogs in database for {address}, falling back to online search")
-            
-            from parser.cian_minimal import fetch_nearby_offers, unformatted_address_to_cian_search_filter
-            
-            search_filter = unformatted_address_to_cian_search_filter(address)
-            sale_offers, rent_offers = fetch_nearby_offers(search_filter, "temp_uuid")
-            
-            offers = sale_offers + rent_offers
-            sorted_offers = AnalogSearchService._sort_offers_by_relevance(offers)
-            
-            logger.info(f"Found {len(sorted_offers)} analogs online for {address}")
-            return sorted_offers
+            # Нет аналогов в базе - возвращаем пустой список
+            # Онлайн-поиск через CIAN требует запущенного парсера
+            logger.warning(f"No analogs found in database for {address}. "
+                          f"Enable CIAN parser via /admin to collect market data.")
+            return []
             
         except Exception as e:
             logger.error(f"Error searching analogs for {address}: {e}")
