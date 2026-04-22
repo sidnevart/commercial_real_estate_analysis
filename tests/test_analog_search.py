@@ -1378,6 +1378,15 @@ class TestMunicipalityCsvFallback:
 class TestTier2LiveSearch:
     """Тесты двухуровневого поиска с live CIAN."""
 
+    @pytest.fixture(autouse=True)
+    def _disable_final_offer_validation(self):
+        with patch.dict(
+            "bot.analog_search.CONFIG",
+            {"final_offer_validation_enabled": False},
+            clear=False,
+        ):
+            yield
+
     @staticmethod
     def _make_offer(id_val, deal_type="sale", price=100_000, address="test"):
         from core.models import Offer
