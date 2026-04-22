@@ -1,6 +1,7 @@
 from __future__ import annotations
 import logging
 import json
+import os
 from datetime import datetime  # ДОБАВЛЕНО: импорт datetime
 from pathlib import Path
 from typing import Any, List, Dict, Optional, Tuple
@@ -296,8 +297,23 @@ def _filter_offers_by_distance(
 
 SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
 
-_creds = service_account.Credentials.from_service_account_file(GSHEET_CREDS_PATH, scopes=SCOPES)
-_svc = build("sheets", "v4", credentials=_creds)
+
+class _UnavailableSheetsService:
+    def spreadsheets(self):
+        raise RuntimeError(
+            "Google Sheets credentials are unavailable. "
+            "Set GSHEET_CREDS_PATH or provide google-auth/sa_gsheet.json."
+        )
+
+
+_local_mode = os.getenv("LOCAL_MODE", "").lower() in {"true", "1", "yes", "on"}
+if _local_mode and not Path(GSHEET_CREDS_PATH).exists():
+    logger.warning("Google Sheets credentials skipped in LOCAL_MODE: %s", GSHEET_CREDS_PATH)
+    _creds = None
+    _svc = _UnavailableSheetsService()
+else:
+    _creds = service_account.Credentials.from_service_account_file(GSHEET_CREDS_PATH, scopes=SCOPES)
+    _svc = build("sheets", "v4", credentials=_creds)
 
 
 def check_if_basement_lot(lot_description: str) -> bool:
