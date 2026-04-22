@@ -1,0 +1,132 @@
+name: Deploy Production
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: commercial-real-estate-production
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      SERVICE_NAME: ${{ secrets.SERVICE_NAME }}
+      SERVER_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Validate required secrets
+        run: |
+          test -n "$SSH_HOST"
+          test -n "$SSH_PORT"
+          test -n "$SSH_USER"
+          test -n "$DEPLOY_PATH"
+          test -n "$SERVICE_NAME"
+          test -n "${{ secrets.SSH_PRIVATE_KEY }}"
+          test -n "${{ secrets.PROD_ENV_FILE }}"
+
+      - name: Install deploy tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rsync sshpass
+
+      - name: Install Python dependencies for deploy gate
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run deploy gate tests
+        env:
+          LOCAL_MODE: "true"
+        run: pytest tests --ignore=tests/e2e --ignore=tests/test_multipage.py -m "not e2e" --tb=short
+
+      - name: Configure SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf "%s" "${{ secrets.SSH_PRIVATE_KEY }}" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keygen -y -f ~/.ssh/deploy_key > ~/.ssh/deploy_key.pub
+          ssh-keyscan -T 20 -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts
+
+      - name: SSH preflight
+        run: |
+          if ssh -o BatchMode=yes -o ConnectTimeout=20 -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "whoami >/dev/null"; then
+            exit 0
+          fi
+          test -n "$SERVER_PASSWORD"
+          export SSHPASS="$SERVER_PASSWORD"
+          PUB_KEY="$(cat ~/.ssh/deploy_key.pub)"
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" \
+            "mkdir -p ~/.ssh && chmod 700 ~/.ssh && touch ~/.ssh/authorized_keys && grep -qxF '$PUB_KEY' ~/.ssh/authorized_keys || echo '$PUB_KEY' >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys"
+          ssh -o BatchMode=yes -o ConnectTimeout=20 -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "whoami >/dev/null"
+
+      - name: Sync repository to server
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "mkdir -p '$DEPLOY_PATH'"
+          rsync -az --delete \
+            -e "ssh -i ~/.ssh/deploy_key -p $SSH_PORT -o StrictHostKeyChecking=yes" \
+            --exclude ".git/" \
+            --exclude ".github/" \
+            --exclude ".pytest_cache/" \
+            --exclude "__pycache__/" \
+            --exclude "*.pyc" \
+            --exclude "*.pyo" \
+            --exclude ".venv/" \
+            --exclude "venv/" \
+            --exclude "ci-venv/" \
+            --exclude "logs/" \
+            --exclude "bot_data/*.session" \
+            --exclude "data/offers_cache.db" \
+            --exclude "data/dedupe.db" \
+            --exclude "deploy.tar.gz" \
+            --exclude "*.xlsx" \
+            --exclude "*.csv" \
+            ./ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/"
+
+      - name: Upload production environment
+        run: |
+          printf "%s" "${{ secrets.PROD_ENV_FILE }}" > .env.prod
+          grep -q '^TELEGRAM_BOT_TOKEN=' .env.prod
+          grep -q '^YANDEX_GEOCODER_API_KEY=' .env.prod
+          grep -q '^GPT_TUNNEL_API_KEY=' .env.prod
+          scp -i ~/.ssh/deploy_key -P "$SSH_PORT" .env.prod "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/.env"
+          rm -f .env.prod
+
+      - name: Install dependencies and restart service
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" \
+            "set -e
+             cd '$DEPLOY_PATH'
+             test -f .env
+             grep -q '^TELEGRAM_BOT_TOKEN=' .env
+             grep -q '^YANDEX_GEOCODER_API_KEY=' .env
+             python3 -m venv venv
+             ./venv/bin/python -m pip install --upgrade pip
+             ./venv/bin/pip install -r requirements.txt
+             systemctl daemon-reload
+             systemctl restart '$SERVICE_NAME'"
+
+      - name: Smoke check service
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" \
+            "set -e
+             systemctl is-active --quiet '$SERVICE_NAME'
+             journalctl -u '$SERVICE_NAME' -n 120 --no-pager | tail -n 120
+             if journalctl -u '$SERVICE_NAME' -n 120 --no-pager | grep -Ei 'Traceback|TelegramConflictError|CRITICAL|YANDEX_GEOCODER_API_KEY.*not|telegram.*token.*not'; then
+               exit 1
+             fi"
