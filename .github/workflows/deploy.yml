@@ -39,6 +39,7 @@ jobs:
           test -n "$SERVICE_NAME"
           test -n "${{ secrets.SSH_PRIVATE_KEY_B64 }}"
           test -n "${{ secrets.PROD_ENV_FILE }}"
+          test -n "${{ secrets.GSHEET_SERVICE_ACCOUNT_JSON_B64 }}"
 
       - name: Install deploy tools
         run: |
@@ -116,6 +117,14 @@ jobs:
           grep -q '^GPT_TUNNEL_API_KEY=' .env.prod
           scp -i ~/.ssh/deploy_key -P "$SSH_PORT" .env.prod "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/.env"
           rm -f .env.prod
+
+      - name: Upload Google Sheets credentials
+        run: |
+          printf "%s" "${{ secrets.GSHEET_SERVICE_ACCOUNT_JSON_B64 }}" | base64 -d > sa_gsheet.json
+          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "mkdir -p '$DEPLOY_PATH/google-auth'"
+          scp -i ~/.ssh/deploy_key -P "$SSH_PORT" sa_gsheet.json "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/google-auth/sa_gsheet.json"
+          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "chmod 600 '$DEPLOY_PATH/google-auth/sa_gsheet.json'"
+          rm -f sa_gsheet.json
 
       - name: Install dependencies and restart service
         run: |
