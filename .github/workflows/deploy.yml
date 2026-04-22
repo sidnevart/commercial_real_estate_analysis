@@ -56,7 +56,7 @@ jobs:
           LOCAL_MODE: "true"
           PYTHONPATH: "."
         run: >-
-          pytest tests
+          timeout 240s pytest -vv tests
           --ignore=tests/e2e
           --ignore=tests/test_multipage.py
           --ignore=tests/test_main_v2_e2e.py
@@ -65,6 +65,7 @@ jobs:
           --ignore=tests/test_handlers_admin.py
           -m "not e2e"
           --tb=short
+          --durations=25
 
       - name: Configure SSH
         run: |
@@ -130,6 +131,15 @@ jobs:
           scp -i ~/.ssh/deploy_key -P "$SSH_PORT" sa_gsheet.json "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/google-auth/sa_gsheet.json"
           ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "chmod 600 '$DEPLOY_PATH/google-auth/sa_gsheet.json'"
           rm -f sa_gsheet.json
+
+      - name: Upload Telegram E2E session
+        if: ${{ secrets.TELEGRAM_E2E_SESSION_B64 != '' }}
+        run: |
+          printf "%s" "${{ secrets.TELEGRAM_E2E_SESSION_B64 }}" | base64 -d > telegram_e2e_session.session
+          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "mkdir -p '$DEPLOY_PATH/bot_data'"
+          scp -i ~/.ssh/deploy_key -P "$SSH_PORT" telegram_e2e_session.session "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/bot_data/telegram_e2e_session.session"
+          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "chmod 600 '$DEPLOY_PATH/bot_data/telegram_e2e_session.session'"
+          rm -f telegram_e2e_session.session
 
       - name: Install dependencies and restart service
         run: |

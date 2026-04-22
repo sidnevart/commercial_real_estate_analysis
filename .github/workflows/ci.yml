@@ -34,7 +34,7 @@ jobs:
           LOCAL_MODE: "true"
           PYTHONPATH: "."
         run: >-
-          pytest tests
+          timeout 240s pytest -vv tests
           --ignore=tests/e2e
           --ignore=tests/test_multipage.py
           --ignore=tests/test_main_v2_e2e.py
@@ -43,3 +43,4 @@ jobs:
           --ignore=tests/test_handlers_admin.py
           -m "not e2e"
           --tb=short
+          --durations=25
