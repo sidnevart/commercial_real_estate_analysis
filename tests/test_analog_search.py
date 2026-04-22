@@ -474,7 +474,9 @@ class TestAnalogSearchService:
             )
         ]
         
-        with patch('parser.google_sheets.find_analogs_by_address_in_sheets', return_value=mock_offers):
+        with patch('parser.google_sheets.find_analogs_by_address_in_sheets', return_value=mock_offers), \
+             patch('parser.google_sheets.reset_geocode_counter'), \
+             patch('parser.live_analog_search.is_live_search_enabled', return_value=False):
             result = await AnalogSearchService.find_analogs_for_lot(lot, radius_km=5.0)
             
             assert len(result) == 1
