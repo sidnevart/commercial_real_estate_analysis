@@ -21,6 +21,7 @@ jobs:
       DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
       SERVICE_NAME: ${{ secrets.SERVICE_NAME }}
       SERVER_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
+      TELEGRAM_E2E_SESSION_B64: ${{ secrets.TELEGRAM_E2E_SESSION_B64 }}
 
     steps:
       - uses: actions/checkout@v4
@@ -133,9 +134,9 @@ jobs:
           rm -f sa_gsheet.json
 
       - name: Upload Telegram E2E session
-        if: ${{ secrets.TELEGRAM_E2E_SESSION_B64 != '' }}
+        if: ${{ env.TELEGRAM_E2E_SESSION_B64 != '' }}
         run: |
-          printf "%s" "${{ secrets.TELEGRAM_E2E_SESSION_B64 }}" | base64 -d > telegram_e2e_session.session
+          printf "%s" "$TELEGRAM_E2E_SESSION_B64" | base64 -d > telegram_e2e_session.session
           ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "mkdir -p '$DEPLOY_PATH/bot_data'"
           scp -i ~/.ssh/deploy_key -P "$SSH_PORT" telegram_e2e_session.session "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/bot_data/telegram_e2e_session.session"
           ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "chmod 600 '$DEPLOY_PATH/bot_data/telegram_e2e_session.session'"
