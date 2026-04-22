@@ -115,6 +115,11 @@ jobs:
           grep -q '^TELEGRAM_BOT_TOKEN=' .env.prod
           grep -q '^YANDEX_GEOCODER_API_KEY=' .env.prod
           grep -q '^GPT_TUNNEL_API_KEY=' .env.prod
+          if grep -q '^LOCAL_MODE=' .env.prod; then
+            sed -i 's/^LOCAL_MODE=.*/LOCAL_MODE=false/' .env.prod
+          else
+            printf '\nLOCAL_MODE=false\n' >> .env.prod
+          fi
           scp -i ~/.ssh/deploy_key -P "$SSH_PORT" .env.prod "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/.env"
           rm -f .env.prod
 
@@ -138,14 +143,17 @@ jobs:
              ./venv/bin/python -m pip install --upgrade pip
              ./venv/bin/pip install -r requirements.txt
              systemctl daemon-reload
+             date --iso-8601=seconds > /tmp/cre_deploy_restart_at
              systemctl restart '$SERVICE_NAME'"
 
       - name: Smoke check service
         run: |
           ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" \
             "set -e
+             sleep 8
              systemctl is-active --quiet '$SERVICE_NAME'
-             journalctl -u '$SERVICE_NAME' -n 120 --no-pager | tail -n 120
-             if journalctl -u '$SERVICE_NAME' -n 120 --no-pager | grep -Ei 'Traceback|TelegramConflictError|CRITICAL|YANDEX_GEOCODER_API_KEY.*not|telegram.*token.*not'; then
+             SINCE=\$(cat /tmp/cre_deploy_restart_at)
+             journalctl -u '$SERVICE_NAME' --since \"\$SINCE\" --no-pager | tail -n 120
+             if journalctl -u '$SERVICE_NAME' --since \"\$SINCE\" --no-pager | grep -Ei 'Traceback|TelegramConflictError|CRITICAL|YANDEX_GEOCODER_API_KEY.*not|telegram.*token.*not'; then
                exit 1
              fi"
