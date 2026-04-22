@@ -32,4 +32,5 @@ jobs:
       - name: Run unit and integration tests
         env:
           LOCAL_MODE: "true"
+          PYTHONPATH: "."
         run: pytest tests --ignore=tests/e2e --ignore=tests/test_multipage.py -m "not e2e" --tb=short
