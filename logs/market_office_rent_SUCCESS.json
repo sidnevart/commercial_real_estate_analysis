@@ -1,70 +1,70 @@
 {
   "test_name": "market_office_rent",
-  "started_at": "2026-02-03T17:08:48.645520",
-  "finished_at": "2026-02-03T17:09:02.195585",
+  "started_at": "2026-03-04T20:52:26.905081",
+  "finished_at": "2026-03-04T20:52:40.577569",
   "success": true,
   "steps": [
     {
       "step_num": 1,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:08:48.762659",
+      "timestamp": "2026-03-04T20:52:27.028122",
       "description": "Send: /cancel",
       "data": {
         "text": "/cancel",
-        "message_id": 1549834
+        "message_id": 1577889
       },
       "success": true,
       "error": null,
-      "duration_ms": 116
+      "duration_ms": 122
     },
     {
       "step_num": 2,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:08:49.993417",
+      "timestamp": "2026-03-04T20:52:28.144668",
       "description": "Send: /market",
       "data": {
         "text": "/market",
-        "message_id": 1549835
+        "message_id": 1577890
       },
       "success": true,
       "error": null,
-      "duration_ms": 229
+      "duration_ms": 115
     },
     {
       "step_num": 3,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:08:51.753719",
+      "timestamp": "2026-03-04T20:52:29.933663",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549836,
+        "message_id": 1577891,
         "text": "📊 **Анализ рынка недвижимости**\n\nВведите адрес объекта для анализа.\n\n**Примеры:**\n• Москва, ул. Тверская, 12\n• Подольск, Ленина 15\n• МО, Химки, Юбилейный пр-т 1\n\n💡 __Совет: указывайте полный адрес для точного геокодирования.__\n\nДля отмены введите /cancel",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 1759
+      "duration_ms": 1788
     },
     {
       "step_num": 4,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:08:51.858819",
+      "timestamp": "2026-03-04T20:52:30.057053",
       "description": "Send: Москва, Ленинский проспект 15",
       "data": {
         "text": "Москва, Ленинский проспект 15",
-        "message_id": 1549837
+        "message_id": 1577892
       },
       "success": true,
       "error": null,
-      "duration_ms": 105
+      "duration_ms": 123
     },
     {
       "step_num": 5,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:08:53.982478",
+      "timestamp": "2026-03-04T20:52:32.202358",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549840,
+        "message_id": 1577895,
         "text": "📍 **Найден адрес:**\nРоссия, Москва, Ленинский проспект, 15\n\nЭто верный адрес?",
         "has_buttons": true,
         "has_location": false,
@@ -81,12 +81,12 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 2122
+      "duration_ms": 2144
     },
     {
       "step_num": 6,
       "step_type": "click_button",
-      "timestamp": "2026-02-03T17:08:54.191900",
+      "timestamp": "2026-03-04T20:52:32.406392",
       "description": "Click button: Да, верно",
       "data": {
         "button_text": "✅ Да, верно",
@@ -94,15 +94,15 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 208
+      "duration_ms": 203
     },
     {
       "step_num": 7,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:08:55.964004",
+      "timestamp": "2026-03-04T20:52:34.184420",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549840,
+        "message_id": 1577895,
         "text": "✅ Адрес подтверждён!\n\n🏢 **Выберите сегмент недвижимости:**",
         "has_buttons": true,
         "has_location": false,
@@ -143,12 +143,12 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 1771
+      "duration_ms": 1777
     },
     {
       "step_num": 8,
       "step_type": "click_button",
-      "timestamp": "2026-02-03T17:08:56.241379",
+      "timestamp": "2026-03-04T20:52:34.407093",
       "description": "Click button: Офис",
       "data": {
         "button_text": "🏢 Офис",
@@ -156,43 +156,43 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 277
+      "duration_ms": 222
     },
     {
       "step_num": 9,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:08:58.001559",
+      "timestamp": "2026-03-04T20:52:36.194027",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549840,
+        "message_id": 1577895,
         "text": "✅ Сегмент: **Офис**\n\n📐 **Введите площадь объекта в м²:**\n\nПримеры: 150, 500.5, 1200",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 1759
+      "duration_ms": 1786
     },
     {
       "step_num": 10,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:08:58.109225",
+      "timestamp": "2026-03-04T20:52:36.333028",
       "description": "Send: 200",
       "data": {
         "text": "200",
-        "message_id": 1549841
+        "message_id": 1577896
       },
       "success": true,
       "error": null,
-      "duration_ms": 107
+      "duration_ms": 138
     },
     {
       "step_num": 11,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:08:59.875857",
+      "timestamp": "2026-03-04T20:52:38.105887",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549842,
+        "message_id": 1577897,
         "text": "✅ Площадь: **200 м²**\n\n💼 **Выберите тип сделки:**",
         "has_buttons": true,
         "has_location": false,
@@ -217,12 +217,12 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 1765
+      "duration_ms": 1772
     },
     {
       "step_num": 12,
       "step_type": "click_button",
-      "timestamp": "2026-02-03T17:09:00.100604",
+      "timestamp": "2026-03-04T20:52:38.345612",
       "description": "Click button: Аренда",
       "data": {
         "button_text": "🏷️ Аренда",
@@ -230,16 +230,16 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 224
+      "duration_ms": 239
     },
     {
       "step_num": 13,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:09:02.195072",
+      "timestamp": "2026-03-04T20:52:40.577417",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549842,
-        "text": "📊 **АНАЛИЗ РЫНКА**\n\n📍 **Адрес:** Россия, Москва, Ленинский проспект, 15\n🏗️ **Сегмент:** Офис\n📐 **Площадь:** 200 м²\n💼 **Тип сделки:** Аренда\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**\n\n• Медианная цена за м²: **3,175** ₽/м²/год\n• Диапазон: 91 — 380,006 ₽/м²/год\n• Оценка аренды объекта: **634,909** ₽\n• ГАП (годовой): **634,909** ₽\n• ГАП (месячный): 52,909 ₽\n• Найдено аналогов: **1031**\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📝 **СИТУАЦИЯ НА РЫНКЕ**\n\nРынок неоднородный, большой разброс цен. Достаточно дан",
+        "message_id": 1577897,
+        "text": "📊 **АНАЛИЗ РЫНКА**\n\n📍 **Адрес:** Россия, Москва, Ленинский проспект, 15\n🏗️ **Сегмент:** Офис\n📐 **Площадь:** 200 м²\n💼 **Тип сделки:** Аренда\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**\n\n• Медианная цена за м²: **7,745** ₽/м²/год\n• Диапазон: 3,962 — 18,501 ₽/м²/год\n• Оценка аренды объекта: **1,549,018** ₽\n• ГАП (годовой): **1,549,018** ₽\n• ГАП (месячный): 129,085 ₽\n• Найдено аналогов: **4**\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📝 **СИТУАЦИЯ НА РЫНКЕ**\n\nРынок неоднородный, большой разброс цен. Мало анало",
         "has_buttons": true,
         "has_location": false,
         "buttons": [
@@ -255,7 +255,7 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 2093
+      "duration_ms": 2231
     }
   ],
   "errors": [],

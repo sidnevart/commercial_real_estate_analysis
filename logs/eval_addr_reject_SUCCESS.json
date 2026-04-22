@@ -1,0 +1,122 @@
+{
+  "test_name": "eval_addr_reject",
+  "started_at": "2026-03-05T12:27:46.403061",
+  "finished_at": "2026-03-05T12:27:53.557733",
+  "success": true,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-03-05T12:27:46.506168",
+      "description": "Send: /cancel",
+      "data": {
+        "text": "/cancel",
+        "message_id": 1578479
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 102
+    },
+    {
+      "step_num": 2,
+      "step_type": "send_message",
+      "timestamp": "2026-03-05T12:27:47.608974",
+      "description": "Send: /evaluate",
+      "data": {
+        "text": "/evaluate",
+        "message_id": 1578480
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 101
+    },
+    {
+      "step_num": 3,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-05T12:27:49.376802",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1578481,
+        "text": "🎯 **Оценка лота**\n\nВведите данные объекта для оценки:\n\n• Адрес объекта, или\n• Ссылку на CIAN, или\n• ID лота с torgi.gov.ru\n\n**Примеры:**\n• Москва, Ленинский пр-т 42\n• 21000005000000029048\n• https://torgi.gov.ru/new/public/lots/lot/...\n\nДля отмены введите /cancel",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1766
+    },
+    {
+      "step_num": 4,
+      "step_type": "send_message",
+      "timestamp": "2026-03-05T12:27:49.475070",
+      "description": "Send: Москва, Тверская 12",
+      "data": {
+        "text": "Москва, Тверская 12",
+        "message_id": 1578482
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 98
+    },
+    {
+      "step_num": 5,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-05T12:27:51.571115",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1578485,
+        "text": "📍 **Найден адрес:**\nРоссия, Москва, Тверская улица, 12с17\n\nЭто верный адрес?",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "✅ Да, верно",
+            "data": "eval_address_confirm"
+          },
+          {
+            "text": "❌ Нет",
+            "data": "eval_address_reject"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2094
+    },
+    {
+      "step_num": 6,
+      "step_type": "click_button",
+      "timestamp": "2026-03-05T12:27:51.778852",
+      "description": "Reject address",
+      "data": {
+        "button_text": "❌ Нет",
+        "callback_data": "eval_address_reject"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 207
+    },
+    {
+      "step_num": 7,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-05T12:27:53.557571",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1578485,
+        "text": "📍 Введите адрес заново:",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1778
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total_steps": 7,
+    "successful_steps": 7,
+    "failed_steps": 0,
+    "total_errors": 0
+  }
+}

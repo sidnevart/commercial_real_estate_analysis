@@ -105,7 +105,8 @@ class TabBasedProcessor:
                                 lot_uuid: str,
                                 offer_type: str,
                                 lot_area: float,
-                                batch_size: int = 6) -> List[Offer]:
+                                batch_size: int = 6,
+                                progress_callback=None) -> List[Offer]:
         logger.info(f"🚀 МНОГОВКЛАДОЧНАЯ ОБРАБОТКА: {len(offer_urls)} объявлений")
         
         # Проверяем circuit breaker - если было много зависаний, сразу идем в последовательный режим
@@ -172,6 +173,11 @@ class TabBasedProcessor:
                     all_offers.extend(batch_offers)
                     successful_batches += 1
                     logger.info(f"✅ Батч {batch_idx + 1} завершен за {batch_duration:.1f}с: {len(batch_offers)} объявлений")
+                    if progress_callback:
+                        try:
+                            progress_callback(list(all_offers))
+                        except Exception as callback_error:
+                            logger.warning(f"⚠️ Ошибка progress_callback для батча {batch_idx + 1}: {callback_error}")
                 else:
                     logger.warning(f"⚠️ Батч {batch_idx + 1} не дал результатов")
                     failed_batches += 1
@@ -590,10 +596,17 @@ class TabBasedProcessor:
         except:
             pass
         
-        # 7. Создаем НОВЫЙ драйвер
+        # 7. Создаем НОВЫЙ драйвер (через ChromeSingleton если external)
         try:
             logger.info("🔄 Создание нового драйвера после экстренной очистки...")
-            self.parser.initialize_driver()
+            if getattr(self.parser, '_external_driver', False):
+                # Используем ChromeSingleton — НЕ создаём отдельный Chrome
+                from parser.chrome_singleton import get_chrome
+                chrome = get_chrome()
+                chrome.restart(reason="emergency_cleanup")
+                self.parser.driver = chrome.get_driver()
+            else:
+                self.parser.initialize_driver()
             self.driver = self.parser.driver
             self.main_tab = self.driver.current_window_handle
             logger.info("✅ Экстренная очистка завершена, новый драйвер создан")
@@ -617,7 +630,13 @@ class TabBasedProcessor:
         if not self.driver:
             logger.info("🔄 Создаем драйвер для последовательной обработки...")
             try:
-                self.parser.initialize_driver()
+                if getattr(self.parser, '_external_driver', False):
+                    from parser.chrome_singleton import get_chrome
+                    chrome = get_chrome()
+                    chrome.restart(reason="sequential_fallback")
+                    self.parser.driver = chrome.get_driver()
+                else:
+                    self.parser.initialize_driver()
                 self.driver = self.parser.driver
                 self.main_tab = self.driver.current_window_handle
             except Exception as e:

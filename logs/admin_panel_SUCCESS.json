@@ -1,43 +1,43 @@
 {
   "test_name": "admin_panel",
-  "started_at": "2026-02-03T17:11:11.493125",
-  "finished_at": "2026-02-03T17:11:14.598160",
+  "started_at": "2026-02-26T18:11:51.216843",
+  "finished_at": "2026-02-26T18:11:54.323382",
   "success": true,
   "steps": [
     {
       "step_num": 1,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:11:11.610519",
+      "timestamp": "2026-02-26T18:11:51.393969",
       "description": "Send: /cancel",
       "data": {
         "text": "/cancel",
-        "message_id": 1549905
+        "message_id": 1573893
       },
       "success": true,
       "error": null,
-      "duration_ms": 116
+      "duration_ms": 176
     },
     {
       "step_num": 2,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:11:12.757169",
+      "timestamp": "2026-02-26T18:11:52.500950",
       "description": "Send: /admin",
       "data": {
         "text": "/admin",
-        "message_id": 1549906
+        "message_id": 1573894
       },
       "success": true,
       "error": null,
-      "duration_ms": 145
+      "duration_ms": 105
     },
     {
       "step_num": 3,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:11:14.597870",
+      "timestamp": "2026-02-26T18:11:54.323144",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549907,
-        "text": "⚙️ **Панель управления**\n\n**📌 Текущий режим работы:**\n🏠 Локальный (работа с CSV-файлами, без парсинга)\n\n**🔔 Модули системы:**\n• Рассылка новых лотов: ✅ Включена\n• Парсер CIAN: ❌ Остановлен\n\n**📐 Настройки KPI:**\n• Радиус поиска аналогов: 2 км\n• Мин. доходность: 10%\n• Мин. капитализация: 10%\n\n👇 **Выберите раздел:**",
+        "message_id": 1573895,
+        "text": "⚙️ **Панель управления**\n\n**📌 Текущий режим работы:**\n🏠 Локальный (работа с CSV-файлами, без парсинга)\n\n**🔔 Модули системы:**\n• Рассылка новых лотов: ✅ Включена\n• Парсер CIAN: ❌ Остановлен\n\n**📐 Настройки KPI:**\n• Радиус поиска аналогов: 10.0 км\n• Мин. доходность: 15.0%\n• Мин. капитализация: 8.0%\n\n👇 **Выберите раздел:**",
         "has_buttons": true,
         "has_location": false,
         "buttons": [
@@ -50,8 +50,16 @@
             "data": "admin_settings"
           },
           {
+            "text": "👥 Работа в группах ❌",
+            "data": "admin_group_mode"
+          },
+          {
             "text": "🔔 Рассылка новых лотов ✅",
             "data": "admin_notifications"
+          },
+          {
+            "text": "🏛️ Парсер torgi.gov.ru ❌",
+            "data": "admin_torgi_parser"
           },
           {
             "text": "🔧 Парсер CIAN ❌",
@@ -69,12 +77,12 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 1839
+      "duration_ms": 1820
     },
     {
       "step_num": 4,
       "step_type": "assertion",
-      "timestamp": "2026-02-03T17:11:14.598034",
+      "timestamp": "2026-02-26T18:11:54.323293",
       "description": "Assert message has buttons admin panel buttons",
       "data": {},
       "success": true,

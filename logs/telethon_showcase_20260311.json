@@ -1,0 +1,32 @@
+{
+  "started_at_epoch": 1773255059.519459,
+  "updated_at_epoch": 1773255329.317308,
+  "bot_username": "@nedvizhka_analys_with_ai_bot",
+  "results": [
+    {
+      "command": "/analogs",
+      "address": "Москва, Тверская 12",
+      "success": true,
+      "response_text": "📊 Аналоги найдены (запрос от sidnevart)\n\n📍 Москва, Тверская 12\n\n🔷 **Аренда:**\n1. 📍 Москва, район Тверской, 1-я Тверская-Ямская ул., 13С1\n   • 275 м²\n   • 5,453 ₽/м²/мес\n   • **Общая аренда:** 1,499,983 ₽/мес\n   • **Район:** тверской\n   🔗 [Ссылка](https://www.cian.ru/rent/commercial/321512385/)\n\n2. 📍 Москва, район Тверской, Тверская ул., 23С1\n   • 264 м²\n   • 4,165 ₽/м²/мес\n   • **Общая аренда:** 1,099,000 ₽/мес\n   • **Район:** тверской\n   🔗 [Ссылка](https://www.cian.ru/rent/commercial/321855081/)\n\n3. 📍 Москва, район Тверской, 3-я Тверская-Ямская ул., 11\n   • 100 м²\n   • 2,997 ₽/м²/мес\n   • **Общая аренда:** 300,000 ₽/мес\n   • **Район:** тверской\n   🔗 [Ссылка](https://www.cian.ru/rent/commercial/319199599/)\n\n📊 **Всего найдено:** 5 объявлений",
+      "buttons": [],
+      "name": "analogs_msk",
+      "elapsed_sec": 2.7
+    },
+    {
+      "command": "/analogs",
+      "address": "Московская область, Люберцы, улица Барыкина, 3",
+      "success": true,
+      "response_text": "📊 Аналоги найдены (запрос от sidnevart)\n\n📍 Московская область, Люберцы, улица Барыкина, 3\n\n🔷 **Аренда:**\n1. 📍 Московская область, Люберцы, район Люберцы 2015 2018, Зенино ЖК Самолет мкр, ул. Барыкина, 5к1\n   • 60 м²\n   • 3 ₽/м²/мес\n   • **Общая аренда:** 165 ₽/мес\n   🔗 [Ссылка](https://lyubertsy.cian.ru/rent/commercial/324125887/)\n\n2. 📍 Московская область, Люберцы, район Люберцы 2015 2018, Зенино ЖК Самолет мкр, ул. Барыкина, 5к1\n   • 145 м²\n   • 3 ₽/м²/мес\n   • **Общая аренда:** 370 ₽/мес\n   🔗 [Ссылка](https://lyubertsy.cian.ru/rent/commercial/324076549/)\n\n3. 📍 Московская область, Люберцы, район Люберцы 2015 2018, Зенино ЖК Самолет мкр, ул. Барыкина, 5к1\n   • 85 м²\n   • 3 ₽/м²/мес\n   • **Общая аренда:** 230 ₽/мес\n   🔗 [Ссылка](https://lyubertsy.cian.ru/rent/commercial/324125778/)\n\n📊 **Всего найдено:** 3 объявлений",
+      "buttons": [],
+      "name": "analogs_mo",
+      "elapsed_sec": 6.2
+    },
+    {
+      "name": "market_msk",
+      "success": false,
+      "error": "timeout waiting for market:Москва, Тверская 12:final",
+      "traceback": "Traceback (most recent call last):\n  File \"/tmp/telethon_showcase_run2.py\", line 280, in main\n    result = await fn(client, bot, **kwargs)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/telethon_showcase_run2.py\", line 216, in run_market\n    final = await wait_event(client, bot, f'market:{address}:final', first.id - 1, 240, is_market_final, source_msg=first)\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/telethon_showcase_run2.py\", line 120, in wait_event\n    raise TimeoutError(f\"timeout waiting for {label}\")\nTimeoutError: timeout waiting for market:Москва, Тверская 12:final\n",
+      "elapsed_sec": 254.5
+    }
+  ]
+}

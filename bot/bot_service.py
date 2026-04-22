@@ -117,6 +117,13 @@ class BotService:
     
     async def stop(self):
         """Остановка бота"""
+        # Остановить Chrome singleton
+        try:
+            from parser.chrome_singleton import get_chrome
+            get_chrome().quit()
+        except Exception:
+            pass
+        
         if self.bot:
             await self.bot.stop()
         self._initialized = False

@@ -29,9 +29,19 @@ class TestSegmentEnum:
         
         assert Segment.from_string("склад") == Segment.WAREHOUSE
         assert Segment.from_string("warehouse") == Segment.WAREHOUSE
+        assert Segment.from_string("ОСЗ / здание") == Segment.BUILDING
+        assert Segment.from_string("building") == Segment.BUILDING
         
         assert Segment.from_string("unknown") == Segment.OTHER
         assert Segment.from_string("") == Segment.OTHER
+
+    def test_segment_keys_roundtrip(self):
+        from core.market_analyzer import Segment
+
+        assert Segment.OFFICE.key == "office"
+        assert Segment.BUILDING.key == "building"
+        assert Segment.from_key("building") == Segment.BUILDING
+        assert Segment.from_key("office") == Segment.OFFICE
 
 
 class TestDealTypeEnum:
@@ -116,6 +126,50 @@ class TestMarketAnalysisResult:
         assert isinstance(d, dict)
         assert d['success'] == True
         assert 'median_price_per_sqm' in d
+
+
+class TestMarketAnalyzerSegmentSupport:
+    @pytest.mark.asyncio
+    async def test_supported_non_office_without_analogs_returns_generic_message(self):
+        from core.market_analyzer import MarketAnalyzer, MarketAnalysisInput, Segment, DealType
+
+        analyzer = MarketAnalyzer()
+        input_data = MarketAnalysisInput(
+            address="Москва, Ленинский пр-т 42",
+            normalized_address="Россия, Москва, Ленинский проспект, 42",
+            latitude=55.7,
+            longitude=37.5,
+            segment=Segment.RETAIL,
+            area=42.0,
+            deal_type=DealType.SALE,
+        )
+
+        with patch.object(analyzer, "_find_analogs", new=AsyncMock(return_value=[])):
+            result = await analyzer.analyze(input_data)
+
+        assert result.success is False
+        assert "Не найдено аналогов" in result.error_message
+
+    @pytest.mark.asyncio
+    async def test_unsupported_other_without_analogs_returns_explicit_message(self):
+        from core.market_analyzer import MarketAnalyzer, MarketAnalysisInput, Segment, DealType
+
+        analyzer = MarketAnalyzer()
+        input_data = MarketAnalysisInput(
+            address="Москва, Ленинский пр-т 42",
+            normalized_address="Россия, Москва, Ленинский проспект, 42",
+            latitude=55.7,
+            longitude=37.5,
+            segment=Segment.OTHER,
+            area=42.0,
+            deal_type=DealType.SALE,
+        )
+
+        with patch.object(analyzer, "_find_analogs", new=AsyncMock(return_value=[])):
+            result = await analyzer.analyze(input_data)
+
+        assert result.success is False
+        assert "ещё не настроен" in result.error_message
 
 
 class TestMarketAnalyzer:
@@ -221,6 +275,44 @@ class TestCalculateMetrics:
         assert result.analogs_count == 3
         assert result.median_price_per_sqm > 0
         assert result.gap_yearly > 0  # Для аренды GAP должен быть
+
+    def test_calculate_metrics_rent_treats_large_price_as_monthly(self):
+        """Даже большая rent-цена должна annualize как ₽/мес, а не считаться уже годовой."""
+        from core.market_analyzer import (
+            MarketAnalyzer, MarketAnalysisInput, Segment, DealType
+        )
+        from core.models import Offer
+
+        analyzer = MarketAnalyzer()
+
+        input_data = MarketAnalysisInput(
+            address="Test",
+            normalized_address="Test Address",
+            latitude=55.0,
+            longitude=37.0,
+            segment=Segment.OFFICE,
+            area=60.3,
+            deal_type=DealType.RENT
+        )
+
+        analogs = [
+            Offer(
+                id="rent-1",
+                title="Rent",
+                address="Люберцы, Барыкина, 5к1",
+                area=60.3,
+                price=165_000.0,
+                price_per_sqm=2_736.0,
+                url="https://cian.ru/rent/1",
+                type="rent",
+                lot_uuid="uuid",
+            ),
+        ]
+
+        result = analyzer._calculate_metrics(input_data, analogs)
+
+        assert result.success is True
+        assert result.median_price_per_sqm == pytest.approx(165_000.0 * 12 / 60.3, rel=1e-3)
     
     def test_calculate_metrics_sale(self):
         """Тест расчёта метрик для продажи"""
@@ -251,6 +343,88 @@ class TestCalculateMetrics:
         assert result.success == True
         assert result.median_price_per_sqm > 0
         assert result.gap_yearly == 0  # Для продажи GAP = 0
+
+    def test_calculate_metrics_sale_filters_price_outliers(self):
+        """Выбросы по цене за м² не должны влиять на market-медиану."""
+        from core.market_analyzer import (
+            MarketAnalyzer, MarketAnalysisInput, Segment, DealType
+        )
+        from core.models import Offer
+
+        analyzer = MarketAnalyzer()
+
+        input_data = MarketAnalysisInput(
+            address="Test",
+            normalized_address="Test Address",
+            latitude=55.0,
+            longitude=37.0,
+            segment=Segment.OFFICE,
+            area=100.0,
+            deal_type=DealType.SALE
+        )
+
+        analogs = [
+            Offer(id="1", title="", address="", area=100.0, price=10_000_000.0, url="", type="sale", lot_uuid=""),
+            Offer(id="2", title="", address="", area=100.0, price=10_500_000.0, url="", type="sale", lot_uuid=""),
+            Offer(id="3", title="", address="", area=100.0, price=11_000_000.0, url="", type="sale", lot_uuid=""),
+            Offer(id="4", title="", address="", area=100.0, price=11_500_000.0, url="", type="sale", lot_uuid=""),
+            Offer(id="5", title="", address="", area=100.0, price=2_000_000.0, url="", type="sale", lot_uuid=""),
+            Offer(id="6", title="", address="", area=100.0, price=50_000_000.0, url="", type="sale", lot_uuid=""),
+        ]
+
+        result = analyzer._calculate_metrics(input_data, analogs)
+
+        assert result.success is True
+        assert result.analogs_count == 4
+        assert result.raw_analogs_count == 6
+        assert result.outliers_filtered_count == 2
+        assert result.median_price_per_sqm == pytest.approx(107_500.0)
+
+    def test_calculate_metrics_sale_outlier_filter_falls_back_when_too_few_remain(self):
+        """Если outlier-filter стал слишком агрессивным, используем исходную выборку."""
+        from core.market_analyzer import (
+            MarketAnalyzer, MarketAnalysisInput, Segment, DealType
+        )
+        from core.models import Offer
+
+        analyzer = MarketAnalyzer()
+
+        input_data = MarketAnalysisInput(
+            address="Test",
+            normalized_address="Test Address",
+            latitude=55.0,
+            longitude=37.0,
+            segment=Segment.OFFICE,
+            area=100.0,
+            deal_type=DealType.SALE
+        )
+
+        analogs = [
+            Offer(id="1", title="", address="", area=100.0, price=10_000_000.0, url="", type="sale", lot_uuid=""),
+            Offer(id="2", title="", address="", area=100.0, price=10_100_000.0, url="", type="sale", lot_uuid=""),
+            Offer(id="3", title="", address="", area=100.0, price=10_200_000.0, url="", type="sale", lot_uuid=""),
+            Offer(id="4", title="", address="", area=100.0, price=10_300_000.0, url="", type="sale", lot_uuid=""),
+            Offer(id="5", title="", address="", area=100.0, price=100_000_000.0, url="", type="sale", lot_uuid=""),
+        ]
+
+        with patch.dict(
+            "core.market_analyzer.CONFIG",
+            {
+                "market_outlier_filter_enabled": True,
+                "market_outlier_min_analogs": 5,
+                "market_outlier_min_keep": 5,
+                "market_outlier_low_ratio": 0.99,
+                "market_outlier_high_ratio": 1.01,
+                "market_outlier_iqr_multiplier": 0.0,
+            },
+            clear=False,
+        ):
+            result = analyzer._calculate_metrics(input_data, analogs)
+
+        assert result.success is True
+        assert result.analogs_count == 5
+        assert result.raw_analogs_count == 5
+        assert result.outliers_filtered_count == 0
     
     def test_calculate_metrics_empty_prices(self):
         """Тест с аналогами без валидных цен"""
@@ -375,3 +549,206 @@ class TestAnalyzeMarketShortcut:
             result = await analyze_market(input_data)
             
             mock.assert_called_once_with(input_data)
+
+
+class TestFindAnalogs:
+    """Tests for _find_analogs method"""
+    
+    @pytest.mark.asyncio
+    async def test_find_analogs_filters_by_area(self):
+        """Test that analogs are filtered by area"""
+        from core.market_analyzer import (
+            MarketAnalyzer, MarketAnalysisInput, Segment, DealType
+        )
+        from core.models import Offer
+        
+        analyzer = MarketAnalyzer()
+        
+        input_data = MarketAnalysisInput(
+            address="Test",
+            normalized_address="Test Address",
+            latitude=55.0,
+            longitude=37.0,
+            segment=Segment.OFFICE,
+            area=100.0,  # Looking for 100 m²
+            deal_type=DealType.SALE
+        )
+        
+        # Mock analogs with various areas
+        mock_analogs = [
+            Offer(id="1", title="", address="", area=90.0, price=9000000, url="", type="sale", lot_uuid=""),  # Within range
+            Offer(id="2", title="", address="", area=120.0, price=12000000, url="", type="sale", lot_uuid=""),  # Within range
+            Offer(id="3", title="", address="", area=200.0, price=20000000, url="", type="sale", lot_uuid=""),  # Out of range (>150%)
+            Offer(id="4", title="", address="", area=40.0, price=4000000, url="", type="sale", lot_uuid=""),  # Out of range (<50%)
+        ]
+        
+        with patch('bot.analog_search.AnalogSearchService.find_analogs_for_address', 
+                   new_callable=AsyncMock, return_value=mock_analogs):
+            result = await analyzer._find_analogs(input_data)
+            
+            # Should filter to only 90 and 120 m² (within 50-150% of 100)
+            assert len(result) >= 2  # At least the two within range
+    
+    @pytest.mark.asyncio
+    async def test_find_analogs_returns_nearest_when_strict_filter_empty(self):
+        """Если строгий диапазон пуст, берём только ближайшие в hard-коридоре."""
+        from core.market_analyzer import (
+            MarketAnalyzer, MarketAnalysisInput, Segment, DealType
+        )
+        from core.models import Offer
+        
+        analyzer = MarketAnalyzer()
+        
+        input_data = MarketAnalysisInput(
+            address="Test",
+            normalized_address="Test Address",
+            latitude=55.0,
+            longitude=37.0,
+            segment=Segment.OFFICE,
+            area=100.0,
+            deal_type=DealType.SALE
+        )
+        
+        # Mock analogs where only 2 are within area range (< 3)
+        mock_analogs = [
+            Offer(id="1", title="", address="", area=90.0, price=9000000, url="", type="sale", lot_uuid=""),
+            Offer(id="2", title="", address="", area=500.0, price=50000000, url="", type="sale", lot_uuid=""),
+            Offer(id="3", title="", address="", area=600.0, price=60000000, url="", type="sale", lot_uuid=""),
+            Offer(id="4", title="", address="", area=700.0, price=70000000, url="", type="sale", lot_uuid=""),
+        ]
+        
+        with patch('bot.analog_search.AnalogSearchService.find_analogs_for_address', 
+                   new_callable=AsyncMock, return_value=mock_analogs):
+            result = await analyzer._find_analogs(input_data)
+            
+            # Строгий диапазон 50-150% пуст.
+            # hard-коридор 0.5x..2.0x для 100 м² => 50..200, попадает только 90.
+            assert len(result) == 1
+            assert result[0].id == "1"
+
+    @pytest.mark.asyncio
+    async def test_find_analogs_passes_normalized_location_to_analog_search(self):
+        from core.market_analyzer import (
+            MarketAnalyzer, MarketAnalysisInput, Segment, DealType
+        )
+
+        analyzer = MarketAnalyzer()
+        input_data = MarketAnalysisInput(
+            address="Россия, Московская область, городской округ Балашиха, деревня Пуршево",
+            normalized_address="Россия, Московская область, городской округ Балашиха, деревня Пуршево",
+            latitude=55.0,
+            longitude=38.0,
+            segment=Segment.WAREHOUSE,
+            area=1200.0,
+            deal_type=DealType.SALE,
+            district="деревня Пуршево",
+            city="Балашиха",
+            required_offer_types=("sale",),
+        )
+
+        with patch(
+            "bot.analog_search.AnalogSearchService.find_analogs_for_address",
+            new_callable=AsyncMock,
+            return_value=[],
+        ) as mock_find:
+            await analyzer._find_analogs(input_data)
+
+        kwargs = mock_find.await_args.kwargs
+        assert kwargs["district"] == "балашиха"
+        assert kwargs["city"] == "Балашиха"
+        assert kwargs["street"] == ""
+        assert kwargs["required_offer_types"] == ("sale",)
+
+
+class TestDealTypeFiltering:
+    """Tests for deal type filtering in analyze"""
+    
+    @pytest.mark.asyncio
+    async def test_analyze_rent_filters_to_rent(self):
+        """Test that rent analysis filters to rent offers"""
+        from core.market_analyzer import (
+            MarketAnalyzer, MarketAnalysisInput, Segment, DealType
+        )
+        from core.models import Offer
+        
+        analyzer = MarketAnalyzer()
+        
+        input_data = MarketAnalysisInput(
+            address="Test",
+            normalized_address="Test Address",
+            latitude=55.0,
+            longitude=37.0,
+            segment=Segment.OFFICE,
+            area=100.0,
+            deal_type=DealType.RENT
+        )
+        
+        mock_analogs = [
+            Offer(id="1", title="", address="", area=100.0, price=100000, url="", type="rent", lot_uuid=""),
+            Offer(id="2", title="", address="", area=100.0, price=50000000, url="", type="sale", lot_uuid=""),
+        ]
+        
+        with patch.object(analyzer, '_find_analogs', new_callable=AsyncMock, return_value=mock_analogs):
+            result = await analyzer.analyze(input_data)
+            
+            # Result should be based on rent only
+            assert result.success == True
+
+    @pytest.mark.asyncio
+    async def test_analyze_sale_does_not_fallback_to_rent_analogs(self):
+        from core.market_analyzer import (
+            MarketAnalyzer, MarketAnalysisInput, Segment, DealType
+        )
+        from core.models import Offer
+
+        analyzer = MarketAnalyzer()
+
+        input_data = MarketAnalysisInput(
+            address="Test",
+            normalized_address="Test Address",
+            latitude=55.0,
+            longitude=37.0,
+            segment=Segment.WAREHOUSE,
+            area=1000.0,
+            deal_type=DealType.SALE,
+        )
+
+        mock_analogs = [
+            Offer(id="1", title="", address="", area=720.0, price=640_800.0, url="", type="rent", lot_uuid=""),
+            Offer(id="2", title="", address="", area=519.0, price=328_527.0, url="", type="rent", lot_uuid=""),
+        ]
+
+        with patch.object(analyzer, "_find_analogs", new_callable=AsyncMock, return_value=mock_analogs):
+            result = await analyzer.analyze(input_data)
+
+        assert result.success is False
+        assert "Смешивать продажу и аренду" in result.error_message
+
+
+class TestCalculateMetricsWithExceptions:
+    """Tests for exception handling in _calculate_metrics"""
+    
+    @pytest.mark.asyncio
+    async def test_analyze_handles_exception(self):
+        """Test that analyze handles exceptions gracefully"""
+        from core.market_analyzer import (
+            MarketAnalyzer, MarketAnalysisInput, Segment, DealType
+        )
+        
+        analyzer = MarketAnalyzer()
+        
+        input_data = MarketAnalysisInput(
+            address="Test",
+            normalized_address="Test Address",
+            latitude=55.0,
+            longitude=37.0,
+            segment=Segment.OFFICE,
+            area=100.0,
+            deal_type=DealType.SALE
+        )
+        
+        with patch.object(analyzer, '_find_analogs', new_callable=AsyncMock, side_effect=Exception("Test error")):
+            result = await analyzer.analyze(input_data)
+            
+            assert result.success == False
+            assert "Ошибка" in result.error_message

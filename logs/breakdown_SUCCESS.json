@@ -1,504 +1,98 @@
 {
   "test_name": "breakdown",
-  "started_at": "2026-02-03T17:13:23.723649",
-  "finished_at": "2026-02-03T17:13:51.518090",
+  "started_at": "2026-02-26T17:43:15.351779",
+  "finished_at": "2026-02-26T17:43:24.861193",
   "success": true,
   "steps": [
     {
       "step_num": 1,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:13:23.899642",
+      "timestamp": "2026-02-26T17:43:15.459531",
       "description": "Send: /cancel",
       "data": {
         "text": "/cancel",
-        "message_id": 1549990
+        "message_id": 1573500
       },
       "success": true,
       "error": null,
-      "duration_ms": 175
+      "duration_ms": 107
     },
     {
       "step_num": 2,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:13:24.513979",
+      "timestamp": "2026-02-26T17:43:16.111139",
       "description": "Send: /evaluate",
       "data": {
         "text": "/evaluate",
-        "message_id": 1549991
+        "message_id": 1573502
       },
       "success": true,
       "error": null,
-      "duration_ms": 113
+      "duration_ms": 150
     },
     {
       "step_num": 3,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:13:26.348174",
+      "timestamp": "2026-02-26T17:43:17.876957",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549992,
-        "text": "🎯 **Оценка лота**\n\nВведите данные объекта для оценки:\n\n• Адрес объекта, или\n• Ссылку на CIAN, или\n• ID лота с torgi.gov.ru\n\n**Примеры:**\n• Москва, Ленинский пр-т 42\n• https://cian.ru/sale/commercial/123456\n\nДля отмены введите /cancel",
+        "message_id": 1573503,
+        "text": "🎯 **Оценка лота**\n\nВведите данные объекта для оценки:\n\n• Адрес объекта, или\n• Ссылку на CIAN, или\n• ID лота с torgi.gov.ru\n\n**Примеры:**\n• Москва, Ленинский пр-т 42\n• 21000005000000029048\n• https://torgi.gov.ru/new/public/lots/lot/...\n\nДля отмены введите /cancel",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 1833
+      "duration_ms": 1765
     },
     {
       "step_num": 4,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:13:26.529785",
+      "timestamp": "2026-02-26T17:43:17.998517",
       "description": "Send: Москва, Ленинский проспект 50",
       "data": {
         "text": "Москва, Ленинский проспект 50",
-        "message_id": 1549993
+        "message_id": 1573504
       },
       "success": true,
       "error": null,
-      "duration_ms": 181
+      "duration_ms": 121
     },
     {
       "step_num": 5,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:13:28.765734",
+      "timestamp": "2026-02-26T17:43:20.699638",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549996,
-        "text": "📍 **Найден адрес:**\nРоссия, Москва, Ленинский проспект, 50А\n\nЭто верный адрес?",
-        "has_buttons": true,
-        "has_location": false,
-        "buttons": [
-          {
-            "text": "✅ Да, верно",
-            "data": "eval_address_confirm"
-          },
-          {
-            "text": "❌ Нет",
-            "data": "eval_address_reject"
-          }
-        ]
+        "message_id": 1573505,
+        "text": "❌ **Адрес не найден**\n\nПопробуйте ввести адрес заново с указанием города.",
+        "has_buttons": false,
+        "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 2235
+      "duration_ms": 2700
     },
     {
       "step_num": 6,
-      "step_type": "click_button",
-      "timestamp": "2026-02-03T17:13:29.045163",
-      "description": "Click button: Да, верно",
-      "data": {
-        "button_text": "✅ Да, верно",
-        "callback_data": "eval_address_confirm"
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 279
-    },
-    {
-      "step_num": 7,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:13:30.821361",
+      "timestamp": "2026-02-26T17:43:24.861063",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549996,
-        "text": "✅ Адрес подтверждён!\n\n🏢 **Выберите сегмент недвижимости:**",
-        "has_buttons": true,
-        "has_location": false,
-        "buttons": [
-          {
-            "text": "🏢 Офис",
-            "data": "eval_seg_office"
-          },
-          {
-            "text": "🏪 Стрит-ритейл",
-            "data": "eval_seg_retail"
-          },
-          {
-            "text": "🏛️ ОСЗ / здание",
-            "data": "eval_seg_building"
-          },
-          {
-            "text": "📦 Склад",
-            "data": "eval_seg_warehouse"
-          },
-          {
-            "text": "🏭 Производство",
-            "data": "eval_seg_industrial"
-          },
-          {
-            "text": "🌍 Земля",
-            "data": "eval_seg_land"
-          },
-          {
-            "text": "❓ Другое",
-            "data": "eval_seg_other"
-          },
-          {
-            "text": "❌ Отмена",
-            "data": "eval_cancel"
-          }
-        ]
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 1775
-    },
-    {
-      "step_num": 8,
-      "step_type": "click_button",
-      "timestamp": "2026-02-03T17:13:31.037057",
-      "description": "Click button: Офис",
-      "data": {
-        "button_text": "🏢 Офис",
-        "callback_data": "eval_seg_office"
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 215
-    },
-    {
-      "step_num": 9,
-      "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:13:32.809406",
-      "description": "Wait for bot response",
-      "data": {
-        "message_id": 1549996,
-        "text": "✅ Сегмент: **Офис**\n\n📐 **Введите площадь объекта в м²:**\n\nПримеры: 150, 500.5, 1200",
+        "message_id": 1573505,
+        "text": "❌ **Адрес не найден**\n\nПопробуйте ввести адрес заново с указанием города.",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 1771
-    },
-    {
-      "step_num": 10,
-      "step_type": "send_message",
-      "timestamp": "2026-02-03T17:13:32.930451",
-      "description": "Send: 200",
-      "data": {
-        "text": "200",
-        "message_id": 1549997
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 120
-    },
-    {
-      "step_num": 11,
-      "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:13:34.733756",
-      "description": "Wait for bot response",
-      "data": {
-        "message_id": 1549998,
-        "text": "✅ Площадь: **200 м²**\n\n💵 **Введите цену объекта в рублях:**\n\nПримеры: 15000000, 25 500 000, 8.5 млн",
-        "has_buttons": false,
-        "has_location": false
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 1802
-    },
-    {
-      "step_num": 12,
-      "step_type": "send_message",
-      "timestamp": "2026-02-03T17:13:34.848025",
-      "description": "Send: 30000000",
-      "data": {
-        "text": "30000000",
-        "message_id": 1549999
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 114
-    },
-    {
-      "step_num": 13,
-      "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:13:36.618331",
-      "description": "Wait for bot response",
-      "data": {
-        "message_id": 1550000,
-        "text": "✅ Цена: **30,000,000 ₽**\n\n💼 **Выберите тип сделки:**",
-        "has_buttons": true,
-        "has_location": false,
-        "buttons": [
-          {
-            "text": "🏷️ Аренда",
-            "data": "eval_deal_rent"
-          },
-          {
-            "text": "💰 Покупка",
-            "data": "eval_deal_sale"
-          },
-          {
-            "text": "⬅️ Назад",
-            "data": "eval_back_price"
-          },
-          {
-            "text": "❌ Отмена",
-            "data": "eval_cancel"
-          }
-        ]
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 1769
-    },
-    {
-      "step_num": 14,
-      "step_type": "click_button",
-      "timestamp": "2026-02-03T17:13:36.821594",
-      "description": "Click button: Покупка",
-      "data": {
-        "button_text": "💰 Покупка",
-        "callback_data": "eval_deal_sale"
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 202
-    },
-    {
-      "step_num": 15,
-      "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:13:38.591919",
-      "description": "Wait for bot response",
-      "data": {
-        "message_id": 1550000,
-        "text": "✅ Тип сделки: **Покупка**\n\n📊 **Выберите базу для сравнения:**\n\n🤖 **Автоматическая** — система подберёт аналоги\n⚙️ **Кастомная** — настроить параметры вручную",
-        "has_buttons": true,
-        "has_location": false,
-        "buttons": [
-          {
-            "text": "🤖 Автоматическая",
-            "data": "eval_compare_auto"
-          },
-          {
-            "text": "⚙️ Кастомная",
-            "data": "eval_compare_custom"
-          },
-          {
-            "text": "⬅️ Назад",
-            "data": "eval_back_deal"
-          },
-          {
-            "text": "❌ Отмена",
-            "data": "eval_cancel"
-          }
-        ]
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 1769
-    },
-    {
-      "step_num": 16,
-      "step_type": "click_button",
-      "timestamp": "2026-02-03T17:13:38.808302",
-      "description": "Click button: Автомат",
-      "data": {
-        "button_text": "🤖 Автоматическая",
-        "callback_data": "eval_compare_auto"
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 215
-    },
-    {
-      "step_num": 17,
-      "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:13:40.583374",
-      "description": "Wait for bot response",
-      "data": {
-        "message_id": 1550000,
-        "text": "📈 **Пороговые значения KPI:**\n\n• Мин. доходность: 10%\n• Мин. капитализация: 10.0%\n• Макс. срок окупаемости: 15.0 лет\n\nИспользовать эти значения или изменить?",
-        "has_buttons": true,
-        "has_location": false,
-        "buttons": [
-          {
-            "text": "✅ Использовать (доход. 10%, капит. 10.0%)",
-            "data": "eval_kpi_default"
-          },
-          {
-            "text": "⚙️ Изменить пороги",
-            "data": "eval_kpi_custom"
-          },
-          {
-            "text": "⬅️ Назад",
-            "data": "eval_back_compare"
-          },
-          {
-            "text": "❌ Отмена",
-            "data": "eval_cancel"
-          }
-        ]
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 1774
-    },
-    {
-      "step_num": 18,
-      "step_type": "click_button",
-      "timestamp": "2026-02-03T17:13:40.830286",
-      "description": "Click button: Использовать",
-      "data": {
-        "button_text": "✅ Использовать (доход. 10%, капит. 10.0%)",
-        "callback_data": "eval_kpi_default"
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 246
-    },
-    {
-      "step_num": 19,
-      "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:13:43.002319",
-      "description": "Wait for bot response",
-      "data": {
-        "message_id": 1550000,
-        "text": "🎯 **ОЦЕНКА ЛОТА**\n\n📍 **Адрес:** Россия, Москва, Ленинский проспект, 50А\n🏗️ **Сегмент:** Офис\n📐 **Площадь:** 200 м²\n💵 **Цена:** 30,000,000 ₽\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📊 **СРАВНЕНИЕ С РЫНКОМ**\n\n• Ваша цена за м²: 150,000 ₽\n• Рыночная цена за м²: 450,243 ₽\n• Отклонение от рынка: 📉 **-66.7%** (ниже рынка!)\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **ИНВЕСТИЦИОННЫЕ ПОКАЗАТЕЛИ**\n\n• ГАП (годовой): 7,616,610 ₽\n• Доходность: ✅ **25.4%**\n• Срок окупаемости: ✅ 3.9 лет\n• Капитализация: ✅ 60,048,649 ₽ (**200.2%**)\n\n━━━━━━━━",
-        "has_buttons": true,
-        "has_location": false,
-        "buttons": [
-          {
-            "text": "📊 Показать расчёты",
-            "data": "eval_show_breakdown"
-          },
-          {
-            "text": "🔄 Новая оценка",
-            "data": "eval_new"
-          },
-          {
-            "text": "📈 Анализ рынка",
-            "data": "market_new"
-          }
-        ]
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 2171
-    },
-    {
-      "step_num": 20,
-      "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:13:47.146421",
-      "description": "Wait for bot response",
-      "data": {
-        "message_id": 1550000,
-        "text": "🎯 **ОЦЕНКА ЛОТА**\n\n📍 **Адрес:** Россия, Москва, Ленинский проспект, 50А\n🏗️ **Сегмент:** Офис\n📐 **Площадь:** 200 м²\n💵 **Цена:** 30,000,000 ₽\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📊 **СРАВНЕНИЕ С РЫНКОМ**\n\n• Ваша цена за м²: 150,000 ₽\n• Рыночная цена за м²: 450,243 ₽\n• Отклонение от рынка: 📉 **-66.7%** (ниже рынка!)\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **ИНВЕСТИЦИОННЫЕ ПОКАЗАТЕЛИ**\n\n• ГАП (годовой): 7,616,610 ₽\n• Доходность: ✅ **25.4%**\n• Срок окупаемости: ✅ 3.9 лет\n• Капитализация: ✅ 60,048,649 ₽ (**200.2%**)\n\n━━━━━━━━",
-        "has_buttons": true,
-        "has_location": false,
-        "buttons": [
-          {
-            "text": "📊 Показать расчёты",
-            "data": "eval_show_breakdown"
-          },
-          {
-            "text": "🔄 Новая оценка",
-            "data": "eval_new"
-          },
-          {
-            "text": "📈 Анализ рынка",
-            "data": "market_new"
-          }
-        ]
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 2141
-    },
-    {
-      "step_num": 21,
-      "step_type": "click_button",
-      "timestamp": "2026-02-03T17:13:47.432552",
-      "description": "Click button: Показать расчёты",
-      "data": {
-        "button_text": "📊 Показать расчёты",
-        "callback_data": "eval_show_breakdown"
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 285
-    },
-    {
-      "step_num": 22,
-      "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:13:49.553475",
-      "description": "Wait for bot response",
-      "data": {
-        "message_id": 1550000,
-        "text": "📊 **ДЕТАЛЬНЫЙ РАСЧЁТ**\n━━━━━━━━━━━━━━━━━━━━━━\n\n1️⃣ **ВХОДНЫЕ ДАННЫЕ**\n• Цена объекта: 30,000,000 ₽\n• Площадь: 200 м²\n• Адрес: Россия, Москва, Ленинский проспект, 50А\n• Сегмент: Офис\n• Тип сделки: Покупка\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n2️⃣ **РАСЧЁТ ЦЕНЫ ЗА М²**\n  Цена ÷ Площадь = 30,000,000 ÷ 200\n  **= 150,000 ₽/м²**\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n3️⃣ **СРАВНЕНИЕ С РЫНКОМ**\n• Найдено аналогов: 208\n• Средняя цена аналогов: 450,243 ₽/м²\n• Ваша цена: 150,000 ₽/м²\n\n  Отклонение = (Ваша − Рынок) ÷ Рынок × 100%\n  ",
-        "has_buttons": true,
-        "has_location": false,
-        "buttons": [
-          {
-            "text": "⬅️ К результату",
-            "data": "eval_back_to_result"
-          },
-          {
-            "text": "🔄 Новая оценка",
-            "data": "eval_new"
-          },
-          {
-            "text": "📈 Анализ рынка",
-            "data": "market_new"
-          }
-        ]
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 2120
-    },
-    {
-      "step_num": 23,
-      "step_type": "click_button",
-      "timestamp": "2026-02-03T17:13:49.752597",
-      "description": "Click button: К результату",
-      "data": {
-        "button_text": "⬅️ К результату",
-        "callback_data": "eval_back_to_result"
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 198
-    },
-    {
-      "step_num": 24,
-      "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:13:51.517974",
-      "description": "Wait for bot response",
-      "data": {
-        "message_id": 1550000,
-        "text": "🎯 **ОЦЕНКА ЛОТА**\n\n📍 **Адрес:** Россия, Москва, Ленинский проспект, 50А\n🏗️ **Сегмент:** Офис\n📐 **Площадь:** 200 м²\n💵 **Цена:** 30,000,000 ₽\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📊 **СРАВНЕНИЕ С РЫНКОМ**\n\n• Ваша цена за м²: 150,000 ₽\n• Рыночная цена за м²: 450,243 ₽\n• Отклонение от рынка: 📉 **-66.7%** (ниже рынка!)\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **ИНВЕСТИЦИОННЫЕ ПОКАЗАТЕЛИ**\n\n• ГАП (годовой): 7,616,610 ₽\n• Доходность: ✅ **25.4%**\n• Срок окупаемости: ✅ 3.9 лет\n• Капитализация: ✅ 60,048,649 ₽ (**200.2%**)\n\n━━━━━━━━",
-        "has_buttons": true,
-        "has_location": false,
-        "buttons": [
-          {
-            "text": "📊 Показать расчёты",
-            "data": "eval_show_breakdown"
-          },
-          {
-            "text": "🔄 Новая оценка",
-            "data": "eval_new"
-          },
-          {
-            "text": "📈 Анализ рынка",
-            "data": "market_new"
-          }
-        ]
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 1764
+      "duration_ms": 2159
     }
   ],
   "errors": [],
   "summary": {
-    "total_steps": 24,
-    "successful_steps": 24,
+    "total_steps": 6,
+    "successful_steps": 6,
     "failed_steps": 0,
     "total_errors": 0
   }

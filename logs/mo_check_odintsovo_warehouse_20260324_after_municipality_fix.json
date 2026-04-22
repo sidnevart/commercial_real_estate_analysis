@@ -1,0 +1,55 @@
+{
+  "success": false,
+  "error": "No final /market result with 'Оценить лот' button",
+  "finished_at": "2026-03-24T01:38:55.457136",
+  "steps": [
+    {
+      "name": "market_intro",
+      "ok": true,
+      "details": "received intro",
+      "message_id": 1599103,
+      "text_preview": "📊 **Анализ рынка недвижимости**  Введите адрес объекта для анализа.  **Примеры:** • Москва, ул. Тверская, 12 • Подольск, Ленина 15 • МО, Химки, Юбилейный пр-т 1  💡 __Совет: указывайте полный адрес для точного геокодирова",
+      "at": "2026-03-24T01:23:45.925610"
+    },
+    {
+      "name": "address_confirm",
+      "ok": true,
+      "details": "received address confirm",
+      "message_id": 1599107,
+      "text_preview": "📍 **Найден адрес:** Россия, Московская область, Одинцовский городской округ, посёлок Часцы, Можайское шоссе, 131Бк5  Это верный адрес?",
+      "at": "2026-03-24T01:23:45.925610"
+    },
+    {
+      "name": "segment_prompt",
+      "ok": true,
+      "details": "segment prompt shown",
+      "message_id": 1599107,
+      "text_preview": "✅ Адрес подтверждён!  🏢 **Выберите сегмент недвижимости:**",
+      "at": "2026-03-24T01:23:45.925610"
+    },
+    {
+      "name": "area_prompt",
+      "ok": true,
+      "details": "area prompt shown",
+      "message_id": 1599107,
+      "text_preview": "✅ Сегмент: **Склад**  📐 **Введите площадь объекта в м²:**  Примеры: 150, 500.5, 1200",
+      "at": "2026-03-24T01:23:45.925610"
+    },
+    {
+      "name": "deal_prompt",
+      "ok": true,
+      "details": "deal prompt shown",
+      "message_id": 1599109,
+      "text_preview": "✅ Площадь: **1,000 м²**  💼 **Выберите тип сделки:**",
+      "at": "2026-03-24T01:23:45.925610"
+    },
+    {
+      "name": "failure",
+      "ok": false,
+      "details": "No final /market result with 'Оценить лот' button",
+      "message_id": null,
+      "text_preview": null,
+      "at": "2026-03-24T01:23:45.925610"
+    }
+  ]
+}

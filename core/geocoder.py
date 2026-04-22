@@ -11,12 +11,142 @@
 
 import logging
 import asyncio
-from typing import Optional, Tuple, Dict, Any
+import math
+import re
+from typing import Optional, Tuple, Dict, Any, List
 from dataclasses import dataclass
 
 from core.config import CONFIG
 
 logger = logging.getLogger(__name__)
+
+_SMALL_LOCALITY_PREFIXES = (
+    "дер. ",
+    "д. ",
+    "деревня ",
+    "с. ",
+    "село ",
+    "пос. ",
+    "поселок ",
+    "посёлок ",
+    "пгт ",
+    "рп ",
+    "рабочий поселок ",
+    "рабочий посёлок ",
+)
+
+_SMALL_LOCALITY_EXPANSIONS = {
+    "д.": "деревня",
+    "дер.": "деревня",
+    "пос.": "поселок",
+    "с.": "село",
+}
+
+
+def _looks_like_small_locality(value: str) -> bool:
+    normalized = (value or "").strip().lower()
+    return any(normalized.startswith(prefix) for prefix in _SMALL_LOCALITY_PREFIXES)
+
+
+def _extract_mo_municipality(address: str) -> str:
+    text = (address or "").strip()
+    if not text:
+        return ""
+
+    patterns = (
+        r"городской округ\s+([а-яa-z0-9ё\-]+)",
+        r"([а-яa-z0-9ё\-]+)\s+городской округ",
+        r"\bг(?:ород)?\.?\s+([а-яa-z0-9ё\-]+)",
+        r"\bгород\s+([а-яa-z0-9ё\-]+)",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, text, re.IGNORECASE)
+        if match:
+            return match.group(1).strip()
+    return ""
+
+
+def _extract_small_locality(address: str) -> str:
+    text = (address or "").strip()
+    if not text:
+        return ""
+
+    patterns = (
+        r"(д\.\s*[а-яa-z0-9ё\-]+)",
+        r"(деревня\s+[а-яa-z0-9ё\-]+)",
+        r"(с\.\s*[а-яa-z0-9ё\-]+)",
+        r"(село\s+[а-яa-z0-9ё\-]+)",
+        r"(пос\.\s*[а-яa-z0-9ё\-]+)",
+        r"(пос[её]лок\s+[а-яa-z0-9ё\-]+)",
+        r"(пгт\s+[а-яa-z0-9ё\-]+)",
+        r"(рп\s+[а-яa-z0-9ё\-]+)",
+        r"(рабочий пос[её]лок\s+[а-яa-z0-9ё\-]+)",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, text, re.IGNORECASE)
+        if match:
+            return match.group(1).strip()
+    return ""
+
+
+def _normalize_distance_address(address: str) -> str:
+    text = (address or "").strip()
+    if not text:
+        return ""
+    for short, full in _SMALL_LOCALITY_EXPANSIONS.items():
+        text = re.sub(rf"\b{re.escape(short)}\s*", f"{full} ", text, flags=re.IGNORECASE)
+    text = re.sub(r"\s+", " ", text).strip(" ,.")
+    return text
+
+
+def _build_distance_geocode_candidates(address: str) -> List[str]:
+    normalized = _normalize_distance_address(address)
+    if not normalized:
+        return []
+
+    candidates: List[str] = [normalized]
+    parts = [part.strip() for part in normalized.split(",") if part.strip()]
+    for end in range(len(parts) - 1, 1, -1):
+        candidates.append(", ".join(parts[:end]))
+
+    municipality = _extract_mo_municipality(normalized)
+    locality = _extract_small_locality(normalized)
+    if municipality and locality:
+        candidates.append(f"Московская область, {municipality}, {locality}")
+        candidates.append(f"{municipality}, {locality}")
+    elif municipality:
+        candidates.append(f"Московская область, {municipality}")
+        candidates.append(municipality)
+
+    unique: List[str] = []
+    seen = set()
+    for candidate in candidates:
+        key = candidate.lower()
+        if not candidate or key in seen:
+            continue
+        seen.add(key)
+        unique.append(candidate)
+    return unique
+
+
+def normalize_mo_city_and_district(address: str, city: str, district: str) -> tuple[str, str]:
+    """Нормализует МО-адреса вида 'городской округ X, деревня Y'."""
+    text = (address or "").lower()
+    if "московская область" not in text and "московская обл" not in text and "м.о." not in text:
+        return city, district
+
+    normalized_city = (city or "").strip()
+    normalized_district = (district or "").strip()
+    municipality = _extract_mo_municipality(address)
+    locality = _extract_small_locality(address)
+
+    if municipality and (not normalized_city or _looks_like_small_locality(normalized_city)):
+        normalized_city = municipality
+
+    if locality and not normalized_district:
+        normalized_district = locality
+
+    return normalized_city, normalized_district
 
 
 @dataclass
@@ -30,10 +160,18 @@ class GeocodingResult:
     city: str = ""
     error_message: str = ""
     source: str = ""  # Какой геокодер использовался
+    yandex_unavailable: bool = False  # Yandex недоступен (лимит/ошибка)
     
     @property
     def coords(self) -> Tuple[float, float]:
         return (self.latitude, self.longitude)
+    
+    @property
+    def quality_warning(self) -> str:
+        """Предупреждение о качестве геокодирования"""
+        if self.yandex_unavailable and self.source == 'osm':
+            return "⚠️ Яндекс-геокодер недоступен (лимит исчерпан). Используется OSM — точность может быть ниже."
+        return ""
     
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -44,7 +182,44 @@ class GeocodingResult:
             'district': self.district,
             'city': self.city,
             'source': self.source,
+            'yandex_unavailable': self.yandex_unavailable,
         }
+
+
+def normalize_district_name(name: str) -> str:
+    """
+    Нормализация названия района для сопоставления с CSV.
+    
+    Примеры:
+        'Тверской район' → 'тверской'
+        'район Арбат' → 'арбат'
+        'Гагаринский район' → 'гагаринский'
+    """
+    name = name.lower().strip()
+    # Убираем "район" в любой позиции
+    name = re.sub(r'\bрайон\b', '', name).strip()
+    return name
+
+
+def haversine_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """
+    Расстояние между двумя точками по формуле гаверсинуса (в км).
+    
+    Args:
+        lat1, lon1: Координаты первой точки
+        lat2, lon2: Координаты второй точки
+    
+    Returns:
+        Расстояние в километрах
+    """
+    R = 6371.0  # Радиус Земли в км
+    dlat = math.radians(lat2 - lat1)
+    dlon = math.radians(lon2 - lon1)
+    a = (math.sin(dlat / 2) ** 2 +
+         math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) *
+         math.sin(dlon / 2) ** 2)
+    c = 2 * math.asin(math.sqrt(a))
+    return R * c
 
 
 class GeocoderService:
@@ -78,23 +253,31 @@ class GeocoderService:
             logger.debug(f"Geocoding cache hit: {address}")
             return self._cache[cache_key]
         
+        yandex_failed = False
+        
         # Пробуем Yandex Geocoder (если есть ключ)
         if self._yandex_api_key:
             result = await self._geocode_yandex(address)
             if result.success:
                 self._cache[cache_key] = result
                 return result
+            else:
+                yandex_failed = True
+                logger.warning(f"Yandex geocoder failed, trying OSM fallback")
         
-        # Fallback на существующий geo_utils
+        # Fallback на OSM
         result = await self._geocode_osm(address)
         if result.success:
+            # Устанавливаем флаг что Yandex недоступен
+            result.yandex_unavailable = yandex_failed
             self._cache[cache_key] = result
             return result
         
         # Ничего не нашли
         return GeocodingResult(
             success=False,
-            error_message="Не удалось определить координаты адреса"
+            error_message="Не удалось определить координаты адреса",
+            yandex_unavailable=yandex_failed
         )
     
     async def _geocode_yandex(self, address: str) -> GeocodingResult:
@@ -147,6 +330,13 @@ class GeocoderService:
                 elif kind == 'district':
                     district = name
             
+            # Яндекс не возвращает district для house-level адресов в Москве.
+            # Используем reverse geocode с kind=district для определения района.
+            if not district and lat and lon and self._yandex_api_key:
+                district = await self._resolve_district_by_coords(lat, lon)
+
+            city, district = normalize_mo_city_and_district(address, city, district)
+            
             return GeocodingResult(
                 success=True,
                 normalized_address=normalized,
@@ -162,27 +352,43 @@ class GeocoderService:
             return GeocodingResult(success=False, error_message=str(e))
     
     async def _geocode_osm(self, address: str) -> GeocodingResult:
-        """Геокодирование через OSM (Nominatim) - используем существующий geo_utils"""
+        """Геокодирование через OSM (Nominatim) напрямую через geopy"""
         try:
-            # Используем существующую функцию из parser/geo_utils.py
-            from parser.geo_utils import geocode_address_enhanced
+            from geopy.geocoders import Nominatim
+            from geopy.exc import GeocoderTimedOut, GeocoderServiceError
             
-            # geocode_address_enhanced возвращает (lon, lat) или None
-            result = await asyncio.to_thread(geocode_address_enhanced, address)
+            geolocator = Nominatim(user_agent="commercial_real_estate_mvp/1.0", timeout=10)
             
-            if result is None:
+            # Геокодируем
+            location = await asyncio.to_thread(
+                geolocator.geocode,
+                address,
+                language='ru',
+                addressdetails=True
+            )
+            
+            if location is None:
+                logger.debug(f"OSM geocoding: no results for '{address}'")
                 return GeocodingResult(success=False)
             
-            lon, lat = result
+            lat, lon = location.latitude, location.longitude
             
-            # Пробуем получить нормализованный адрес
-            normalized = await self._reverse_geocode_osm(lat, lon)
+            # Извлекаем компоненты адреса
+            addr_details = location.raw.get('address', {})
+            city = addr_details.get('city') or addr_details.get('town') or addr_details.get('village', '')
+            district = addr_details.get('suburb') or addr_details.get('district', '')
+
+            city, district = normalize_mo_city_and_district(address, city, district)
+
+            logger.info(f"OSM geocoding success: {address} → {lat:.6f}, {lon:.6f}")
             
             return GeocodingResult(
                 success=True,
-                normalized_address=normalized or address,
+                normalized_address=location.address or address,
                 latitude=lat,
                 longitude=lon,
+                city=city,
+                district=district,
                 source='osm'
             )
             
@@ -210,6 +416,82 @@ class GeocoderService:
         except Exception as e:
             logger.debug(f"Reverse geocoding error: {e}")
             return None
+    
+    async def _resolve_district_by_coords(self, lat: float, lon: float) -> str:
+        """
+        Определение района по координатам через Yandex reverse geocoding.
+        
+        Яндекс не отдаёт district в компонентах для house-level адресов Москвы,
+        но при запросе с kind=district возвращает название района.
+        
+        Returns:
+            Нормализованное название района (например 'тверской') или ''
+        """
+        try:
+            import aiohttp
+            
+            url = "https://geocode-maps.yandex.ru/1.x/"
+            params = {
+                'apikey': self._yandex_api_key,
+                'geocode': f'{lon},{lat}',
+                'format': 'json',
+                'results': 1,
+                'lang': 'ru_RU',
+                'kind': 'district',
+            }
+            
+            timeout = aiohttp.ClientTimeout(total=10)
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url, params=params, timeout=timeout) as response:
+                    if response.status != 200:
+                        logger.warning(f"Yandex reverse geocode error: {response.status}")
+                        return ""
+                    data = await response.json()
+            
+            features = data.get('response', {}).get('GeoObjectCollection', {}).get('featureMember', [])
+            if not features:
+                return ""
+            
+            geo_object = features[0]['GeoObject']
+            components = geo_object['metaDataProperty']['GeocoderMetaData'].get('Address', {}).get('Components', [])
+            
+            # Собираем все district-компоненты
+            districts = [c['name'] for c in components if c.get('kind') == 'district']
+            if not districts:
+                return ""
+            
+            # Фильтруем: убираем "административный округ" (ЦАО, ЮЗАО и т.д.)
+            precise = [d for d in districts if 'административный округ' not in d.lower()]
+            if precise:
+                raw = precise[-1]  # Последний = самый точный
+            else:
+                raw = districts[-1]
+            
+            normalized = normalize_district_name(raw)
+            logger.info(f"🏘️ Район по координатам ({lat:.4f}, {lon:.4f}): '{raw}' → '{normalized}'")
+            return normalized
+            
+        except Exception as e:
+            logger.warning(f"Ошибка определения района по координатам: {e}")
+            return ""
+    
+    async def geocode_address_for_distance(self, address: str) -> Optional[Tuple[float, float]]:
+        """
+        Геокодирование адреса для расчёта расстояния.
+        Использует кэш. Возвращает (lat, lon) или None.
+        """
+        candidates = _build_distance_geocode_candidates(address)
+        for candidate in candidates:
+            result = await self.geocode(candidate)
+            if result.success:
+                if candidate != address:
+                    logger.info(
+                        "📍 Distance geocode fallback сработал: '%s' -> '%s'",
+                        address[:80],
+                        candidate[:80],
+                    )
+                return (result.latitude, result.longitude)
+        return None
     
     def clear_cache(self):
         """Очистка кэша геокодирования"""

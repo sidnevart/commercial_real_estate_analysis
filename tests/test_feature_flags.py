@@ -18,9 +18,9 @@ class TestFeatureFlags:
             
             flags = FeatureFlags()
             
-            # Проверяем дефолты
-            assert flags.DEFAULTS['parser_enabled'] == True
-            assert flags.DEFAULTS['scheduler_enabled'] == True
+            # Проверяем дефолты (парсер выключен по умолчанию)
+            assert flags.DEFAULTS['parser_enabled'] == False
+            assert flags.DEFAULTS['scheduler_enabled'] == False
             assert flags.DEFAULTS['local_mode'] == False
     
     def test_env_override(self):

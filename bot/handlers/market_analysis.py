@@ -11,12 +11,14 @@
 """
 
 import logging
+import asyncio
 from aiogram import Router, types, F
 from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardRemove
 
+from core.config import CONFIG
 from core.geocoder import geocode_address
 from core.market_analyzer import (
     MarketAnalysisInput, 
@@ -25,6 +27,8 @@ from core.market_analyzer import (
     DealType,
     analyze_market
 )
+from bot.handlers.shared import heavy_semaphore, get_waiting_message
+from bot.message_formatter import MessageFormatter
 
 logger = logging.getLogger(__name__)
 
@@ -56,9 +60,6 @@ def get_segment_keyboard() -> InlineKeyboardMarkup:
         [
             InlineKeyboardButton(text="🏭 Производство", callback_data="market_seg_industrial"),
             InlineKeyboardButton(text="🌍 Земля", callback_data="market_seg_land")
-        ],
-        [
-            InlineKeyboardButton(text="❓ Другое", callback_data="market_seg_other")
         ],
         [
             InlineKeyboardButton(text="❌ Отмена", callback_data="market_cancel")
@@ -95,7 +96,7 @@ def get_result_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [
             InlineKeyboardButton(text="🔄 Новый анализ", callback_data="market_new"),
-            InlineKeyboardButton(text="📋 Оценить лот", callback_data="start_evaluation")
+            InlineKeyboardButton(text="📋 Оценить лот", callback_data="market_start_evaluation")
         ]
     ])
 
@@ -171,7 +172,8 @@ async def handle_address_input(message: types.Message, state: FSMContext):
         latitude=result.latitude,
         longitude=result.longitude,
         district=result.district,
-        city=result.city
+        city=result.city,
+        geocoder_warning=result.quality_warning  # Предупреждение о качестве
     )
     
     # Отправляем геометку
@@ -182,9 +184,12 @@ async def handle_address_input(message: types.Message, state: FSMContext):
         longitude=result.longitude
     )
     
+    # Формируем сообщение с возможным предупреждением
+    warning_text = f"\n\n{result.quality_warning}" if result.quality_warning else ""
+    
     await message.answer(
         f"📍 <b>Найден адрес:</b>\n"
-        f"{result.normalized_address}\n\n"
+        f"{result.normalized_address}{warning_text}\n\n"
         f"Это верный адрес?",
         reply_markup=get_confirm_address_keyboard()
     )
@@ -230,11 +235,10 @@ async def handle_segment_selection(callback: types.CallbackQuery, state: FSMCont
         "market_seg_warehouse": Segment.WAREHOUSE,
         "market_seg_industrial": Segment.INDUSTRIAL,
         "market_seg_land": Segment.LAND,
-        "market_seg_other": Segment.OTHER,
     }
     
     segment = segment_map.get(callback.data, Segment.OTHER)
-    await state.update_data(segment=segment.value)
+    await state.update_data(segment=segment.value, segment_key=segment.key)
     
     await callback.message.edit_text(
         f"✅ Сегмент: <b>{segment.value}</b>\n\n"
@@ -312,35 +316,63 @@ async def handle_deal_type_selection(callback: types.CallbackQuery, state: FSMCo
     
     await state.set_state(MarketAnalysisStates.processing)
     
-    # Запускаем анализ
+    # Запускаем анализ с семафором (макс 2 одновременных тяжёлых запроса)
     try:
-        input_data = MarketAnalysisInput(
-            address=data.get('original_address', ''),
-            normalized_address=data.get('normalized_address', ''),
-            latitude=data.get('latitude', 0),
-            longitude=data.get('longitude', 0),
-            segment=Segment.from_string(data.get('segment', 'Другое')),
-            area=data.get('area', 0),
-            deal_type=deal_type,
-            district=data.get('district', ''),
-        )
-        
-        result = await analyze_market(input_data)
-        
-        if result.success:
-            # Формируем результат
-            response = format_market_analysis_result(result)
-            await callback.message.edit_text(
-                response,
-                reply_markup=get_result_keyboard()
+        # Показываем предупреждение если семафор занят
+        if heavy_semaphore.locked():
+            try:
+                await callback.message.edit_text(get_waiting_message())
+            except Exception:
+                pass
+
+        async with heavy_semaphore:
+            input_data = MarketAnalysisInput(
+                address=data.get('original_address', ''),
+                normalized_address=data.get('normalized_address', ''),
+                latitude=data.get('latitude', 0),
+                longitude=data.get('longitude', 0),
+                segment=Segment.from_key(data.get('segment_key', '')) if data.get('segment_key') else Segment.from_string(data.get('segment', 'Другое')),
+                area=data.get('area', 0),
+                deal_type=deal_type,
+                district=data.get('district', ''),
+                city=data.get('city', ''),
+                radius_km=CONFIG.get('area_search_radius', 5.0),
+                required_offer_types=("rent",) if deal_type == DealType.RENT else ("sale",),
             )
-        else:
-            await callback.message.edit_text(
-                f"❌ <b>Анализ не удался</b>\n\n"
-                f"{result.error_message}\n\n"
-                f"Попробуйте изменить параметры поиска.",
-                reply_markup=get_result_keyboard()
-            )
+
+            # Промежуточное сообщение через 15 сек
+            async def _send_progress():
+                await asyncio.sleep(15)
+                try:
+                    await callback.message.edit_text(
+                        f"⏳ <b>Ищем аналоги на CIAN...</b>\n\n"
+                        f"📍 {data.get('normalized_address', '')}\n"
+                        f"Это может занять до 5-7 минут."
+                    )
+                except Exception:
+                    pass
+
+            progress_task = asyncio.create_task(_send_progress())
+
+            try:
+                result = await analyze_market(input_data)
+            finally:
+                progress_task.cancel()
+
+            if result.success:
+                # Формируем результат
+                response = format_market_analysis_result(result)
+                await callback.message.edit_text(
+                    response,
+                    reply_markup=get_result_keyboard()
+                )
+            else:
+                await callback.message.edit_text(
+                    f"❌ <b>Анализ не удался</b>\n\n"
+                    f"{result.error_message}\n\n"
+                    f"Попробуйте изменить параметры поиска.",
+                    reply_markup=get_result_keyboard()
+                )
     
     except Exception as e:
         logger.error(f"Market analysis error: {e}")
@@ -426,14 +458,31 @@ def format_market_analysis_result(result) -> str:
     # Топ аналоги
     if result.analogs:
         text += "\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n"
-        text += "🔗 <b>ТОП АНАЛОГИ</b>\n\n"
+        text += f"🔗 <b>ТОП АНАЛОГИ</b> ({len(result.analogs)} шт.)\n\n"
         
-        for i, analog in enumerate(result.analogs[:3], 1):
+        for i, analog in enumerate(result.analogs[:10], 1):
             price_per_sqm = analog.price / analog.area if analog.area > 0 else 0
             addr_short = analog.address[:40] + "..." if len(analog.address) > 40 else analog.address
             text += f"{i}. {addr_short}\n"
             text += f"   {analog.area:,.0f} м², {price_per_sqm:,.0f} ₽/м²\n"
+            dist = getattr(analog, 'distance_to_lot', 0.0) or 0.0
+            district_name = getattr(analog, 'district', '') or ''
+            if isinstance(dist, (int, float)) and dist > 0:
+                text += f"   📏 {dist:.1f} км"
+                if district_name:
+                    text += f" ({district_name})"
+                text += "\n"
+            elif district_name:
+                text += f"   📍 {district_name}\n"
             if analog.url:
                 text += f"   <a href=\"{analog.url}\">Открыть</a>\n"
+            if MessageFormatter.analog_debug_enabled():
+                text += f"   • Источник: {MessageFormatter._source_label(analog)}\n"
+                search_map_url = getattr(analog, "search_map_url", "") or ""
+                search_url = getattr(analog, "search_url", "") or ""
+                if search_map_url:
+                    text += f"   • <a href=\"{search_map_url}\">Выдача CIAN (карта)</a>\n"
+                elif search_url:
+                    text += f"   • <a href=\"{search_url}\">Выдача CIAN (список)</a>\n"
     
     return text

@@ -79,6 +79,7 @@ class Lot:
     capitalization_without_offices: float = 0.0
     capitalization_with_offices_percent: float = 0.0
     capitalization_without_offices_percent: float = 0.0
+    segment_key: str = ""
 
 @dataclass
 class Offer:
@@ -94,3 +95,7 @@ class Offer:
     district: str = ""
     distance_to_lot: float = 0.0
     price_per_sqm: float = 0.0
+    segment_key: str = ""
+    source: str = ""
+    search_url: str = ""
+    search_map_url: str = ""

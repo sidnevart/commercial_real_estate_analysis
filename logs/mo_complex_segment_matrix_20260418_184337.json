@@ -1,0 +1,75 @@
+{
+  "generated_at": "2026-04-18T18:44:21.425205",
+  "cases": [
+    {
+      "case_key": "lyubertsy_office",
+      "municipality": "Люберцы",
+      "address": "Россия, Московская область, Люберцы, микрорайон Зенино ЖК Самолёт, улица Барыкина, 3",
+      "segment_button": "Офис",
+      "area": "62",
+      "deal_button": "Покупка",
+      "artifact": "/Users/artemsidnev/Documents/Projects/ГОША ПРОЕКТ/commercial_real_estate_analysis/logs/mo_complex_lyubertsy_office_20260418_184337.json",
+      "returncode": 1
+    },
+    {
+      "case_key": "khimki_retail",
+      "municipality": "Химки",
+      "address": "Россия, Московская область, Химки, Юбилейный проспект, 1",
+      "segment_button": "Стрит-ритейл",
+      "area": "150",
+      "deal_button": "Покупка",
+      "artifact": "/Users/artemsidnev/Documents/Projects/ГОША ПРОЕКТ/commercial_real_estate_analysis/logs/mo_complex_khimki_retail_20260418_184337.json",
+      "returncode": 1
+    },
+    {
+      "case_key": "krasnogorsk_building",
+      "municipality": "Красногорск",
+      "address": "Россия, Московская область, Красногорск, Ильинское шоссе, 1А",
+      "segment_button": "ОСЗ / здание",
+      "area": "1000",
+      "deal_button": "Покупка",
+      "artifact": "/Users/artemsidnev/Documents/Projects/ГОША ПРОЕКТ/commercial_real_estate_analysis/logs/mo_complex_krasnogorsk_building_20260418_184337.json",
+      "returncode": 1
+    },
+    {
+      "case_key": "balashikha_warehouse_rent",
+      "municipality": "Балашиха",
+      "address": "Россия, Московская область, городской округ Балашиха, деревня Пуршево",
+      "segment_button": "Склад",
+      "area": "1000",
+      "deal_button": "Аренда",
+      "artifact": "/Users/artemsidnev/Documents/Projects/ГОША ПРОЕКТ/commercial_real_estate_analysis/logs/mo_complex_balashikha_warehouse_rent_20260418_184337.json",
+      "returncode": 1
+    },
+    {
+      "case_key": "podolsk_warehouse_sale",
+      "municipality": "Подольск",
+      "address": "Россия, Московская область, городской округ Подольск, деревня Бяконтово",
+      "segment_button": "Склад",
+      "area": "1492",
+      "deal_button": "Покупка",
+      "artifact": "/Users/artemsidnev/Documents/Projects/ГОША ПРОЕКТ/commercial_real_estate_analysis/logs/mo_complex_podolsk_warehouse_sale_20260418_184337.json",
+      "returncode": 1
+    },
+    {
+      "case_key": "domodedovo_industrial",
+      "municipality": "Домодедово",
+      "address": "Россия, Московская область, городской округ Домодедово, деревня Коченягино, промышленная зона Индустриальный парк Коченягино",
+      "segment_button": "Производство",
+      "area": "1000",
+      "deal_button": "Покупка",
+      "artifact": "/Users/artemsidnev/Documents/Projects/ГОША ПРОЕКТ/commercial_real_estate_analysis/logs/mo_complex_domodedovo_industrial_20260418_184337.json",
+      "returncode": 1
+    },
+    {
+      "case_key": "vidnoe_land",
+      "municipality": "Видное",
+      "address": "Россия, Московская область, Ленинский городской округ, Видное, Белокаменное шоссе, 1",
+      "segment_button": "Земля",
+      "area": "1200",
+      "deal_button": "Покупка",
+      "artifact": "/Users/artemsidnev/Documents/Projects/ГОША ПРОЕКТ/commercial_real_estate_analysis/logs/mo_complex_vidnoe_land_20260418_184337.json",
+      "returncode": 1
+    }
+  ]
+}

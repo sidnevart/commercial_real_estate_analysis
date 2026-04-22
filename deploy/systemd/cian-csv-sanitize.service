@@ -1,0 +1,14 @@
+[Unit]
+Description=Targeted sanitation of local CIAN CSV caches
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/commercial_real_estate
+Environment=DISPLAY=:99
+ExecStart=/opt/commercial_real_estate/venv/bin/python3 /opt/commercial_real_estate/scripts/sanitize_recent_cian_csv.py --registry /opt/commercial_real_estate/data/analog_regressions.jsonl --limit 15 --per-type-limit 5 --rewrite
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,112 @@
+{
+  "test_name": "eval_by_lot_id",
+  "started_at": "2026-03-05T12:03:57.865111",
+  "finished_at": "2026-03-05T12:04:08.211545",
+  "success": true,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-03-05T12:03:57.969707",
+      "description": "Send: /cancel",
+      "data": {
+        "text": "/cancel",
+        "message_id": 1578275
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 104
+    },
+    {
+      "step_num": 2,
+      "step_type": "send_message",
+      "timestamp": "2026-03-05T12:03:59.073833",
+      "description": "Send: /evaluate",
+      "data": {
+        "text": "/evaluate",
+        "message_id": 1578276
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 102
+    },
+    {
+      "step_num": 3,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-05T12:04:00.835165",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1578277,
+        "text": "🎯 **Оценка лота**\n\nВведите данные объекта для оценки:\n\n• Адрес объекта, или\n• Ссылку на CIAN, или\n• ID лота с torgi.gov.ru\n\n**Примеры:**\n• Москва, Ленинский пр-т 42\n• 21000005000000029048\n• https://torgi.gov.ru/new/public/lots/lot/...\n\nДля отмены введите /cancel",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1760
+    },
+    {
+      "step_num": 4,
+      "step_type": "assertion",
+      "timestamp": "2026-03-05T12:04:00.835314",
+      "description": "Assert 'адрес' in response address prompt",
+      "data": {
+        "expected": "адрес",
+        "actual_preview": "🎯 **Оценка лота**\n\nВведите данные объекта для оценки:\n\n• Адрес объекта, или\n• Ссылку на CIAN, или\n• ID лота с torgi.gov.ru\n\n**Примеры:**\n• Москва, Ленинский пр-т 42\n• 21000005000000029048\n• https://to"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": null
+    },
+    {
+      "step_num": 5,
+      "step_type": "send_message",
+      "timestamp": "2026-03-05T12:04:00.941523",
+      "description": "Send: 21000005000000029048",
+      "data": {
+        "text": "21000005000000029048",
+        "message_id": 1578278
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 106
+    },
+    {
+      "step_num": 6,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-05T12:04:03.077619",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1578279,
+        "text": "🔍 Загружаю данные лота с torgi.gov.ru...",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2135
+    },
+    {
+      "step_num": 7,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-05T12:04:08.211386",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1578279,
+        "text": "🔍 Загружаю данные лота с torgi.gov.ru...",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2132
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total_steps": 7,
+    "successful_steps": 7,
+    "failed_steps": 0,
+    "total_errors": 0
+  }
+}

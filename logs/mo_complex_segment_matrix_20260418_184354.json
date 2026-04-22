@@ -1,0 +1,502 @@
+{
+  "generated_at": "2026-04-18T19:04:34.962405",
+  "cases": [
+    {
+      "case_key": "lyubertsy_office",
+      "municipality": "Люберцы",
+      "address": "Россия, Московская область, Люберцы, микрорайон Зенино ЖК Самолёт, улица Барыкина, 3",
+      "segment_button": "Офис",
+      "area": "62",
+      "deal_button": "Покупка",
+      "artifact": "/Users/artemsidnev/Documents/Projects/ГОША ПРОЕКТ/commercial_real_estate_analysis/logs/mo_complex_lyubertsy_office_20260418_184354.json",
+      "returncode": 0,
+      "smoke": {
+        "success": true,
+        "address": "Россия, Московская область, Люберцы, микрорайон Зенино ЖК Самолёт, улица Барыкина, 3",
+        "area": "62",
+        "segment_button": "Офис",
+        "deal_button": "Покупка",
+        "result_timeout_sec": 900,
+        "expect_evaluate": false,
+        "finished_at": "2026-04-18T18:48:03.255328",
+        "steps": [
+          {
+            "name": "market_intro",
+            "ok": true,
+            "details": "received intro",
+            "message_id": 1621571,
+            "text_preview": "📊 **Анализ рынка недвижимости**  Введите адрес объекта для анализа.  **Примеры:** • Москва, ул. Тверская, 12 • Подольск, Ленина 15 • МО, Химки, Юбилейный пр-т 1  💡 __Совет: указывайте полный адрес для точного геокодирова",
+            "at": "2026-04-18T18:43:54.771204"
+          },
+          {
+            "name": "address_confirm",
+            "ok": true,
+            "details": "received address confirm",
+            "message_id": 1621575,
+            "text_preview": "📍 **Найден адрес:** Россия, Московская область, Люберцы, микрорайон Зенино ЖК Самолёт, улица Барыкина, 3  Это верный адрес?",
+            "at": "2026-04-18T18:43:54.771204"
+          },
+          {
+            "name": "segment_prompt",
+            "ok": true,
+            "details": "segment prompt shown",
+            "message_id": 1621575,
+            "text_preview": "✅ Адрес подтверждён!  🏢 **Выберите сегмент недвижимости:**",
+            "at": "2026-04-18T18:43:54.771204"
+          },
+          {
+            "name": "area_prompt",
+            "ok": true,
+            "details": "area prompt shown",
+            "message_id": 1621575,
+            "text_preview": "✅ Сегмент: **Офис**  📐 **Введите площадь объекта в м²:**  Примеры: 150, 500.5, 1200",
+            "at": "2026-04-18T18:43:54.771204"
+          },
+          {
+            "name": "deal_prompt",
+            "ok": true,
+            "details": "deal prompt shown",
+            "message_id": 1621577,
+            "text_preview": "✅ Площадь: **62 м²**  💼 **Выберите тип сделки:**",
+            "at": "2026-04-18T18:43:54.771204"
+          },
+          {
+            "name": "market_result",
+            "ok": true,
+            "details": "market result shown",
+            "message_id": 1621577,
+            "text_preview": "📊 **АНАЛИЗ РЫНКА**  📍 **Адрес:** Россия, Московская область, Люберцы, микрорайон Зенино ЖК Самолёт, улица Барыкина, 3 🏗️ **Сегмент:** Офис 📐 **Площадь:** 62 м² 💼 **Тип сделки:** Покупка  ━━━━━━━━━━━━━━━━━━━━━━  💰 **РЫНОЧ",
+            "at": "2026-04-18T18:43:54.771204"
+          }
+        ],
+        "final_text": "📊 **АНАЛИЗ РЫНКА**\n\n📍 **Адрес:** Россия, Московская область, Люберцы, микрорайон Зенино ЖК Самолёт, улица Барыкина, 3\n🏗️ **Сегмент:** Офис\n📐 **Площадь:** 62 м²\n💼 **Тип сделки:** Покупка\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**\n\n• Медианная цена за м²: **253,086** ₽/м²\n• Диапазон: 253,086 — 253,086 ₽/м²\n• Оценка стоимости объекта: **15,691,358** ₽\n• Найдено аналогов: **1**\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📝 **СИТУАЦИЯ НА РЫНКЕ**\n\nЦены на рынке относительно стабильные. Мало аналогов, оценка ориентировочная.\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n🔗 **ТОП АНАЛОГИ** (1 шт.)\n\n1. Московская область, Люберцы, ул. Весення...\n   81 м², 253,086 ₽/м²\n   📏 2.9 км\n   [Открыть](https://lyubertsy.cian.ru/sale/commercial/326307074)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=sale&engine_version=2&offer_type=offices&minarea=31&maxarea=93&office_type%5B0%5D=1&region=4593&center=55.708202%2C37.954315&zoom=15)"
+      }
+    },
+    {
+      "case_key": "khimki_retail",
+      "municipality": "Химки",
+      "address": "Россия, Московская область, Химки, Юбилейный проспект, 1",
+      "segment_button": "Стрит-ритейл",
+      "area": "150",
+      "deal_button": "Покупка",
+      "artifact": "/Users/artemsidnev/Documents/Projects/ГОША ПРОЕКТ/commercial_real_estate_analysis/logs/mo_complex_khimki_retail_20260418_184354.json",
+      "returncode": 0,
+      "smoke": {
+        "success": true,
+        "address": "Россия, Московская область, Химки, Юбилейный проспект, 1",
+        "area": "150",
+        "segment_button": "Стрит-ритейл",
+        "deal_button": "Покупка",
+        "result_timeout_sec": 900,
+        "expect_evaluate": false,
+        "finished_at": "2026-04-18T18:51:25.028671",
+        "steps": [
+          {
+            "name": "market_intro",
+            "ok": true,
+            "details": "received intro",
+            "message_id": 1621579,
+            "text_preview": "📊 **Анализ рынка недвижимости**  Введите адрес объекта для анализа.  **Примеры:** • Москва, ул. Тверская, 12 • Подольск, Ленина 15 • МО, Химки, Юбилейный пр-т 1  💡 __Совет: указывайте полный адрес для точного геокодирова",
+            "at": "2026-04-18T18:48:03.583345"
+          },
+          {
+            "name": "address_confirm",
+            "ok": true,
+            "details": "received address confirm",
+            "message_id": 1621583,
+            "text_preview": "📍 **Найден адрес:** Россия, Московская область, Химки, Юбилейный проспект, 1  Это верный адрес?",
+            "at": "2026-04-18T18:48:03.583345"
+          },
+          {
+            "name": "segment_prompt",
+            "ok": true,
+            "details": "segment prompt shown",
+            "message_id": 1621583,
+            "text_preview": "✅ Адрес подтверждён!  🏢 **Выберите сегмент недвижимости:**",
+            "at": "2026-04-18T18:48:03.583345"
+          },
+          {
+            "name": "area_prompt",
+            "ok": true,
+            "details": "area prompt shown",
+            "message_id": 1621583,
+            "text_preview": "✅ Сегмент: **Стрит-ритейл**  📐 **Введите площадь объекта в м²:**  Примеры: 150, 500.5, 1200",
+            "at": "2026-04-18T18:48:03.583345"
+          },
+          {
+            "name": "deal_prompt",
+            "ok": true,
+            "details": "deal prompt shown",
+            "message_id": 1621585,
+            "text_preview": "✅ Площадь: **150 м²**  💼 **Выберите тип сделки:**",
+            "at": "2026-04-18T18:48:03.583345"
+          },
+          {
+            "name": "market_result",
+            "ok": true,
+            "details": "market result shown",
+            "message_id": 1621585,
+            "text_preview": "📊 **АНАЛИЗ РЫНКА**  📍 **Адрес:** Россия, Московская область, Химки, Юбилейный проспект, 1 🏗️ **Сегмент:** Стрит-ритейл 📐 **Площадь:** 150 м² 💼 **Тип сделки:** Покупка  ━━━━━━━━━━━━━━━━━━━━━━  💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**  •",
+            "at": "2026-04-18T18:48:03.583345"
+          }
+        ],
+        "final_text": "📊 **АНАЛИЗ РЫНКА**\n\n📍 **Адрес:** Россия, Московская область, Химки, Юбилейный проспект, 1\n🏗️ **Сегмент:** Стрит-ритейл\n📐 **Площадь:** 150 м²\n💼 **Тип сделки:** Покупка\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**\n\n• Медианная цена за м²: **210,000** ₽/м²\n• Диапазон: 210,000 — 210,000 ₽/м²\n• Оценка стоимости объекта: **31,500,000** ₽\n• Найдено аналогов: **1**\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📝 **СИТУАЦИЯ НА РЫНКЕ**\n\nЦены на рынке относительно стабильные. Мало аналогов, оценка ориентировочная.\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n🔗 **ТОП АНАЛОГИ** (1 шт.)\n\n1. Московская область, Химки, район Старые ...\n   130 м², 210,000 ₽/м²\n   📏 2.1 км\n   [Открыть](https://khimki.cian.ru/sale/commercial/321928339)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=sale&engine_version=2&offer_type=offices&minarea=75&maxarea=225&office_type%5B0%5D=2&region=4593&center=55.885504%2C37.424156&zoom=15)"
+      }
+    },
+    {
+      "case_key": "krasnogorsk_building",
+      "municipality": "Красногорск",
+      "address": "Россия, Московская область, Красногорск, Ильинское шоссе, 1А",
+      "segment_button": "ОСЗ / здание",
+      "area": "1000",
+      "deal_button": "Покупка",
+      "artifact": "/Users/artemsidnev/Documents/Projects/ГОША ПРОЕКТ/commercial_real_estate_analysis/logs/mo_complex_krasnogorsk_building_20260418_184354.json",
+      "returncode": 0,
+      "smoke": {
+        "success": true,
+        "address": "Россия, Московская область, Красногорск, Ильинское шоссе, 1А",
+        "area": "1000",
+        "segment_button": "ОСЗ / здание",
+        "deal_button": "Покупка",
+        "result_timeout_sec": 900,
+        "expect_evaluate": false,
+        "finished_at": "2026-04-18T18:53:49.727179",
+        "steps": [
+          {
+            "name": "market_intro",
+            "ok": true,
+            "details": "received intro",
+            "message_id": 1621587,
+            "text_preview": "📊 **Анализ рынка недвижимости**  Введите адрес объекта для анализа.  **Примеры:** • Москва, ул. Тверская, 12 • Подольск, Ленина 15 • МО, Химки, Юбилейный пр-т 1  💡 __Совет: указывайте полный адрес для точного геокодирова",
+            "at": "2026-04-18T18:51:25.348031"
+          },
+          {
+            "name": "address_confirm",
+            "ok": true,
+            "details": "received address confirm",
+            "message_id": 1621591,
+            "text_preview": "📍 **Найден адрес:** Россия, Московская область, Красногорск, Ильинское шоссе, 1А  Это верный адрес?",
+            "at": "2026-04-18T18:51:25.348031"
+          },
+          {
+            "name": "segment_prompt",
+            "ok": true,
+            "details": "segment prompt shown",
+            "message_id": 1621591,
+            "text_preview": "✅ Адрес подтверждён!  🏢 **Выберите сегмент недвижимости:**",
+            "at": "2026-04-18T18:51:25.348031"
+          },
+          {
+            "name": "area_prompt",
+            "ok": true,
+            "details": "area prompt shown",
+            "message_id": 1621591,
+            "text_preview": "✅ Сегмент: **ОСЗ / здание**  📐 **Введите площадь объекта в м²:**  Примеры: 150, 500.5, 1200",
+            "at": "2026-04-18T18:51:25.348031"
+          },
+          {
+            "name": "deal_prompt",
+            "ok": true,
+            "details": "deal prompt shown",
+            "message_id": 1621593,
+            "text_preview": "✅ Площадь: **1,000 м²**  💼 **Выберите тип сделки:**",
+            "at": "2026-04-18T18:51:25.348031"
+          },
+          {
+            "name": "market_result",
+            "ok": true,
+            "details": "market result shown",
+            "message_id": 1621593,
+            "text_preview": "📊 **АНАЛИЗ РЫНКА**  📍 **Адрес:** Россия, Московская область, Красногорск, Ильинское шоссе, 1А 🏗️ **Сегмент:** ОСЗ / здание 📐 **Площадь:** 1,000 м² 💼 **Тип сделки:** Покупка  ━━━━━━━━━━━━━━━━━━━━━━  💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛ",
+            "at": "2026-04-18T18:51:25.348031"
+          }
+        ],
+        "final_text": "📊 **АНАЛИЗ РЫНКА**\n\n📍 **Адрес:** Россия, Московская область, Красногорск, Ильинское шоссе, 1А\n🏗️ **Сегмент:** ОСЗ / здание\n📐 **Площадь:** 1,000 м²\n💼 **Тип сделки:** Покупка\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**\n\n• Медианная цена за м²: **157,993** ₽/м²\n• Диапазон: 125,000 — 403,282 ₽/м²\n• Оценка стоимости объекта: **157,992,565** ₽\n• Найдено аналогов: **3**\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📝 **СИТУАЦИЯ НА РЫНКЕ**\n\nРынок неоднородный, большой разброс цен. Мало аналогов, оценка ориентировочная.\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n🔗 **ТОП АНАЛОГИ** (3 шт.)\n\n1. Московская область, Красногорск, ул. Лип...\n   719 м², 403,282 ₽/м²\n   📏 2.3 км\n   [Открыть](https://krasnogorsk.cian.ru/sale/commercial/320254151)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=sale&engine_version=2&offer_type=offices&minarea=500&maxarea=1500&office_type%5B0%5D=11&region=4593&center=55.8152%2C37.352983&zoom=15)\n2. Московская область, Красногорск городско...\n   600 м², 125,000 ₽/м²\n   📏 9.7 км\n   [Открыть](https://krasnogorsk.cian.ru/sale/commercial/323735436)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=sale&engine_version=2&offer_type=offices&minarea=500&maxarea=1500&office_type%5B0%5D=11&region=4593&center=55.8152%2C37.352983&zoom=15)\n3. Московская область, Красногорск, д. Анин...\n   538 м², 157,993 ₽/м²\n   📏 5.1 км\n   [Открыть](https://krasnogorsk.cian.ru/sale/commercial/313586795)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=sale&engine_version=2&offer_type=offices&minarea=500&maxarea=1500&office_type%5B0%5D=11&region=4593&center=55.8152%2C37.352983&zoom=15)"
+      }
+    },
+    {
+      "case_key": "balashikha_warehouse_rent",
+      "municipality": "Балашиха",
+      "address": "Россия, Московская область, городской округ Балашиха, деревня Пуршево",
+      "segment_button": "Склад",
+      "area": "1000",
+      "deal_button": "Аренда",
+      "artifact": "/Users/artemsidnev/Documents/Projects/ГОША ПРОЕКТ/commercial_real_estate_analysis/logs/mo_complex_balashikha_warehouse_rent_20260418_184354.json",
+      "returncode": 0,
+      "smoke": {
+        "success": true,
+        "address": "Россия, Московская область, городской округ Балашиха, деревня Пуршево",
+        "area": "1000",
+        "segment_button": "Склад",
+        "deal_button": "Аренда",
+        "result_timeout_sec": 900,
+        "expect_evaluate": false,
+        "finished_at": "2026-04-18T18:56:03.759942",
+        "steps": [
+          {
+            "name": "market_intro",
+            "ok": true,
+            "details": "received intro",
+            "message_id": 1621595,
+            "text_preview": "📊 **Анализ рынка недвижимости**  Введите адрес объекта для анализа.  **Примеры:** • Москва, ул. Тверская, 12 • Подольск, Ленина 15 • МО, Химки, Юбилейный пр-т 1  💡 __Совет: указывайте полный адрес для точного геокодирова",
+            "at": "2026-04-18T18:53:50.011458"
+          },
+          {
+            "name": "address_confirm",
+            "ok": true,
+            "details": "received address confirm",
+            "message_id": 1621599,
+            "text_preview": "📍 **Найден адрес:** Россия, Московская область, городской округ Балашиха, деревня Пуршево  Это верный адрес?",
+            "at": "2026-04-18T18:53:50.011458"
+          },
+          {
+            "name": "segment_prompt",
+            "ok": true,
+            "details": "segment prompt shown",
+            "message_id": 1621599,
+            "text_preview": "✅ Адрес подтверждён!  🏢 **Выберите сегмент недвижимости:**",
+            "at": "2026-04-18T18:53:50.011458"
+          },
+          {
+            "name": "area_prompt",
+            "ok": true,
+            "details": "area prompt shown",
+            "message_id": 1621599,
+            "text_preview": "✅ Сегмент: **Склад**  📐 **Введите площадь объекта в м²:**  Примеры: 150, 500.5, 1200",
+            "at": "2026-04-18T18:53:50.011458"
+          },
+          {
+            "name": "deal_prompt",
+            "ok": true,
+            "details": "deal prompt shown",
+            "message_id": 1621601,
+            "text_preview": "✅ Площадь: **1,000 м²**  💼 **Выберите тип сделки:**",
+            "at": "2026-04-18T18:53:50.011458"
+          },
+          {
+            "name": "market_result",
+            "ok": true,
+            "details": "market result shown",
+            "message_id": 1621601,
+            "text_preview": "📊 **АНАЛИЗ РЫНКА**  📍 **Адрес:** Россия, Московская область, городской округ Балашиха, деревня Пуршево 🏗️ **Сегмент:** Склад 📐 **Площадь:** 1,000 м² 💼 **Тип сделки:** Аренда  ━━━━━━━━━━━━━━━━━━━━━━  💰 **РЫНОЧНЫЕ ПОКАЗАТЕ",
+            "at": "2026-04-18T18:53:50.011458"
+          }
+        ],
+        "final_text": "📊 **АНАЛИЗ РЫНКА**\n\n📍 **Адрес:** Россия, Московская область, городской округ Балашиха, деревня Пуршево\n🏗️ **Сегмент:** Склад\n📐 **Площадь:** 1,000 м²\n💼 **Тип сделки:** Аренда\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**\n\n• Медианная цена за м²: **12,000** ₽/м²/год\n• Диапазон: 6,316 — 14,400 ₽/м²/год\n• Оценка аренды объекта: **12,000,000** ₽\n• ГАП (годовой): **12,000,000** ₽\n• ГАП (месячный): 1,000,000 ₽\n• Найдено аналогов: **3**\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📝 **СИТУАЦИЯ НА РЫНКЕ**\n\nРынок неоднородный, большой разброс цен. Мало аналогов, оценка ориентировочная.\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n🔗 **ТОП АНАЛОГИ** (3 шт.)\n\n1. Московская область, Люберцы городской ок...\n   915 м², 1,000 ₽/м²\n   📏 8.4 км\n   [Открыть](https://lyubertsy.cian.ru/rent/commercial/327547538)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=rent&engine_version=2&offer_type=offices&minarea=500&maxarea=1500&office_type%5B0%5D=3&region=4593&center=55.721904%2C38.038451&zoom=15)\n2. Московская область, Люберцы городской ок...\n   950 м², 526 ₽/м²\n   📏 11.0 км\n   [Открыть](https://lyubertsy.cian.ru/rent/commercial/323844274)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=rent&engine_version=2&offer_type=offices&minarea=500&maxarea=1500&office_type%5B0%5D=3&region=4593&center=55.721904%2C38.038451&zoom=15)\n3. Московская область, Люберцы, Котельничес...\n   1,100 м², 1,200 ₽/м²\n   📏 11.4 км\n   [Открыть](https://lyubertsy.cian.ru/rent/commercial/324071968)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=rent&engine_version=2&offer_type=offices&minarea=500&maxarea=1500&office_type%5B0%5D=3&region=4593&center=55.721904%2C38.038451&zoom=15)"
+      }
+    },
+    {
+      "case_key": "podolsk_warehouse_sale",
+      "municipality": "Подольск",
+      "address": "Россия, Московская область, городской округ Подольск, деревня Бяконтово",
+      "segment_button": "Склад",
+      "area": "1492",
+      "deal_button": "Покупка",
+      "artifact": "/Users/artemsidnev/Documents/Projects/ГОША ПРОЕКТ/commercial_real_estate_analysis/logs/mo_complex_podolsk_warehouse_sale_20260418_184354.json",
+      "returncode": 0,
+      "smoke": {
+        "success": true,
+        "address": "Россия, Московская область, городской округ Подольск, деревня Бяконтово",
+        "area": "1492",
+        "segment_button": "Склад",
+        "deal_button": "Покупка",
+        "result_timeout_sec": 900,
+        "expect_evaluate": false,
+        "finished_at": "2026-04-18T18:58:54.634980",
+        "steps": [
+          {
+            "name": "market_intro",
+            "ok": true,
+            "details": "received intro",
+            "message_id": 1621603,
+            "text_preview": "📊 **Анализ рынка недвижимости**  Введите адрес объекта для анализа.  **Примеры:** • Москва, ул. Тверская, 12 • Подольск, Ленина 15 • МО, Химки, Юбилейный пр-т 1  💡 __Совет: указывайте полный адрес для точного геокодирова",
+            "at": "2026-04-18T18:56:04.057339"
+          },
+          {
+            "name": "address_confirm",
+            "ok": true,
+            "details": "received address confirm",
+            "message_id": 1621607,
+            "text_preview": "📍 **Найден адрес:** Россия, Московская область, городской округ Подольск, деревня Бяконтово  Это верный адрес?",
+            "at": "2026-04-18T18:56:04.057339"
+          },
+          {
+            "name": "segment_prompt",
+            "ok": true,
+            "details": "segment prompt shown",
+            "message_id": 1621607,
+            "text_preview": "✅ Адрес подтверждён!  🏢 **Выберите сегмент недвижимости:**",
+            "at": "2026-04-18T18:56:04.057339"
+          },
+          {
+            "name": "area_prompt",
+            "ok": true,
+            "details": "area prompt shown",
+            "message_id": 1621607,
+            "text_preview": "✅ Сегмент: **Склад**  📐 **Введите площадь объекта в м²:**  Примеры: 150, 500.5, 1200",
+            "at": "2026-04-18T18:56:04.057339"
+          },
+          {
+            "name": "deal_prompt",
+            "ok": true,
+            "details": "deal prompt shown",
+            "message_id": 1621609,
+            "text_preview": "✅ Площадь: **1,492 м²**  💼 **Выберите тип сделки:**",
+            "at": "2026-04-18T18:56:04.057339"
+          },
+          {
+            "name": "market_result",
+            "ok": true,
+            "details": "market result shown",
+            "message_id": 1621609,
+            "text_preview": "📊 **АНАЛИЗ РЫНКА**  📍 **Адрес:** Россия, Московская область, городской округ Подольск, деревня Бяконтово 🏗️ **Сегмент:** Склад 📐 **Площадь:** 1,492 м² 💼 **Тип сделки:** Покупка  ━━━━━━━━━━━━━━━━━━━━━━  💰 **РЫНОЧНЫЕ ПОКАЗ",
+            "at": "2026-04-18T18:56:04.057339"
+          }
+        ],
+        "final_text": "📊 **АНАЛИЗ РЫНКА**\n\n📍 **Адрес:** Россия, Московская область, городской округ Подольск, деревня Бяконтово\n🏗️ **Сегмент:** Склад\n📐 **Площадь:** 1,492 м²\n💼 **Тип сделки:** Покупка\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**\n\n• Медианная цена за м²: **107,500** ₽/м²\n• Диапазон: 54,906 — 135,000 ₽/м²\n• Оценка стоимости объекта: **160,390,000** ₽\n• Найдено аналогов: **6**\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📝 **СИТУАЦИЯ НА РЫНКЕ**\n\nРынок неоднородный, большой разброс цен. Средняя выборка, оценка приблизительная.\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n🔗 **ТОП АНАЛОГИ** (6 шт.)\n\n1. Московская область, Подольск городской о...\n   1,494 м², 90,000 ₽/м²\n   📏 0.1 км\n   [Открыть](https://podolsk.cian.ru/sale/commercial/328367427)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=sale&engine_version=2&offer_type=offices&minarea=746&maxarea=2238&office_type%5B0%5D=3&region=4593&center=55.477465%2C37.635682&zoom=15)\n2. Московская область, Домодедово городской...\n   864 м², 135,000 ₽/м²\n   📏 3.6 км\n   [Открыть](https://domodedovo.cian.ru/sale/commercial/322275671)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=sale&engine_version=2&offer_type=offices&minarea=746&maxarea=2238&office_type%5B0%5D=3&region=4593&center=55.477465%2C37.635682&zoom=15)\n3. Московская область, Домодедово городской...\n   1,440 м², 135,000 ₽/м²\n   📏 3.6 км\n   [Открыть](https://domodedovo.cian.ru/sale/commercial/322275669)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=sale&engine_version=2&offer_type=offices&minarea=746&maxarea=2238&office_type%5B0%5D=3&region=4593&center=55.477465%2C37.635682&zoom=15)\n4. Московская область, Подольск, Комсомольс...\n   1,129 м², 54,906 ₽/м²\n   📏 7.7 км\n   [Открыть](https://podolsk.cian.ru/sale/commercial/326039182)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=sale&engine_version=2&offer_type=offices&minarea=746&maxarea=2238&office_type%5B0%5D=3&region=4593&center=55.477465%2C37.635682&zoom=15)\n5. Московская область, Ленинский городской ...\n   1,490 м², 90,000 ₽/м²\n   📏 8.6 км\n   [Открыть](https://vidnoye.cian.ru/sale/commercial/326524637)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=sale&engine_version=2&offer_type=offices&minarea=746&maxarea=2238&office_type%5B0%5D=3&region=4593&center=55.477465%2C37.635682&zoom=15)\n6. Московская область, Ленинский городской ...\n   2,200 м², 125,000 ₽/м²\n   📏 8.3 км\n   [Открыть](https://vidnoye.cian.ru/sale/commercial/327285301)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=sale&engine_version=2&offer_type=offices&minarea=746&maxarea=2238&office_type%5B0%5D=3&region=4593&center=55.477465%2C37.635682&zoom=15)"
+      }
+    },
+    {
+      "case_key": "domodedovo_industrial",
+      "municipality": "Домодедово",
+      "address": "Россия, Московская область, городской округ Домодедово, деревня Коченягино, промышленная зона Индустриальный парк Коченягино",
+      "segment_button": "Производство",
+      "area": "1000",
+      "deal_button": "Покупка",
+      "artifact": "/Users/artemsidnev/Documents/Projects/ГОША ПРОЕКТ/commercial_real_estate_analysis/logs/mo_complex_domodedovo_industrial_20260418_184354.json",
+      "returncode": 0,
+      "smoke": {
+        "success": true,
+        "address": "Россия, Московская область, городской округ Домодедово, деревня Коченягино, промышленная зона Индустриальный парк Коченягино",
+        "area": "1000",
+        "segment_button": "Производство",
+        "deal_button": "Покупка",
+        "result_timeout_sec": 900,
+        "expect_evaluate": false,
+        "finished_at": "2026-04-18T19:02:10.282078",
+        "steps": [
+          {
+            "name": "market_intro",
+            "ok": true,
+            "details": "received intro",
+            "message_id": 1621611,
+            "text_preview": "📊 **Анализ рынка недвижимости**  Введите адрес объекта для анализа.  **Примеры:** • Москва, ул. Тверская, 12 • Подольск, Ленина 15 • МО, Химки, Юбилейный пр-т 1  💡 __Совет: указывайте полный адрес для точного геокодирова",
+            "at": "2026-04-18T18:58:54.954617"
+          },
+          {
+            "name": "address_confirm",
+            "ok": true,
+            "details": "received address confirm",
+            "message_id": 1621615,
+            "text_preview": "📍 **Найден адрес:** Россия, Московская область, городской округ Домодедово, деревня Коченягино, промышленная зона Индустриальный парк Коченягино  Это верный адрес?",
+            "at": "2026-04-18T18:58:54.954617"
+          },
+          {
+            "name": "segment_prompt",
+            "ok": true,
+            "details": "segment prompt shown",
+            "message_id": 1621615,
+            "text_preview": "✅ Адрес подтверждён!  🏢 **Выберите сегмент недвижимости:**",
+            "at": "2026-04-18T18:58:54.954617"
+          },
+          {
+            "name": "area_prompt",
+            "ok": true,
+            "details": "area prompt shown",
+            "message_id": 1621615,
+            "text_preview": "✅ Сегмент: **Производство**  📐 **Введите площадь объекта в м²:**  Примеры: 150, 500.5, 1200",
+            "at": "2026-04-18T18:58:54.954617"
+          },
+          {
+            "name": "deal_prompt",
+            "ok": true,
+            "details": "deal prompt shown",
+            "message_id": 1621617,
+            "text_preview": "✅ Площадь: **1,000 м²**  💼 **Выберите тип сделки:**",
+            "at": "2026-04-18T18:58:54.954617"
+          },
+          {
+            "name": "market_result",
+            "ok": true,
+            "details": "market result shown",
+            "message_id": 1621617,
+            "text_preview": "📊 **АНАЛИЗ РЫНКА**  📍 **Адрес:** Россия, Московская область, городской округ Домодедово, деревня Коченягино, промышленная зона Индустриальный парк Коченягино 🏗️ **Сегмент:** Производство 📐 **Площадь:** 1,000 м² 💼 **Тип с",
+            "at": "2026-04-18T18:58:54.954617"
+          }
+        ],
+        "final_text": "📊 **АНАЛИЗ РЫНКА**\n\n📍 **Адрес:** Россия, Московская область, городской округ Домодедово, деревня Коченягино, промышленная зона Индустриальный парк Коченягино\n🏗️ **Сегмент:** Производство\n📐 **Площадь:** 1,000 м²\n💼 **Тип сделки:** Покупка\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**\n\n• Медианная цена за м²: **55,556** ₽/м²\n• Диапазон: 55,556 — 55,556 ₽/м²\n• Оценка стоимости объекта: **55,555,556** ₽\n• Найдено аналогов: **1**\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📝 **СИТУАЦИЯ НА РЫНКЕ**\n\nЦены на рынке относительно стабильные. Мало аналогов, оценка ориентировочная.\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n🔗 **ТОП АНАЛОГИ** (1 шт.)\n\n1. Московская область, Ступино городской ок...\n   900 м², 55,556 ₽/м²\n   📏 13.6 км\n   [Открыть](https://www.cian.ru/sale/commercial/328013755)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=sale&engine_version=2&offer_type=offices&minarea=500&maxarea=1500&office_type%5B0%5D=7&region=4593&center=55.172306%2C37.743354&zoom=15)"
+      }
+    },
+    {
+      "case_key": "vidnoe_land",
+      "municipality": "Видное",
+      "address": "Россия, Московская область, Ленинский городской округ, Видное, Белокаменное шоссе, 1",
+      "segment_button": "Земля",
+      "area": "1200",
+      "deal_button": "Покупка",
+      "artifact": "/Users/artemsidnev/Documents/Projects/ГОША ПРОЕКТ/commercial_real_estate_analysis/logs/mo_complex_vidnoe_land_20260418_184354.json",
+      "returncode": 0,
+      "smoke": {
+        "success": true,
+        "address": "Россия, Московская область, Ленинский городской округ, Видное, Белокаменное шоссе, 1",
+        "area": "1200",
+        "segment_button": "Земля",
+        "deal_button": "Покупка",
+        "result_timeout_sec": 900,
+        "expect_evaluate": false,
+        "finished_at": "2026-04-18T19:04:34.891884",
+        "steps": [
+          {
+            "name": "market_intro",
+            "ok": true,
+            "details": "received intro",
+            "message_id": 1621619,
+            "text_preview": "📊 **Анализ рынка недвижимости**  Введите адрес объекта для анализа.  **Примеры:** • Москва, ул. Тверская, 12 • Подольск, Ленина 15 • МО, Химки, Юбилейный пр-т 1  💡 __Совет: указывайте полный адрес для точного геокодирова",
+            "at": "2026-04-18T19:02:10.583307"
+          },
+          {
+            "name": "address_confirm",
+            "ok": true,
+            "details": "received address confirm",
+            "message_id": 1621623,
+            "text_preview": "📍 **Найден адрес:** Россия, Московская область, Ленинский городской округ, Видное, Белокаменное шоссе, 1  Это верный адрес?",
+            "at": "2026-04-18T19:02:10.583307"
+          },
+          {
+            "name": "segment_prompt",
+            "ok": true,
+            "details": "segment prompt shown",
+            "message_id": 1621623,
+            "text_preview": "✅ Адрес подтверждён!  🏢 **Выберите сегмент недвижимости:**",
+            "at": "2026-04-18T19:02:10.583307"
+          },
+          {
+            "name": "area_prompt",
+            "ok": true,
+            "details": "area prompt shown",
+            "message_id": 1621623,
+            "text_preview": "✅ Сегмент: **Земля**  📐 **Введите площадь объекта в м²:**  Примеры: 150, 500.5, 1200",
+            "at": "2026-04-18T19:02:10.583307"
+          },
+          {
+            "name": "deal_prompt",
+            "ok": true,
+            "details": "deal prompt shown",
+            "message_id": 1621625,
+            "text_preview": "✅ Площадь: **1,200 м²**  💼 **Выберите тип сделки:**",
+            "at": "2026-04-18T19:02:10.583307"
+          },
+          {
+            "name": "market_result",
+            "ok": true,
+            "details": "market result shown",
+            "message_id": 1621625,
+            "text_preview": "📊 **АНАЛИЗ РЫНКА**  📍 **Адрес:** Россия, Московская область, Ленинский городской округ, Видное, Белокаменное шоссе, 1 🏗️ **Сегмент:** Земля 📐 **Площадь:** 1,200 м² 💼 **Тип сделки:** Покупка  ━━━━━━━━━━━━━━━━━━━━━━  💰 **Р",
+            "at": "2026-04-18T19:02:10.583307"
+          }
+        ],
+        "final_text": "📊 **АНАЛИЗ РЫНКА**\n\n📍 **Адрес:** Россия, Московская область, Ленинский городской округ, Видное, Белокаменное шоссе, 1\n🏗️ **Сегмент:** Земля\n📐 **Площадь:** 1,200 м²\n💼 **Тип сделки:** Покупка\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**\n\n• Медианная цена за м²: **164,700** ₽/м²\n• Диапазон: 164,700 — 164,700 ₽/м²\n• Оценка стоимости объекта: **197,640,000** ₽\n• Найдено аналогов: **1**\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📝 **СИТУАЦИЯ НА РЫНКЕ**\n\nЦены на рынке относительно стабильные. Мало аналогов, оценка ориентировочная.\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n🔗 **ТОП АНАЛОГИ** (1 шт.)\n\n1. Московская область, Видное, Колхозник га...\n   1,500 м², 164,700 ₽/м²\n   📏 2.5 км\n   [Открыть](https://vidnoye.cian.ru/sale/commercial/315657344)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://vidnoe.cian.ru/map/?deal_type=sale&engine_version=2&offer_type=offices&minarea=600&maxarea=1800&cats%5B0%5D=commercialLandSale&region=1775&center=55.549119%2C37.761518&zoom=15)"
+      }
+    }
+  ]
+}

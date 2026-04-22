@@ -40,6 +40,14 @@ from bot.handlers.lot_evaluation import (
     handle_kpi_custom,
     handle_custom_yield_input,
     handle_custom_cap_input,
+    parse_torgi_input,
+    parse_cian_offer_input,
+    format_evaluation_result,
+    _handle_lot_id_input,
+    handle_show_breakdown,
+    handle_back_to_result,
+    handle_cancel_callback,
+    _evaluation_cache,
 )
 
 
@@ -74,6 +82,17 @@ class TestEvaluateCommand:
         await start_evaluation_from_callback(mock_callback_query, mock_fsm_context)
         
         # Assert
+        mock_callback_query.answer.assert_called_once()
+        mock_fsm_context.clear.assert_called_once()
+        mock_fsm_context.set_state.assert_called()
+
+    @pytest.mark.asyncio
+    async def test_evaluate_from_market_result_callback(self, mock_callback_query, mock_fsm_context):
+        """Кнопка из результата /market должна запускать flow оценки."""
+        mock_callback_query.data = "market_start_evaluation"
+
+        await start_evaluation_from_callback(mock_callback_query, mock_fsm_context)
+
         mock_callback_query.answer.assert_called_once()
         mock_fsm_context.clear.assert_called_once()
         mock_fsm_context.set_state.assert_called()
@@ -118,18 +137,17 @@ class TestAddressInput:
         mock_fsm_context.set_state.assert_not_called()
     
     @pytest.mark.asyncio
-    async def test_cian_link_not_supported(self, mock_message, mock_fsm_context):
-        """Ссылка CIAN пока не поддерживается"""
+    async def test_cian_link_is_supported(self, mock_message, mock_fsm_context):
+        """Ссылка CIAN должна обрабатываться через _handle_cian_link_input."""
         # Arrange
         mock_message.text = "https://cian.ru/sale/commercial/123456"
         
-        # Act
-        await handle_address_input(mock_message, mock_fsm_context)
-        
-        # Assert
-        mock_message.answer.assert_called_once()
-        call_args = mock_message.answer.call_args
-        assert "cian" in call_args[0][0].lower() or "не поддерживается" in call_args[0][0].lower()
+        with patch("bot.handlers.lot_evaluation._handle_cian_link_input", new_callable=AsyncMock) as mock_handler:
+            # Act
+            await handle_address_input(mock_message, mock_fsm_context)
+
+            # Assert
+            mock_handler.assert_awaited_once()
     
     @pytest.mark.asyncio
     async def test_address_geocoding_success(self, mock_message, mock_fsm_context):
@@ -229,7 +247,7 @@ class TestSegmentSelection:
         await handle_segment_selection(mock_callback_query, mock_fsm_context)
         
         # Assert
-        mock_fsm_context.update_data.assert_called()
+        mock_fsm_context.update_data.assert_called_once_with(segment="Офис", segment_key="office")
         mock_fsm_context.set_state.assert_called()
         
         call_args = mock_callback_query.message.edit_text.call_args
@@ -245,16 +263,36 @@ class TestSegmentSelection:
             "eval_seg_warehouse",
             "eval_seg_industrial",
             "eval_seg_land",
-            "eval_seg_other",
         ]
         
+        expected = {
+            "eval_seg_office": ("Офис", "office"),
+            "eval_seg_retail": ("Стрит-ритейл", "retail"),
+            "eval_seg_building": ("ОСЗ / здание", "building"),
+            "eval_seg_warehouse": ("Склад", "warehouse"),
+            "eval_seg_industrial": ("Производство", "industrial"),
+            "eval_seg_land": ("Земля", "land"),
+        }
+
         for segment in segments:
             mock_callback_query.data = segment
             mock_fsm_context.update_data.reset_mock()
             
             await handle_segment_selection(mock_callback_query, mock_fsm_context)
             
-            mock_fsm_context.update_data.assert_called()
+            expected_label, expected_key = expected[segment]
+            mock_fsm_context.update_data.assert_called_once_with(
+                segment=expected_label,
+                segment_key=expected_key,
+            )
+
+    def test_segment_keyboard_hides_other(self):
+        from bot.handlers.lot_evaluation import get_segment_keyboard
+
+        keyboard = get_segment_keyboard()
+        labels = [button.text for row in keyboard.inline_keyboard for button in row]
+
+        assert "❓ Другое" not in labels
 
 
 class TestAreaInput:
@@ -698,3 +736,395 @@ class TestFullFlow:
         ]
         
         assert len(all_states) == 12  # 12 состояний как указано в документации
+
+# =====================
+# ДОПОЛНИТЕЛЬНЫЕ ТЕСТЫ ДЛЯ ПОВЫШЕНИЯ ПОКРЫТИЯ
+# =====================
+
+
+class TestParseTorgiInput:
+    """Тесты парсинга ввода лота торгов"""
+    
+    def test_parse_direct_id(self):
+        """Парсинг прямого ID"""
+        result = parse_torgi_input("21000005000000029048")
+        assert result == "21000005000000029048"
+    
+    def test_parse_id_with_suffix(self):
+        """Парсинг ID с суффиксом"""
+        result = parse_torgi_input("21000005000000029048_1")
+        assert result == "21000005000000029048_1"
+    
+    def test_parse_torgi_url(self):
+        """Парсинг ссылки на torgi.gov.ru"""
+        url = "https://torgi.gov.ru/new/public/lots/lot/21000005000000029048"
+        result = parse_torgi_input(url)
+        assert result == "21000005000000029048"
+    
+    def test_parse_invalid_input(self):
+        """Парсинг некорректного ввода"""
+        result = parse_torgi_input("some random text")
+        assert result is None
+    
+    def test_parse_short_id(self):
+        """Слишком короткий ID не парсится через ID паттерн"""
+        result = parse_torgi_input("12345")
+        assert result is None
+
+
+class TestParseCianInput:
+    """Тесты парсинга CIAN-ссылки."""
+
+    def test_parse_cian_sale_url(self):
+        result = parse_cian_offer_input("https://www.cian.ru/sale/commercial/296595630/")
+        assert result == "https://www.cian.ru/sale/commercial/296595630"
+
+    def test_parse_cian_rent_url_with_query(self):
+        result = parse_cian_offer_input("https://www.cian.ru/rent/commercial/123456789/?foo=bar")
+        assert result == "https://www.cian.ru/rent/commercial/123456789"
+
+    def test_parse_cian_invalid_url(self):
+        result = parse_cian_offer_input("https://www.cian.ru/sale/flat/123")
+        assert result is None
+
+
+class TestFormatEvaluationResult:
+    """Тесты форматирования результата оценки"""
+    
+    def test_format_profitable_result(self):
+        """Форматирование выгодного результата"""
+        from core.lot_evaluator import LotEvaluationResult, Verdict
+        
+        result = LotEvaluationResult(
+            success=True,
+            address="Москва, ул. Тверская, д. 1",
+            segment="Офис",
+            area=100.0,
+            price=10000000,
+            price_per_sqm=100000,
+            market_price_per_sqm=120000,
+            market_deviation_percent=-16.7,
+            annual_yield_percent=12.0,
+            payback_years=8.3,
+            capitalization_rub=2000000,
+            capitalization_percent=20.0,
+            gap_yearly=500000,
+            verdict=Verdict.PROFITABLE,
+            explanation="Лот выгоден для покупки.",
+            cutoff_price=12000000,
+            savings_potential=2000000,
+            deal_type="Покупка",
+            ai_opinion=None
+        )
+        
+        formatted = format_evaluation_result(result)
+        
+        assert "ВЫГОДНО" in formatted
+        assert "Тверская" in formatted
+        assert "100" in formatted  # площадь
+        assert "12.0%" in formatted  # доходность
+    
+    def test_format_not_profitable_result(self):
+        """Форматирование невыгодного результата"""
+        from core.lot_evaluator import LotEvaluationResult, Verdict
+        
+        result = LotEvaluationResult(
+            success=True,
+            address="Москва, ул. Тверская, д. 1",
+            segment="Офис",
+            area=100.0,
+            price=15000000,
+            price_per_sqm=150000,
+            market_price_per_sqm=120000,
+            market_deviation_percent=25.0,
+            annual_yield_percent=5.0,
+            payback_years=20.0,
+            capitalization_rub=-500000,
+            capitalization_percent=-5.0,
+            gap_yearly=100000,
+            verdict=Verdict.NOT_PROFITABLE,
+            explanation="Лот невыгоден.",
+            cutoff_price=0,
+            savings_potential=0,
+            deal_type="Покупка",
+            ai_opinion=None
+        )
+        
+        formatted = format_evaluation_result(result)
+        
+        assert "НЕ ВЫГОДНО" in formatted
+        assert "25.0%" in formatted or "+25.0%" in formatted
+    
+    def test_format_needs_review_result(self):
+        """Форматирование результата требующего анализа"""
+        from core.lot_evaluator import LotEvaluationResult, Verdict
+        
+        result = LotEvaluationResult(
+            success=True,
+            address="Москва, ул. Тверская, д. 1",
+            segment="Офис",
+            area=100.0,
+            price=12000000,
+            price_per_sqm=120000,
+            market_price_per_sqm=120000,
+            market_deviation_percent=0.0,
+            annual_yield_percent=8.0,
+            payback_years=12.5,
+            capitalization_rub=0,
+            capitalization_percent=0.0,
+            gap_yearly=300000,
+            verdict=Verdict.NEEDS_REVIEW,
+            explanation="Требуется дополнительный анализ.",
+            cutoff_price=0,
+            savings_potential=0,
+            deal_type="Покупка",
+            ai_opinion="Рекомендую рассмотреть детальнее."
+        )
+        
+        formatted = format_evaluation_result(result)
+        
+        assert "ТРЕБУЕТ АНАЛИЗА" in formatted
+        assert "МНЕНИЕ ИИ" in formatted
+        assert "Рекомендую" in formatted
+    
+    def test_format_rent_deal_type(self):
+        """Форматирование для аренды (без инвестиционных показателей)"""
+        from core.lot_evaluator import LotEvaluationResult, Verdict
+        
+        result = LotEvaluationResult(
+            success=True,
+            address="Москва, ул. Арбат, д. 5",
+            segment="Стрит-ритейл",
+            area=50.0,
+            price=500000,
+            price_per_sqm=10000,
+            market_price_per_sqm=12000,
+            market_deviation_percent=-16.7,
+            annual_yield_percent=0,
+            payback_years=0,
+            capitalization_rub=0,
+            capitalization_percent=0,
+            gap_yearly=0,
+            verdict=Verdict.PROFITABLE,
+            explanation="Арендная ставка ниже рынка.",
+            cutoff_price=0,
+            savings_potential=0,
+            deal_type="Аренда",
+            ai_opinion=None
+        )
+        
+        formatted = format_evaluation_result(result)
+        
+        # Для аренды не должно быть инвестиционных показателей
+        assert "ИНВЕСТИЦИОННЫЕ ПОКАЗАТЕЛИ" not in formatted
+        assert "Арбат" in formatted
+        assert "₽/мес" in formatted
+        assert "₽/м²/мес" in formatted
+        assert "Рыночная ставка за м²" in formatted
+
+
+class TestHandleLotIdInput:
+    """Тесты обработки ID лота"""
+    
+    @pytest.mark.asyncio
+    async def test_handle_lot_id_not_found(self, mock_message, mock_fsm_context):
+        """Лот не найден"""
+        lot_id = "21000005000000029048"
+        
+        processing_msg = AsyncMock()
+        mock_message.answer = AsyncMock(return_value=processing_msg)
+        
+        with patch('bot.handlers.lot_evaluation.fetch_lot_by_id', AsyncMock(return_value=None)):
+            await _handle_lot_id_input(mock_message, mock_fsm_context, lot_id)
+            
+            processing_msg.edit_text.assert_called()
+            call_args = processing_msg.edit_text.call_args
+            assert "не найден" in call_args[0][0].lower()
+    
+    @pytest.mark.asyncio
+    async def test_handle_lot_id_geocode_failed(self, mock_message, mock_fsm_context):
+        """Геокодирование не удалось"""
+        lot_id = "21000005000000029048"
+        
+        # Мок лота
+        mock_lot = MagicMock()
+        mock_lot.id = lot_id
+        mock_lot.address = "Москва, ул. Тестовая"
+        mock_lot.area = 100.0
+        mock_lot.price = 10000000
+        
+        # Мок неуспешного геокодирования
+        mock_geo = MagicMock()
+        mock_geo.success = False
+        
+        processing_msg = AsyncMock()
+        mock_message.answer = AsyncMock(return_value=processing_msg)
+        
+        with patch('bot.handlers.lot_evaluation.fetch_lot_by_id', AsyncMock(return_value=mock_lot)):
+            with patch('bot.handlers.lot_evaluation.geocode_address', AsyncMock(return_value=mock_geo)):
+                await _handle_lot_id_input(mock_message, mock_fsm_context, lot_id)
+                
+                processing_msg.edit_text.assert_called()
+                call_args = processing_msg.edit_text.call_args
+                assert "не геокодируется" in call_args[0][0].lower() or "лот найден" in call_args[0][0].lower()
+    
+    @pytest.mark.asyncio
+    async def test_handle_lot_id_success(self, mock_message, mock_fsm_context):
+        """Успешная загрузка лота"""
+        lot_id = "21000005000000029048"
+        
+        # Мок лота
+        mock_lot = MagicMock()
+        mock_lot.id = lot_id
+        mock_lot.address = "Москва, ул. Тестовая"
+        mock_lot.area = 100.0
+        mock_lot.price = 10000000
+        mock_lot.name = "Тестовый лот"
+        mock_lot.auction_url = "https://torgi.gov.ru/lot/123"
+        
+        # Мок успешного геокодирования
+        mock_geo = MagicMock()
+        mock_geo.success = True
+        mock_geo.normalized_address = "г. Москва, ул. Тестовая"
+        mock_geo.latitude = 55.75
+        mock_geo.longitude = 37.62
+        mock_geo.district = "ЦАО"
+        mock_geo.city = "Москва"
+        
+        processing_msg = AsyncMock()
+        mock_message.answer = AsyncMock(return_value=processing_msg)
+        mock_message.answer_location = AsyncMock()
+        
+        with patch('bot.handlers.lot_evaluation.fetch_lot_by_id', AsyncMock(return_value=mock_lot)):
+            with patch('bot.handlers.lot_evaluation.geocode_address', AsyncMock(return_value=mock_geo)):
+                await _handle_lot_id_input(mock_message, mock_fsm_context, lot_id)
+                
+                # Должен удалить processing message
+                processing_msg.delete.assert_called()
+                # Должен отправить локацию
+                mock_message.answer_location.assert_called()
+                # Должен обновить state
+                mock_fsm_context.update_data.assert_called()
+    
+    @pytest.mark.asyncio
+    async def test_handle_lot_id_exception(self, mock_message, mock_fsm_context):
+        """Ошибка при загрузке лота"""
+        lot_id = "21000005000000029048"
+        
+        processing_msg = AsyncMock()
+        mock_message.answer = AsyncMock(return_value=processing_msg)
+        
+        with patch('bot.handlers.lot_evaluation.fetch_lot_by_id', AsyncMock(side_effect=Exception("API Error"))):
+            await _handle_lot_id_input(mock_message, mock_fsm_context, lot_id)
+            
+            processing_msg.edit_text.assert_called()
+            call_args = processing_msg.edit_text.call_args
+            assert "ошибка" in call_args[0][0].lower()
+
+
+class TestBreakdownCallbacks:
+    """Тесты callback'ов для расчёта"""
+    
+    @pytest.mark.asyncio
+    async def test_show_breakdown_no_cache(self, mock_callback_query):
+        """Показать расчёт без кэша"""
+        mock_callback_query.data = "eval_show_breakdown"
+        mock_callback_query.from_user.id = 12345
+        
+        # Очищаем кэш
+        _evaluation_cache.clear()
+        
+        await handle_show_breakdown(mock_callback_query)
+        
+        # Должен показать предупреждение
+        mock_callback_query.answer.assert_called()
+    
+    @pytest.mark.asyncio
+    async def test_show_breakdown_with_cache(self, mock_callback_query):
+        """Показать расчёт с кэшем"""
+        from core.lot_evaluator import LotEvaluationResult, Verdict, KPIThresholds
+        
+        mock_callback_query.data = "eval_show_breakdown"
+        user_id = 12345
+        mock_callback_query.from_user.id = user_id
+        
+        # Создаём результат
+        result = LotEvaluationResult(
+            success=True,
+            address="Москва, ул. Тверская, д. 1",
+            segment="Офис",
+            area=100.0,
+            price=10000000,
+            price_per_sqm=100000,
+            market_price_per_sqm=120000,
+            market_deviation_percent=-16.7,
+            annual_yield_percent=12.0,
+            payback_years=8.3,
+            capitalization_rub=2000000,
+            capitalization_percent=20.0,
+            gap_yearly=500000,
+            verdict=Verdict.PROFITABLE,
+            explanation="Лот выгоден.",
+            cutoff_price=12000000,
+            savings_potential=2000000,
+            deal_type="Покупка",
+            ai_opinion=None
+        )
+        
+        kpi = KPIThresholds()
+        
+        # Добавляем в кэш
+        _evaluation_cache[user_id] = {
+            'result': result,
+            'kpi': kpi,
+            'formatted_response': "Test response"
+        }
+        
+        await handle_show_breakdown(mock_callback_query)
+        
+        mock_callback_query.message.edit_text.assert_called()
+    
+    @pytest.mark.asyncio
+    async def test_back_to_result_no_cache(self, mock_callback_query):
+        """Вернуться к результату без кэша"""
+        mock_callback_query.data = "eval_back_to_result"
+        mock_callback_query.from_user.id = 99999
+        
+        _evaluation_cache.clear()
+        
+        await handle_back_to_result(mock_callback_query)
+        
+        mock_callback_query.answer.assert_called()
+    
+    @pytest.mark.asyncio
+    async def test_back_to_result_with_cache(self, mock_callback_query):
+        """Вернуться к результату с кэшем"""
+        mock_callback_query.data = "eval_back_to_result"
+        user_id = 77777
+        mock_callback_query.from_user.id = user_id
+        
+        _evaluation_cache[user_id] = {
+            'formatted_response': "Результат оценки..."
+        }
+        
+        await handle_back_to_result(mock_callback_query)
+        
+        mock_callback_query.message.edit_text.assert_called()
+
+
+class TestCancelCallback:
+    """Тесты callback отмены"""
+    
+    @pytest.mark.asyncio
+    async def test_cancel_callback(self, mock_callback_query, mock_fsm_context):
+        """Отмена через callback"""
+        mock_callback_query.data = "eval_cancel"
+        
+        await handle_cancel_callback(mock_callback_query, mock_fsm_context)
+        
+        mock_callback_query.answer.assert_called()
+        mock_fsm_context.clear.assert_called()
+        mock_callback_query.message.edit_text.assert_called()
+        
+        call_args = mock_callback_query.message.edit_text.call_args
+        assert "отменена" in call_args[0][0].lower()

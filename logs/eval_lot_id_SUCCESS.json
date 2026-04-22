@@ -1,0 +1,94 @@
+{
+  "test_name": "eval_lot_id",
+  "started_at": "2026-03-05T12:27:04.469750",
+  "finished_at": "2026-03-05T12:27:09.894745",
+  "success": true,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-03-05T12:27:04.573621",
+      "description": "Send: /cancel",
+      "data": {
+        "text": "/cancel",
+        "message_id": 1578432
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 103
+    },
+    {
+      "step_num": 2,
+      "step_type": "send_message",
+      "timestamp": "2026-03-05T12:27:05.686823",
+      "description": "Send: /evaluate",
+      "data": {
+        "text": "/evaluate",
+        "message_id": 1578433
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 111
+    },
+    {
+      "step_num": 3,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-05T12:27:07.501246",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1578434,
+        "text": "🎯 **Оценка лота**\n\nВведите данные объекта для оценки:\n\n• Адрес объекта, или\n• Ссылку на CIAN, или\n• ID лота с torgi.gov.ru\n\n**Примеры:**\n• Москва, Ленинский пр-т 42\n• 21000005000000029048\n• https://torgi.gov.ru/new/public/lots/lot/...\n\nДля отмены введите /cancel",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1813
+    },
+    {
+      "step_num": 4,
+      "step_type": "send_message",
+      "timestamp": "2026-03-05T12:27:07.756332",
+      "description": "Send torgi lot ID",
+      "data": {
+        "text": "21000005000000029439",
+        "message_id": 1578435
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 255
+    },
+    {
+      "step_num": 5,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-05T12:27:09.894418",
+      "description": "Wait for lot loading",
+      "data": {
+        "message_id": 1578438,
+        "text": "✅ **Лот найден!**\n\n📍 **Адрес:** Россия, Москва, улица Свободы, 8/4с1\n📐 **Площадь:** 343.8 м²\n💰 **Цена:** 55,305,000 ₽\n💵 **Цена за м²:** 160,864 ₽\n\n🔗 [Открыть на torgi.gov.ru](https://torgi.gov.ru/new/public/lots/lot/21000005000000029439_1)\n\nДанные верны?",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "✅ Да, продолжить",
+            "data": "eval_lot_confirm"
+          },
+          {
+            "text": "❌ Нет",
+            "data": "eval_address_reject"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2137
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total_steps": 5,
+    "successful_steps": 5,
+    "failed_steps": 0,
+    "total_errors": 0
+  }
+}

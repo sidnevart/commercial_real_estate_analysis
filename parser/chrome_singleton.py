@@ -1,0 +1,334 @@
+"""
+Chrome Singleton — один Chrome на всё приложение.
+
+Ленивая инициализация: Chrome создаётся при первом вызове get_driver().
+Healthcheck, auto-restart при крашах. БЕЗ прокси (как в старом проекте).
+"""
+from __future__ import annotations
+
+import logging
+import os
+import random
+import shutil
+import threading
+import time
+from typing import Optional
+
+import undetected_chromedriver as uc
+
+logger = logging.getLogger(__name__)
+
+_MAX_RESTART_ATTEMPTS = 3
+
+
+class ChromeSingleton:
+    """Один Chrome-инстанс на всё приложение."""
+
+    _instance: Optional[ChromeSingleton] = None
+    _lock = threading.Lock()
+
+    def __new__(cls) -> ChromeSingleton:
+        with cls._lock:
+            if cls._instance is None:
+                cls._instance = super().__new__(cls)
+                cls._instance._initialized = False
+            return cls._instance
+
+    def __init__(self) -> None:
+        if self._initialized:
+            return
+        self._initialized = True
+        self._driver: Optional[uc.Chrome] = None
+        self._driver_lock = threading.Lock()
+        self._profile_dir: Optional[str] = None
+        self._restart_count = 0
+        logger.info("🏗️ ChromeSingleton создан (driver будет создан при первом запросе)")
+
+    # ── helpers ──────────────────────────────────────────────────────────
+
+    @staticmethod
+    def _detect_chrome_version() -> Optional[int]:
+        """Определить major-версию установленного Google Chrome."""
+        import subprocess as _sp
+
+        for cmd in (
+            "google-chrome --version",
+            "google-chrome-stable --version",
+            "chromium-browser --version",
+            "chromium --version",
+        ):
+            try:
+                out = _sp.check_output(
+                    cmd.split(), stderr=_sp.DEVNULL, timeout=5
+                ).decode()
+                for token in out.split():
+                    if "." in token:
+                        return int(token.split(".")[0])
+            except Exception:
+                continue
+        return None
+
+    # ── public API ──────────────────────────────────────────────────────
+
+    def get_driver(self) -> uc.Chrome:
+        """Вернуть живой Chrome driver. Создаёт при первом вызове."""
+        with self._driver_lock:
+            if self._driver and self._is_alive():
+                return self._driver
+            logger.info("🔄 Chrome driver отсутствует или мёртв — (пере)создаём...")
+            self._create_driver()
+            return self._driver
+
+    def restart(self, reason: str = "") -> None:
+        """Принудительный перезапуск Chrome (например, при captcha)."""
+        with self._driver_lock:
+            logger.warning(f"🔄 Перезапуск Chrome: {reason}")
+            self._kill_driver()
+            self._create_driver()
+
+    def quit(self) -> None:
+        """Завершить Chrome (при остановке бота)."""
+        with self._driver_lock:
+            self._kill_driver()
+            logger.info("🛑 Chrome остановлен")
+
+    # ── internal ────────────────────────────────────────────────────────
+
+    def _is_alive(self) -> bool:
+        """Проверить что Chrome жив."""
+        try:
+            _ = self._driver.window_handles
+            return True
+        except Exception:
+            return False
+
+    def _kill_driver(self) -> None:
+        """Безопасно остановить driver."""
+        if self._driver:
+            try:
+                self._driver.quit()
+            except Exception:
+                pass
+            self._driver = None
+        if self._profile_dir and os.path.isdir(self._profile_dir):
+            try:
+                shutil.rmtree(self._profile_dir, ignore_errors=True)
+            except Exception:
+                pass
+            self._profile_dir = None
+        self._cleanup_zombie_chrome()
+
+    def _cleanup_zombie_chrome(self) -> None:
+        """Убить зависшие chrome-процессы."""
+        try:
+            import psutil
+
+            killed = 0
+            for proc in psutil.process_iter(["pid", "name", "cmdline"]):
+                try:
+                    name = (proc.info["name"] or "").lower()
+                    if "chrome" in name:
+                        cmdline = " ".join(proc.info["cmdline"] or [])
+                        if "chrome_profile_singleton" in cmdline:
+                            proc.kill()
+                            killed += 1
+                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                    pass
+            if killed:
+                logger.info(f"🔫 Убито {killed} zombie chrome процессов")
+                time.sleep(2)
+        except ImportError:
+            pass
+
+    @staticmethod
+    def _cleanup_temp_files() -> None:
+        """Очистить временные файлы Chrome (как в старом проекте)."""
+        import glob as _glob
+
+        patterns = [
+            "/tmp/undetected_chromedriver*",
+            "/tmp/chrome_*",
+            "/var/folders/*/T/undetected_chromedriver*",
+            os.path.expanduser(
+                "~/Library/Application Support/undetected_chromedriver*"
+            ),
+        ]
+        for pat in patterns:
+            for path in _glob.glob(pat):
+                try:
+                    if os.path.isfile(path):
+                        os.remove(path)
+                    elif os.path.isdir(path):
+                        shutil.rmtree(path, ignore_errors=True)
+                except Exception:
+                    pass
+
+    def _create_driver(self) -> None:
+        """Создать новый Chrome driver (1:1 из старого проекта)."""
+        self._kill_driver()
+        self._cleanup_temp_files()
+
+        self._profile_dir = (
+            f"/tmp/chrome_profile_singleton_{int(time.time())}_{random.randint(10000, 99999)}"
+        )
+
+        use_headless = os.environ.get("CIAN_HEADLESS", "false").lower() != "false"
+        # По умолчанию: НЕ headless, используем Xvfb (виртуальный дисплей)
+        # Xvfb запускается через systemd или вручную: Xvfb :99 -ac -screen 0 1920x1080x24
+        # Chrome в Xvfb не детектируется как headless — обходит капчу CIAN
+
+        # ── env-переменные для виртуального дисплея ──
+        os.environ["CHROME_LOG_FILE"] = "/dev/null"
+        os.environ["DISPLAY"] = ":99"  # Xvfb виртуальный дисплей
+        os.environ["XVFB_WHD"] = "1920x1080x24"
+        # НЕ ставим CHROME_HEADLESS=1 — используем Xvfb
+
+        chrome_major = self._detect_chrome_version()
+        logger.info(f"🔍 Версия Chrome: {chrome_major or 'auto'}")
+
+        for attempt in range(1, _MAX_RESTART_ATTEMPTS + 1):
+            try:
+                logger.info(
+                    f"🔧 Создание Chrome (попытка {attempt}/{_MAX_RESTART_ATTEMPTS})"
+                )
+
+                opts = uc.ChromeOptions()
+
+                # НЕ добавляем --headless вручную!
+                # undetected-chromedriver сам управляет headless через параметр headless=
+                # Ручное --headless — это старый headless, легко детектится
+
+                # ── Минимальные флаги для серверного окружения ──
+                opts.add_argument("--no-sandbox")
+                opts.add_argument("--disable-dev-shm-usage")
+                opts.add_argument("--disable-gpu")
+                opts.add_argument("--disable-extensions")
+                opts.add_argument("--disable-plugins")
+                # НЕ используем --disable-javascript — CIAN показывает Captcha!
+                # НЕ используем --disable-images — маркер бота
+                # НЕ ставим фиксированный user-agent — UC сам патчит его
+                opts.add_argument("--ignore-certificate-errors")
+                opts.add_argument("--ignore-ssl-errors")
+                opts.add_argument("--disable-background-timer-throttling")
+                opts.add_argument("--disable-renderer-backgrounding")
+                opts.add_argument("--disable-backgrounding-occluded-windows")
+                opts.add_argument("--disable-ipc-flooding-protection")
+                opts.add_argument("--disable-background-networking")
+                opts.add_argument("--disable-default-apps")
+                opts.add_argument("--disable-sync")
+                opts.add_argument("--disable-component-update")
+                opts.add_argument("--no-first-run")
+                opts.add_argument("--no-default-browser-check")
+                opts.add_argument("--disable-logging")
+                opts.add_argument("--log-level=3")
+                opts.add_argument("--disable-hang-monitor")
+                opts.add_argument("--disable-popup-blocking")
+                opts.add_argument("--disable-prompt-on-repost")
+                opts.add_argument("--disable-domain-reliability")
+                opts.add_argument(
+                    "--disable-component-extensions-with-background-pages"
+                )
+                opts.add_argument(f"--user-data-dir={self._profile_dir}")
+                opts.add_argument("--disable-blink-features=AutomationControlled")
+                opts.add_argument("--window-size=1920,1080")
+                # НЕ используем --single-process и --no-zygote:
+                # Chrome 145 крашится на cian.ru в single-process mode
+
+                opts.page_load_strategy = "eager"
+
+                # version_main — передаём обнаруженную версию
+                # headless — только если явно включен через CIAN_HEADLESS=true
+                # По умолчанию: False (Xvfb), это обходит капчу CIAN
+                driver_kwargs = dict(
+                    options=opts,
+                    version_main=chrome_major,
+                    keep_alive=True,
+                    service_args=[
+                        "--verbose",
+                        "--log-path=/tmp/chromedriver_singleton.log",
+                        "--whitelisted-ips=",
+                    ],
+                )
+                if use_headless:
+                    driver_kwargs["headless"] = True
+                
+                driver = uc.Chrome(**driver_kwargs)
+
+                # Таймауты как в старом проекте (120s / 30s)
+                driver.set_page_load_timeout(120)
+                driver.implicitly_wait(30)
+
+                logger.info("✅ Драйвер создан, начинаем тестирование...")
+
+                # ── Warm-up тест (1:1 из старого проекта) ──
+                handles = driver.window_handles
+                logger.info(f"📱 Найдено {len(handles)} окон")
+
+                test_url = "https://httpbin.org/user-agent"
+                logger.info(f"🔧 Тест загрузки: {test_url}")
+                driver.get(test_url)
+                time.sleep(5)
+
+                current_url = driver.current_url
+                page_source = driver.page_source
+                if not current_url or len(page_source) < 100:
+                    raise RuntimeError(
+                        f"Тест провален: URL={current_url}, размер={len(page_source)}"
+                    )
+                logger.info(f"✅ Тест успешен: {current_url}")
+                logger.info(f"📄 Размер страницы: {len(page_source)} символов")
+
+                # Warm-up на cian.ru (как в старом проекте)
+                logger.info("🔧 Тест CIAN...")
+                driver.get("https://www.cian.ru/")
+                time.sleep(5)
+
+                cian_source = driver.page_source
+                if len(cian_source) > 1000 and "cian" in cian_source.lower():
+                    logger.info("✅ CIAN загружен успешно")
+                else:
+                    logger.warning(
+                        f"⚠️ CIAN загрузился некорректно (размер={len(cian_source)})"
+                    )
+                    # Не fatal — продолжаем
+
+                self._first_tab = driver.current_window_handle
+                logger.info(f"📱 Главная вкладка: {self._first_tab}")
+
+                self._driver = driver
+                self._restart_count += 1
+                logger.info(
+                    f"✅ Chrome singleton готов (запуск #{self._restart_count})"
+                )
+                return
+
+            except Exception as e:
+                logger.error(
+                    f"❌ Попытка {attempt}/{_MAX_RESTART_ATTEMPTS} не удалась: {e}"
+                )
+                # Пытаемся завершить сломанный driver
+                try:
+                    driver.quit()  # noqa
+                except Exception:
+                    pass
+                self._kill_driver()
+                if attempt < _MAX_RESTART_ATTEMPTS:
+                    logger.info("🔄 Повторная попытка через 10 секунд...")
+                    time.sleep(10)
+
+        raise RuntimeError(
+            f"Не удалось создать Chrome за {_MAX_RESTART_ATTEMPTS} попыток"
+        )
+
+
+# ── Глобальный экземпляр ──────────────────────────────────────────────────
+
+_singleton: Optional[ChromeSingleton] = None
+
+
+def get_chrome() -> ChromeSingleton:
+    """Получить глобальный ChromeSingleton."""
+    global _singleton
+    if _singleton is None:
+        _singleton = ChromeSingleton()
+    return _singleton

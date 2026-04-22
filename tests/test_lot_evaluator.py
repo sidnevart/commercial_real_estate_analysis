@@ -281,6 +281,36 @@ class TestLotEvaluator:
             
             assert result.success == False
 
+    @pytest.mark.asyncio
+    async def test_evaluate_sale_requests_sale_and_rent_support(self):
+        from core.lot_evaluator import LotEvaluator, LotEvaluationInput
+        from core.market_analyzer import Segment, DealType, MarketAnalysisResult
+
+        evaluator = LotEvaluator()
+
+        input_data = LotEvaluationInput(
+            address="Test",
+            normalized_address="Test",
+            latitude=55.0,
+            longitude=37.0,
+            segment=Segment.WAREHOUSE,
+            area=1000.0,
+            price=100_000_000.0,
+            deal_type=DealType.SALE,
+        )
+
+        mock_market_result = MarketAnalysisResult(
+            success=False,
+            error_message="Нет аналогов"
+        )
+
+        with patch.object(evaluator.market_analyzer, "analyze", new_callable=AsyncMock) as mock:
+            mock.return_value = mock_market_result
+            await evaluator.evaluate(input_data)
+
+        market_input = mock.await_args.args[0]
+        assert market_input.required_offer_types == ("sale", "rent")
+
 
 class TestEvaluateKPI:
     """Тесты для метода _evaluate_kpi"""
@@ -297,7 +327,10 @@ class TestEvaluateKPI:
             annual_yield_percent=15.0,  # > 10%
             capitalization_percent=20.0,  # > 10%
             market_deviation_percent=-10.0,  # < 0%
-            payback_years=7.0  # < 15
+            payback_years=7.0,  # < 15
+            gap_yearly=1500000.0,
+            valid_rent_analogs_count=3,
+            has_valid_rent_support=True,
         )
         
         kpi = KPIThresholds(
@@ -324,7 +357,10 @@ class TestEvaluateKPI:
             annual_yield_percent=5.0,   # < 10%
             capitalization_percent=5.0,  # < 10%
             market_deviation_percent=50.0,  # > 0%
-            payback_years=20.0  # > 15
+            payback_years=20.0,  # > 15
+            gap_yearly=0.0,
+            valid_rent_analogs_count=0,
+            has_valid_rent_support=False,
         )
         
         kpi = KPIThresholds(
@@ -350,7 +386,10 @@ class TestEvaluateKPI:
             annual_yield_percent=15.0,  # PASS
             capitalization_percent=5.0,  # FAIL
             market_deviation_percent=-5.0,  # PASS
-            payback_years=20.0  # FAIL
+            payback_years=20.0,  # FAIL
+            gap_yearly=1500000.0,
+            valid_rent_analogs_count=2,
+            has_valid_rent_support=True,
         )
         
         kpi = KPIThresholds(
@@ -362,8 +401,51 @@ class TestEvaluateKPI:
         
         result = evaluator._evaluate_kpi(result, kpi)
         
-        # Частичный проход -> NEEDS_REVIEW или PROFITABLE в зависимости от соотношения
-        assert result.verdict in [Verdict.NEEDS_REVIEW, Verdict.PROFITABLE, Verdict.NOT_PROFITABLE]
+        assert result.verdict == Verdict.NOT_PROFITABLE
+
+    def test_evaluate_kpi_without_valid_rent_support_never_profitable(self):
+        from core.lot_evaluator import LotEvaluator, LotEvaluationResult, KPIThresholds, Verdict
+
+        evaluator = LotEvaluator()
+        result = LotEvaluationResult(
+            success=True,
+            deal_type="Покупка",
+            annual_yield_percent=0.0,
+            capitalization_percent=20.0,
+            market_deviation_percent=-30.0,
+            payback_years=5894.4,
+            gap_yearly=2036.0,
+            valid_rent_analogs_count=0,
+            has_valid_rent_support=False,
+        )
+        kpi = KPIThresholds()
+
+        result = evaluator._evaluate_kpi(result, kpi)
+
+        assert result.verdict != Verdict.PROFITABLE
+        assert result.verdict == Verdict.NEEDS_REVIEW
+
+    def test_evaluate_kpi_rent_ignores_purchase_only_metrics(self):
+        from core.lot_evaluator import LotEvaluator, LotEvaluationResult, KPIThresholds, Verdict
+
+        evaluator = LotEvaluator()
+        result = LotEvaluationResult(
+            success=True,
+            deal_type="Аренда",
+            price=300_000.0,
+            price_per_sqm=3_000.0,
+            market_price_per_sqm=3_500.0,
+            market_deviation_percent=-14.3,
+            capitalization_percent=-999.0,
+            annual_yield_percent=0.0,
+            payback_years=0.0,
+        )
+
+        result = evaluator._evaluate_kpi(result, KPIThresholds())
+
+        assert result.verdict == Verdict.PROFITABLE
+        assert any(check["name"] == "Ставка vs рынок" for check in result.kpi_checks)
+        assert all(check["name"] != "Капитализация" for check in result.kpi_checks)
 
 
 class TestCalculateCutoffPrice:
@@ -501,6 +583,94 @@ class TestCalculateLotMetrics:
         assert result.market_deviation_percent == -20.0
         # Капитализация > 0 (лот дешевле рынка)
         assert result.capitalization_percent > 0
+
+    def test_calculate_metrics_sale_ignores_invalid_rent_analogs(self):
+        from core.lot_evaluator import LotEvaluator, LotEvaluationInput
+        from core.market_analyzer import Segment, DealType, MarketAnalysisResult
+        from core.models import Offer
+
+        evaluator = LotEvaluator()
+
+        input_data = LotEvaluationInput(
+            address="Test",
+            normalized_address="Test",
+            latitude=55.0,
+            longitude=37.0,
+            segment=Segment.OFFICE,
+            area=62.0,
+            price=12_000_000.0,
+            deal_type=DealType.SALE,
+        )
+
+        market_result = MarketAnalysisResult(
+            success=True,
+            median_price_per_sqm=298_507.0,
+            analogs_count=4,
+            analogs=[],
+            all_analogs=[
+                Offer(
+                    id="rent-bad",
+                    title="Bad rent",
+                    address="Люберцы",
+                    area=60.3,
+                    price=165.0,
+                    price_per_sqm=3.0,
+                    url="https://cian.ru/rent/bad",
+                    type="rent",
+                    lot_uuid="uuid",
+                ),
+                Offer(
+                    id="rent-good",
+                    title="Good rent",
+                    address="Люберцы",
+                    area=60.3,
+                    price=165_000.0,
+                    price_per_sqm=2_736.0,
+                    url="https://cian.ru/rent/good",
+                    type="rent",
+                    lot_uuid="uuid",
+                ),
+            ],
+        )
+
+        result = evaluator._calculate_lot_metrics(input_data, market_result)
+
+        assert result.has_valid_rent_support is True
+        assert result.valid_rent_analogs_count == 1
+        assert result.gap_yearly == pytest.approx(165_000.0 * 12 / 60.3 * 62.0, rel=1e-3)
+
+    def test_calculate_metrics_rent_uses_monthly_total_price(self):
+        from core.lot_evaluator import LotEvaluator, LotEvaluationInput
+        from core.market_analyzer import Segment, DealType, MarketAnalysisResult
+
+        evaluator = LotEvaluator()
+
+        input_data = LotEvaluationInput(
+            address="Test",
+            normalized_address="Test",
+            latitude=55.0,
+            longitude=37.0,
+            segment=Segment.WAREHOUSE,
+            area=100.0,
+            price=300_000.0,  # ₽/мес за весь объект
+            deal_type=DealType.RENT,
+        )
+
+        market_result = MarketAnalysisResult(
+            success=True,
+            median_price_per_sqm=36_000.0,  # ₽/м²/год => 3 000 ₽/м²/мес
+            estimated_value=3_600_000.0,    # ₽/год за объект
+            analogs_count=4,
+            analogs=[],
+        )
+
+        result = evaluator._calculate_lot_metrics(input_data, market_result)
+
+        assert result.price_per_sqm == pytest.approx(3_000.0)
+        assert result.market_price_per_sqm == pytest.approx(3_000.0)
+        assert result.market_deviation_percent == pytest.approx(0.0)
+        assert result.capitalization_percent == 0.0
+        assert result.gap_yearly == pytest.approx(3_600_000.0)
 
 
 class TestEvaluateLotShortcut:

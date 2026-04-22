@@ -345,7 +345,26 @@ class RealEstateBot:
         try:
             async with self._semaphore:
                 from .analog_search import AnalogSearchService
-                offers = await AnalogSearchService.find_analogs_for_address(address, radius_km=3.0)
+                from core.geocoder import geocode_address
+                
+                # Геокодируем для получения координат и района
+                geo_result = await geocode_address(address)
+                lot_coords = None
+                district = ""
+                city = ""
+                if geo_result.success:
+                    lot_coords = (geo_result.longitude, geo_result.latitude)
+                    district = geo_result.district
+                    city = geo_result.city
+                
+                search_radius = CONFIG.get('area_search_radius', 5.0)
+                offers = await AnalogSearchService.find_analogs_for_address(
+                    address,
+                    radius_km=search_radius,
+                    district=district,
+                    city=city,
+                    lot_coords=lot_coords,
+                )
                 
                 if offers:
                     from .message_formatter import MessageFormatter
@@ -477,7 +496,9 @@ class RealEstateBot:
             )
             
             from .analog_search import AnalogSearchService
-            offers = await AnalogSearchService.find_analogs_for_lot_uuid(lot_uuid, radius_km=3.0)
+            # Используем радиус из конфига
+            search_radius = CONFIG.get('area_search_radius', 5.0)
+            offers = await AnalogSearchService.find_analogs_for_lot_uuid(lot_uuid, radius_km=search_radius)
             
             if offers:
                 from .message_formatter import MessageFormatter

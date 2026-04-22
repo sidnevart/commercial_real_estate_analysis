@@ -127,7 +127,11 @@ async def process_lot_with_smart_pagination(lot: Lot, parser: CianParserV2, max_
         return [], []
 
 def normalize_address_for_yandex_geocoder(address: str) -> str:
+    # Удаляем префиксы города
     address = re.sub(r'^(г\.?|город)\s+', '', address, flags=re.IGNORECASE)
+    
+    # Проверяем, есть ли уже город в адресе
+    has_city = bool(re.search(r'(москва|санкт-петербург|петербург)', address, flags=re.IGNORECASE))
     
     mo_match = re.search(r'муниципальный округ\s+([А-Яа-яA-Za-z\- ]+)', address, flags=re.IGNORECASE)
     raion_match = re.search(r'район\s+([А-Яа-яA-Za-z\- ]+)', address, flags=re.IGNORECASE)
@@ -154,7 +158,8 @@ def normalize_address_for_yandex_geocoder(address: str) -> str:
     
     address = address.strip(", ")
     
-    parts = ["Москва"]
+    # Добавляем Москву ТОЛЬКО если города ещё нет в адресе
+    parts = [] if has_city else ["Москва"]
     if district:
         parts.append(f"{district} район")
     if street:

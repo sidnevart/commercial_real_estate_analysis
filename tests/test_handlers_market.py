@@ -20,6 +20,7 @@ from bot.handlers.market_analysis import (
     MarketAnalysisStates,
     cmd_market,
     cmd_cancel,
+    get_result_keyboard,
     handle_address_input,
     handle_address_confirm,
     handle_address_reject,
@@ -233,7 +234,7 @@ class TestSegmentSelection:
         
         # Assert
         mock_callback_query.answer.assert_called_once()
-        mock_fsm_context.update_data.assert_called()
+        mock_fsm_context.update_data.assert_called_once_with(segment="Офис", segment_key="office")
         mock_fsm_context.set_state.assert_called()
         
         # Проверяем что перешли к вводу площади
@@ -250,7 +251,7 @@ class TestSegmentSelection:
         await handle_segment_selection(mock_callback_query, mock_fsm_context)
         
         # Assert
-        mock_fsm_context.update_data.assert_called()
+        mock_fsm_context.update_data.assert_called_once_with(segment="Стрит-ритейл", segment_key="retail")
     
     @pytest.mark.asyncio
     async def test_select_warehouse_segment(self, mock_callback_query, mock_fsm_context):
@@ -262,7 +263,15 @@ class TestSegmentSelection:
         await handle_segment_selection(mock_callback_query, mock_fsm_context)
         
         # Assert
-        mock_fsm_context.update_data.assert_called()
+        mock_fsm_context.update_data.assert_called_once_with(segment="Склад", segment_key="warehouse")
+
+    def test_segment_keyboard_hides_other(self):
+        from bot.handlers.market_analysis import get_segment_keyboard
+
+        keyboard = get_segment_keyboard()
+        labels = [button.text for row in keyboard.inline_keyboard for button in row]
+
+        assert "❓ Другое" not in labels
 
 
 class TestAreaInput:
@@ -483,6 +492,17 @@ class TestNewAnalysis:
         mock_fsm_context.set_state.assert_called()
 
 
+class TestResultKeyboard:
+    """Тесты клавиатуры результата."""
+
+    def test_result_keyboard_starts_evaluation_via_market_callback(self):
+        keyboard = get_result_keyboard()
+        buttons = keyboard.inline_keyboard[0]
+
+        assert buttons[0].callback_data == "market_new"
+        assert buttons[1].callback_data == "market_start_evaluation"
+
+
 class TestFormatResult:
     """Тесты форматирования результата"""
     
@@ -570,3 +590,34 @@ class TestFormatResult:
         # Assert
         assert "ТОП АНАЛОГИ" in formatted
         assert "cian.ru" in formatted
+
+    def test_format_with_analog_source_debug(self):
+        """В debug-режиме в market-ответе показывается источник аналога"""
+        analog1 = MagicMock()
+        analog1.address = "Москва, ул. Тверская, д. 5"
+        analog1.area = 120
+        analog1.price = 18_000_000
+        analog1.url = "https://cian.ru/123"
+        analog1.source = "live"
+        analog1.distance_to_lot = 1.2
+        analog1.district = "тверской"
+
+        result = MagicMock()
+        result.deal_type = "Покупка"
+        result.address = "Москва, ул. Тверская, д. 1"
+        result.segment = "Офис"
+        result.area = 150
+        result.median_price_per_sqm = 200000
+        result.min_price_per_sqm = 150000
+        result.max_price_per_sqm = 300000
+        result.estimated_value = 30000000
+        result.gap_yearly = 0
+        result.gap_monthly = 0
+        result.analogs_count = 1
+        result.market_comment = "Высокий спрос"
+        result.analogs = [analog1]
+
+        with patch.dict("bot.message_formatter.CONFIG", {"analog_source_debug_enabled": True}, clear=False):
+            formatted = format_market_analysis_result(result)
+
+        assert "Источник: CIAN live" in formatted

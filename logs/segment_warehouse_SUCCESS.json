@@ -1,267 +1,83 @@
 {
   "test_name": "segment_warehouse",
-  "started_at": "2026-02-03T17:12:08.789304",
-  "finished_at": "2026-02-03T17:12:22.335511",
+  "started_at": "2026-02-26T17:42:46.276908",
+  "finished_at": "2026-02-26T17:42:51.497369",
   "success": true,
   "steps": [
     {
       "step_num": 1,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:12:08.903357",
+      "timestamp": "2026-02-26T17:42:46.389766",
       "description": "Send: /cancel",
       "data": {
         "text": "/cancel",
-        "message_id": 1549944
+        "message_id": 1573470
       },
       "success": true,
       "error": null,
-      "duration_ms": 113
+      "duration_ms": 112
     },
     {
       "step_num": 2,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:12:09.581207",
+      "timestamp": "2026-02-26T17:42:47.047890",
       "description": "Send: /market",
       "data": {
         "text": "/market",
-        "message_id": 1549946
+        "message_id": 1573472
       },
       "success": true,
       "error": null,
-      "duration_ms": 176
+      "duration_ms": 157
     },
     {
       "step_num": 3,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:12:11.452371",
+      "timestamp": "2026-02-26T17:42:49.118274",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549947,
+        "message_id": 1573473,
         "text": "📊 **Анализ рынка недвижимости**\n\nВведите адрес объекта для анализа.\n\n**Примеры:**\n• Москва, ул. Тверская, 12\n• Подольск, Ленина 15\n• МО, Химки, Юбилейный пр-т 1\n\n💡 __Совет: указывайте полный адрес для точного геокодирования.__\n\nДля отмены введите /cancel",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 1870
+      "duration_ms": 2069
     },
     {
       "step_num": 4,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:12:11.654511",
+      "timestamp": "2026-02-26T17:42:49.400256",
       "description": "Send: Москва, Варшавское шоссе 125",
       "data": {
         "text": "Москва, Варшавское шоссе 125",
-        "message_id": 1549948
+        "message_id": 1573474
       },
       "success": true,
       "error": null,
-      "duration_ms": 202
+      "duration_ms": 281
     },
     {
       "step_num": 5,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:12:13.788633",
+      "timestamp": "2026-02-26T17:42:51.497087",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549951,
-        "text": "📍 **Найден адрес:**\nРоссия, Москва, Варшавское шоссе, 125\n\nЭто верный адрес?",
-        "has_buttons": true,
-        "has_location": false,
-        "buttons": [
-          {
-            "text": "✅ Да, верно",
-            "data": "market_address_confirm"
-          },
-          {
-            "text": "❌ Нет, ввести заново",
-            "data": "market_address_reject"
-          }
-        ]
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 2133
-    },
-    {
-      "step_num": 6,
-      "step_type": "click_button",
-      "timestamp": "2026-02-03T17:12:14.058220",
-      "description": "Click button: Да, верно",
-      "data": {
-        "button_text": "✅ Да, верно",
-        "callback_data": "market_address_confirm"
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 269
-    },
-    {
-      "step_num": 7,
-      "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:12:15.821700",
-      "description": "Wait for bot response",
-      "data": {
-        "message_id": 1549951,
-        "text": "✅ Адрес подтверждён!\n\n🏢 **Выберите сегмент недвижимости:**",
-        "has_buttons": true,
-        "has_location": false,
-        "buttons": [
-          {
-            "text": "🏢 Офис",
-            "data": "market_seg_office"
-          },
-          {
-            "text": "🏪 Стрит-ритейл",
-            "data": "market_seg_retail"
-          },
-          {
-            "text": "🏛️ ОСЗ / здание",
-            "data": "market_seg_building"
-          },
-          {
-            "text": "📦 Склад",
-            "data": "market_seg_warehouse"
-          },
-          {
-            "text": "🏭 Производство",
-            "data": "market_seg_industrial"
-          },
-          {
-            "text": "🌍 Земля",
-            "data": "market_seg_land"
-          },
-          {
-            "text": "❓ Другое",
-            "data": "market_seg_other"
-          },
-          {
-            "text": "❌ Отмена",
-            "data": "market_cancel"
-          }
-        ]
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 1762
-    },
-    {
-      "step_num": 8,
-      "step_type": "click_button",
-      "timestamp": "2026-02-03T17:12:16.127425",
-      "description": "Click button: Склад",
-      "data": {
-        "button_text": "📦 Склад",
-        "callback_data": "market_seg_warehouse"
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 305
-    },
-    {
-      "step_num": 9,
-      "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:12:17.964431",
-      "description": "Wait for bot response",
-      "data": {
-        "message_id": 1549951,
-        "text": "✅ Сегмент: **Склад**\n\n📐 **Введите площадь объекта в м²:**\n\nПримеры: 150, 500.5, 1200",
+        "message_id": 1573475,
+        "text": "❌ **Адрес не найден**\n\nВозможные причины:\n• Опечатка в названии улицы\n• Отсутствует номер дома\n• Некорректный формат\n\nПопробуйте ввести адрес заново.",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 1836
-    },
-    {
-      "step_num": 10,
-      "step_type": "send_message",
-      "timestamp": "2026-02-03T17:12:18.126328",
-      "description": "Send: 1000",
-      "data": {
-        "text": "1000",
-        "message_id": 1549952
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 161
-    },
-    {
-      "step_num": 11,
-      "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:12:19.922485",
-      "description": "Wait for bot response",
-      "data": {
-        "message_id": 1549953,
-        "text": "✅ Площадь: **1,000 м²**\n\n💼 **Выберите тип сделки:**",
-        "has_buttons": true,
-        "has_location": false,
-        "buttons": [
-          {
-            "text": "🏷️ Аренда",
-            "data": "market_deal_rent"
-          },
-          {
-            "text": "💰 Покупка",
-            "data": "market_deal_sale"
-          },
-          {
-            "text": "⬅️ Назад",
-            "data": "market_back_area"
-          },
-          {
-            "text": "❌ Отмена",
-            "data": "market_cancel"
-          }
-        ]
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 1795
-    },
-    {
-      "step_num": 12,
-      "step_type": "click_button",
-      "timestamp": "2026-02-03T17:12:20.181557",
-      "description": "Click button: Аренда",
-      "data": {
-        "button_text": "🏷️ Аренда",
-        "callback_data": "market_deal_rent"
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 258
-    },
-    {
-      "step_num": 13,
-      "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:12:22.335115",
-      "description": "Wait for bot response",
-      "data": {
-        "message_id": 1549953,
-        "text": "📊 **АНАЛИЗ РЫНКА**\n\n📍 **Адрес:** Россия, Москва, Варшавское шоссе, 125\n🏗️ **Сегмент:** Склад\n📐 **Площадь:** 1,000 м²\n💼 **Тип сделки:** Аренда\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**\n\n• Медианная цена за м²: **3,100** ₽/м²/год\n• Диапазон: 907 — 16,044 ₽/м²/год\n• Оценка аренды объекта: **3,100,000** ₽\n• ГАП (годовой): **3,100,000** ₽\n• ГАП (месячный): 258,333 ₽\n• Найдено аналогов: **443**\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📝 **СИТУАЦИЯ НА РЫНКЕ**\n\nРынок неоднородный, большой разброс цен. Достаточ",
-        "has_buttons": true,
-        "has_location": false,
-        "buttons": [
-          {
-            "text": "🔄 Новый анализ",
-            "data": "market_new"
-          },
-          {
-            "text": "📋 Оценить лот",
-            "data": "start_evaluation"
-          }
-        ]
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 2152
+      "duration_ms": 2096
     }
   ],
   "errors": [],
   "summary": {
-    "total_steps": 13,
-    "successful_steps": 13,
+    "total_steps": 5,
+    "successful_steps": 5,
     "failed_steps": 0,
     "total_errors": 0
   }

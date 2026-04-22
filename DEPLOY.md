@@ -1,176 +1,185 @@
-# Быстрый гайд по деплою
+# Деплой Commercial Real Estate Bot
 
-## Подготовка (один раз)
+## Сервер
 
-### 1. Настройка SSH-ключа
-
-На вашем компьютере:
-
-```bash
-# Создать ключ (если ещё нет)
-ssh-keygen -t ed25519 -C "deploy"
-
-# Скопировать на сервер (введите пароль один раз)
-ssh-copy-id root@YOUR_SERVER_IP
-
-# Проверить что работает без пароля
-ssh root@YOUR_SERVER_IP "echo OK"
-```
-
-### 2. Задать переменные для деплоя
-
-```bash
-export DEPLOY_HOST="YOUR_SERVER_IP"      # например: 123.45.67.89
-export DEPLOY_USER="root"                # или другой пользователь с docker
-export APP_DIR="/opt/commercial_real_estate"
-```
-
-Можно добавить в `~/.bashrc` или `~/.zshrc` чтобы не вводить каждый раз:
-
-```bash
-echo 'export DEPLOY_HOST="123.45.67.89"' >> ~/.zshrc
-echo 'export DEPLOY_USER="root"' >> ~/.zshrc
-echo 'export APP_DIR="/opt/commercial_real_estate"' >> ~/.zshrc
-source ~/.zshrc
-```
+- **IP:** 45.11.93.22
+- **User:** root
+- **Password:** <SERVER_PASSWORD_FROM_.env>
+- **Путь:** /opt/commercial_real_estate/
+- **Service:** cre-bot.service
+- **Bot:** @nedvizhka_analys_with_ai_bot
 
 ---
 
-## Первый деплой
-
-### Шаг 1: Запустить скрипт
+## Быстрый деплой (обновление кода)
 
 ```bash
-./scripts/deploy.sh
-```
+# 1. Копируем изменённые файлы на сервер
+scp requirements.txt root@45.11.93.22:/opt/commercial_real_estate/
+scp parser/google_sheets.py root@45.11.93.22:/opt/commercial_real_estate/parser/
+scp core/geocoder.py root@45.11.93.22:/opt/commercial_real_estate/core/
 
-Скрипт остановится с сообщением о создании `.env` файла.
-
-### Шаг 2: Настроить секреты на сервере
-
-Подключиться к серверу:
-```bash
-ssh $DEPLOY_USER@$DEPLOY_HOST
-```
-
-Отредактировать `.env`:
-```bash
+# 2. На сервере: установить зависимости и перезапустить
+ssh root@45.11.93.22 << 'EOF'
 cd /opt/commercial_real_estate
-nano .env
+source venv/bin/activate
+pip install -r requirements.txt
+systemctl restart cre-bot.service
+journalctl -u cre-bot.service -n 20
+EOF
 ```
-
-Заполнить реальными значениями:
-```env
-TELEGRAM_BOT_TOKEN=1234567890:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw
-YANDEX_GEOCODER_API_KEY=ваш_ключ_яндекса_здесь
-```
-
-Сохранить: `Ctrl+O`, `Enter`, `Ctrl+X`
-
-Выйти с сервера: `exit`
-
-### Шаг 3: Деплой снова
-
-```bash
-./scripts/deploy.sh
-```
-
-Теперь всё запустится! ✅
 
 ---
 
-## Обновление проекта (повторный деплой)
-
-После первой настройки просто запускайте:
+## Полный деплой (все файлы)
 
 ```bash
-./scripts/deploy.sh
-```
+# 1. Создаём архив (исключаем лишнее)
+cd "/Users/artemsidnev/Documents/Projects/ГОША ПРОЕКТ/commercial_real_estate_analysis"
+tar -czvf deploy.tar.gz \
+  --exclude='*.pyc' \
+  --exclude='__pycache__' \
+  --exclude='.git' \
+  --exclude='ci-venv' \
+  --exclude='venv' \
+  --exclude='logs/*' \
+  --exclude='*.session' \
+  --exclude='deploy.tar.gz' \
+  .
 
-Скрипт автоматически:
-- Синхронизирует код на сервер
-- Пересоберёт Docker образ
-- Перезапустит контейнеры
-- Проверит healthcheck
+# 2. Копируем на сервер
+scp deploy.tar.gz root@45.11.93.22:/tmp/
+
+# 3. Распаковываем и перезапускаем
+ssh root@45.11.93.22 << 'EOF'
+systemctl stop cre-bot.service
+cd /opt/commercial_real_estate
+
+# Бэкап важных данных
+cp -r bot_data bot_data_backup_$(date +%Y%m%d_%H%M%S) 2>/dev/null || true
+
+# Распаковываем
+tar -xzvf /tmp/deploy.tar.gz --overwrite
+
+# Устанавливаем зависимости
+source venv/bin/activate
+pip install -r requirements.txt
+
+# Запускаем
+systemctl start cre-bot.service
+systemctl status cre-bot.service
+EOF
+
+# 4. Удаляем локальный архив
+rm deploy.tar.gz
+```
 
 ---
 
 ## Полезные команды
 
-### Логи в реальном времени
 ```bash
-ssh $DEPLOY_USER@$DEPLOY_HOST 'cd $APP_DIR && docker compose logs -f'
+# SSH подключение
+ssh root@45.11.93.22
+
+# Статус бота
+systemctl status cre-bot.service
+
+# Логи в реальном времени
+journalctl -u cre-bot.service -f --no-pager
+
+# Последние 50 строк логов
+journalctl -u cre-bot.service -n 50 --no-pager
+
+# Перезапуск бота
+systemctl restart cre-bot.service
+
+# Остановка бота
+systemctl stop cre-bot.service
+
+# Запуск бота
+systemctl start cre-bot.service
+
+# Проверка окружения
+cd /opt/commercial_real_estate && source venv/bin/activate && pip list
 ```
 
-### Перезапуск бота
-```bash
-ssh $DEPLOY_USER@$DEPLOY_HOST 'cd $APP_DIR && docker compose restart'
+---
+
+## Конфигурация systemd
+
+Файл `/etc/systemd/system/cre-bot.service`:
+
+```ini
+[Unit]
+Description=Commercial Real Estate Telegram Bot
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/commercial_real_estate
+Environment=PATH=/opt/commercial_real_estate/venv/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/opt/commercial_real_estate/venv/bin/python run_bot.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
 ```
 
-### Остановка
-```bash
-ssh $DEPLOY_USER@$DEPLOY_HOST 'cd $APP_DIR && docker compose down'
-```
+---
 
-### Статус контейнеров
-```bash
-ssh $DEPLOY_USER@$DEPLOY_HOST 'cd $APP_DIR && docker compose ps'
-```
+## Ключевые файлы
 
-### Зайти внутрь контейнера
-```bash
-ssh $DEPLOY_USER@$DEPLOY_HOST 'cd $APP_DIR && docker compose exec bot bash'
-```
+| Файл | Описание |
+|------|----------|
+| `config.yaml` | API ключи, радиус поиска |
+| `bot_data/subscribers.json` | Подписчики |
+| `bot_data/geocode_cache.json` | Кэш геокодирования |
+| `cian_sale_all.csv` | Аналоги продажа |
+| `cian_rent_all.csv` | Аналоги аренда |
+
+---
+
+## Зависимости
+
+Ключевые библиотеки:
+- `aiogram>=3.24.0` - Telegram Bot
+- `yandex-geocoder>=3.0.0` - Геокодер
+- `geopy>=2.4.0` - OSM fallback
+- `selenium>=4.40.0` - CIAN парсер
+- `google-api-python-client` - Google Sheets
+- `fuzzywuzzy + python-Levenshtein` - Нечёткий поиск
+- `pytz`, `schedule` - Таймзоны, планировщик
 
 ---
 
 ## Troubleshooting
 
-### Ошибка: "Permission denied (publickey)"
-
-SSH-ключ не настроен. Выполните:
+**"TelegramConflictError"** - бот уже запущен:
 ```bash
-ssh-copy-id $DEPLOY_USER@$DEPLOY_HOST
+ssh root@45.11.93.22 "systemctl stop cre-bot.service"
 ```
 
-### Ошибка: "DEPLOY_HOST is not set"
-
-Задайте переменные окружения:
+**"ModuleNotFoundError"** - зависимость не установлена:
 ```bash
-export DEPLOY_HOST="YOUR_SERVER_IP"
-export DEPLOY_USER="root"
-export APP_DIR="/opt/commercial_real_estate"
+ssh root@45.11.93.22 "cd /opt/commercial_real_estate && source venv/bin/activate && pip install MODULE_NAME"
 ```
 
-### Контейнер не запускается (unhealthy)
-
-Проверьте логи:
-```bash
-ssh $DEPLOY_USER@$DEPLOY_HOST 'cd $APP_DIR && docker compose logs bot'
-```
-
-Чаще всего это неправильный `TELEGRAM_BOT_TOKEN` в `.env` файле на сервере.
-
-### Нужно изменить .env на сервере
-
-```bash
-ssh $DEPLOY_USER@$DEPLOY_HOST
-nano /opt/commercial_real_estate/.env
-# Сохранить и перезапустить
-docker compose restart
-```
+**"Адрес не найден"** - проблема геокодера:
+1. Проверить API ключ в config.yaml
+2. Лимит 1000 запросов/день
+3. OSM fallback должен работать
 
 ---
 
-## Безопасность
+## Лимиты
 
-✅ **ДА:**
-- SSH-ключи для доступа к серверу
-- `.env` файл только на сервере
-- `.env` в `.gitignore`
-- Переменные окружения для секретов
+- **Yandex Geocoder:** 1000 запросов/день
+- **На пользователя:** 200 геокодирований/день (5 пользователей)
+- **Оптимизация:** 1 геокодирование на запрос пользователя
+- **Кэш:** персистентный (geocode_cache.json)
+- **Аналоги:** 5 на тип (sale/rent)
 
-❌ **НЕТ:**
-- Никогда не коммитьте токены/пароли в git
-- Не передавайте пароли через переменные окружения в скриптах
-- Не печатайте секреты в логах
+5 пользователей × 200 запросов = 1000 геокодирований/день ✅

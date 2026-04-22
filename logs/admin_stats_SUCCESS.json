@@ -1,43 +1,43 @@
 {
   "test_name": "admin_stats",
-  "started_at": "2026-02-03T17:11:15.389375",
-  "finished_at": "2026-02-03T17:11:22.671846",
+  "started_at": "2026-02-26T18:11:55.517167",
+  "finished_at": "2026-02-26T18:12:03.900832",
   "success": true,
   "steps": [
     {
       "step_num": 1,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:11:15.510201",
+      "timestamp": "2026-02-26T18:11:55.965522",
       "description": "Send: /cancel",
       "data": {
         "text": "/cancel",
-        "message_id": 1549908
+        "message_id": 1573896
       },
       "success": true,
       "error": null,
-      "duration_ms": 120
+      "duration_ms": 447
     },
     {
       "step_num": 2,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:11:16.632091",
+      "timestamp": "2026-02-26T18:11:57.149686",
       "description": "Send: /admin",
       "data": {
         "text": "/admin",
-        "message_id": 1549909
+        "message_id": 1573897
       },
       "success": true,
       "error": null,
-      "duration_ms": 120
+      "duration_ms": 182
     },
     {
       "step_num": 3,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:11:19.378116",
+      "timestamp": "2026-02-26T18:11:59.512249",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549910,
-        "text": "⚙️ **Панель управления**\n\n**📌 Текущий режим работы:**\n🏠 Локальный (работа с CSV-файлами, без парсинга)\n\n**🔔 Модули системы:**\n• Рассылка новых лотов: ✅ Включена\n• Парсер CIAN: ❌ Остановлен\n\n**📐 Настройки KPI:**\n• Радиус поиска аналогов: 2 км\n• Мин. доходность: 10%\n• Мин. капитализация: 10%\n\n👇 **Выберите раздел:**",
+        "message_id": 1573898,
+        "text": "⚙️ **Панель управления**\n\n**📌 Текущий режим работы:**\n🏠 Локальный (работа с CSV-файлами, без парсинга)\n\n**🔔 Модули системы:**\n• Рассылка новых лотов: ✅ Включена\n• Парсер CIAN: ❌ Остановлен\n\n**📐 Настройки KPI:**\n• Радиус поиска аналогов: 10.0 км\n• Мин. доходность: 15.0%\n• Мин. капитализация: 8.0%\n\n👇 **Выберите раздел:**",
         "has_buttons": true,
         "has_location": false,
         "buttons": [
@@ -50,8 +50,16 @@
             "data": "admin_settings"
           },
           {
+            "text": "👥 Работа в группах ❌",
+            "data": "admin_group_mode"
+          },
+          {
             "text": "🔔 Рассылка новых лотов ✅",
             "data": "admin_notifications"
+          },
+          {
+            "text": "🏛️ Парсер torgi.gov.ru ❌",
+            "data": "admin_torgi_parser"
           },
           {
             "text": "🔧 Парсер CIAN ❌",
@@ -69,12 +77,12 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 2745
+      "duration_ms": 2362
     },
     {
       "step_num": 4,
       "step_type": "click_button",
-      "timestamp": "2026-02-03T17:11:19.657315",
+      "timestamp": "2026-02-26T18:12:00.211407",
       "description": "Click button: Статистика",
       "data": {
         "button_text": "📊 Статистика системы",
@@ -82,16 +90,16 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 278
+      "duration_ms": 698
     },
     {
       "step_num": 5,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:11:22.671632",
+      "timestamp": "2026-02-26T18:12:03.900728",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549910,
-        "text": "📊 **Статистика системы**\n\n**📦 База данных:**\n• Лотов в базе: 30\n• Предложений CIAN: 0\n\n**⚙️ Состояние модулей:**\n• Рассылка лотов: ✅ Работает\n• Парсер CIAN: ❌ Остановлен\n• GPT-аналитика: ✅ Включена",
+        "message_id": 1573898,
+        "text": "📊 **Статистика системы**\n\n**📦 База данных:**\n• Лотов в базе: 0\n• Предложений CIAN: 0\n\n**⚙️ Состояние модулей:**\n• Рассылка лотов: ✅ Работает\n• Парсер CIAN: ❌ Остановлен\n• GPT-аналитика: ✅ Включена",
         "has_buttons": true,
         "has_location": false,
         "buttons": [
@@ -103,7 +111,7 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 3013
+      "duration_ms": 3687
     }
   ],
   "errors": [],

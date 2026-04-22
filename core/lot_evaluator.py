@@ -56,6 +56,7 @@ class LotEvaluationInput:
     price: float          # Цена объекта (₽)
     deal_type: DealType
     district: str = ""
+    city: str = ""           # Город из геокодера (для live-поиска аналогов)
     radius_km: float = 5.0
     
     # Кастомные параметры сравнения (опционально)
@@ -69,6 +70,21 @@ class LotEvaluationInput:
     @property
     def price_per_sqm(self) -> float:
         return self.price / self.area if self.area > 0 else 0
+
+    @property
+    def comparison_price_per_sqm(self) -> float:
+        """
+        Нормализованная ставка для сравнения с рыночными аналогами.
+
+        Для покупки это обычная цена в ₽/м².
+        Для аренды пользователь вводит ₽/мес за весь объект, а рынок в
+        MarketAnalyzer считается в ₽/м²/год, поэтому переводим в годовую ставку.
+        """
+        if self.area <= 0:
+            return 0.0
+        if self.deal_type == DealType.RENT:
+            return (self.price * 12.0) / self.area
+        return self.price / self.area
 
 
 class Verdict(Enum):
@@ -113,6 +129,8 @@ class LotEvaluationResult:
     # Аналоги
     analogs_count: int = 0
     analogs: List[Offer] = field(default_factory=list)
+    valid_rent_analogs_count: int = 0
+    has_valid_rent_support: bool = False
     
     # Комментарий
     explanation: str = ""
@@ -140,6 +158,8 @@ class LotEvaluationResult:
             'capitalization_percent': self.capitalization_percent,
             'cutoff_price': self.cutoff_price,
             'analogs_count': self.analogs_count,
+            'valid_rent_analogs_count': self.valid_rent_analogs_count,
+            'has_valid_rent_support': self.has_valid_rent_support,
         }
     
     def generate_calculation_breakdown(self, kpi: 'KPIThresholds' = None) -> str:
@@ -155,12 +175,16 @@ class LotEvaluationResult:
         # Экранируем адрес для HTML
         safe_address = html.escape(self.address)
         
+        total_price_label = "Аренда в месяц" if self.deal_type == "Аренда" else "Цена объекта"
+        total_price_unit = "₽/мес" if self.deal_type == "Аренда" else "₽"
+        price_per_sqm_unit = "₽/м²/мес" if self.deal_type == "Аренда" else "₽/м²"
+
         lines = [
             "📊 <b>ДЕТАЛЬНЫЙ РАСЧЁТ</b>",
             "━━━━━━━━━━━━━━━━━━━━━━",
             "",
             "1️⃣ <b>ВХОДНЫЕ ДАННЫЕ</b>",
-            f"• Цена объекта: {self.price:,.0f} ₽",
+            f"• {total_price_label}: {self.price:,.0f} {total_price_unit}",
             f"• Площадь: {self.area:,.0f} м²",
             f"• Адрес: {safe_address}",
             f"• Сегмент: {self.segment}",
@@ -170,14 +194,14 @@ class LotEvaluationResult:
             "",
             "2️⃣ <b>РАСЧЁТ ЦЕНЫ ЗА М²</b>",
             f"  Цена ÷ Площадь = {self.price:,.0f} ÷ {self.area:,.0f}",
-            f"  <b>= {self.price_per_sqm:,.0f} ₽/м²</b>",
+            f"  <b>= {self.price_per_sqm:,.0f} {price_per_sqm_unit}</b>",
             "",
             "━━━━━━━━━━━━━━━━━━━━━━",
             "",
             "3️⃣ <b>СРАВНЕНИЕ С РЫНКОМ</b>",
             f"• Найдено аналогов: {self.analogs_count}",
-            f"• Средняя цена аналогов: {self.market_price_per_sqm:,.0f} ₽/м²",
-            f"• Ваша цена: {self.price_per_sqm:,.0f} ₽/м²",
+            f"• Средняя цена аналогов: {self.market_price_per_sqm:,.0f} {price_per_sqm_unit}",
+            f"• Ваша цена: {self.price_per_sqm:,.0f} {price_per_sqm_unit}",
             "",
             "  Отклонение = (Ваша − Рынок) ÷ Рынок × 100%",
             f"  = ({self.price_per_sqm:,.0f} − {self.market_price_per_sqm:,.0f}) ÷ {self.market_price_per_sqm:,.0f} × 100%",
@@ -191,7 +215,17 @@ class LotEvaluationResult:
             lines.append(f"⚠️ Немного ниже рынка")
         else:
             lines.append(f"❌ Выше рынка — дорого")
-        
+
+        if self.deal_type == "Аренда" and self.gap_yearly > 0:
+            lines.extend([
+                "",
+                "━━━━━━━━━━━━━━━━━━━━━━",
+                "",
+                "4️⃣ <b>РЫНОЧНАЯ АРЕНДА ЗА ОБЪЕКТ</b>",
+                f"• Рыночная ставка за объект: {(self.gap_yearly / 12.0):,.0f} ₽/мес",
+                f"• Рыночная ставка в год: {self.gap_yearly:,.0f} ₽/год",
+            ])
+
         # Раздел доходности (для покупки)
         if self.deal_type == "Покупка":
             # Расчёт рыночной аренды за м²
@@ -321,6 +355,35 @@ class LotEvaluator:
     def __init__(self):
         self.market_analyzer = MarketAnalyzer()
         self.default_kpi = KPIThresholds.from_config()
+
+    @staticmethod
+    def _is_valid_rent_offer(offer: Offer) -> bool:
+        area = float(getattr(offer, "area", 0.0) or 0.0)
+        price = float(getattr(offer, "price", 0.0) or 0.0)
+        if area <= 0:
+            return False
+        if price >= 1_000:
+            return True
+
+        price_per_sqm = float(getattr(offer, "price_per_sqm", 0.0) or 0.0)
+        if price_per_sqm > 15_000:
+            price_per_sqm /= 12.0
+        return price_per_sqm >= 50.0
+
+    @staticmethod
+    def _yearly_rent_per_sqm(offer: Offer) -> float:
+        area = float(getattr(offer, "area", 0.0) or 0.0)
+        if area <= 0:
+            return 0.0
+
+        price = float(getattr(offer, "price", 0.0) or 0.0)
+        if price >= 1_000:
+            return price * 12.0 / area
+
+        price_per_sqm = float(getattr(offer, "price_per_sqm", 0.0) or 0.0)
+        if price_per_sqm > 15_000:
+            return price_per_sqm
+        return price_per_sqm * 12.0
     
     async def evaluate(self, input_data: LotEvaluationInput) -> LotEvaluationResult:
         """
@@ -332,6 +395,13 @@ class LotEvaluator:
         Returns:
             LotEvaluationResult с вердиктом и показателями
         """
+        # Сбрасываем счётчик геокодирований на новый запрос
+        try:
+            from parser.google_sheets import reset_geocode_counter
+            reset_geocode_counter()
+        except Exception:
+            pass
+        
         logger.info(f"🎯 Оценка лота: {input_data.normalized_address}, "
                    f"{input_data.segment.value}, {input_data.area} м², "
                    f"{input_data.price:,.0f} ₽")
@@ -347,7 +417,9 @@ class LotEvaluator:
                 area=input_data.area,
                 deal_type=input_data.deal_type,
                 district=input_data.district,
+                city=input_data.city,
                 radius_km=input_data.custom_radius_km or input_data.radius_km,
+                required_offer_types=("sale", "rent") if input_data.deal_type == DealType.SALE else ("rent",),
             )
             
             market_result = await self.market_analyzer.analyze(market_input)
@@ -401,21 +473,27 @@ class LotEvaluator:
     ) -> LotEvaluationResult:
         """Расчёт показателей лота"""
         
-        price_per_sqm = input_data.price_per_sqm
-        market_price = market_result.median_price_per_sqm
-        
+        if input_data.deal_type == DealType.RENT:
+            # Пользователь для аренды вводит общую ставку в месяц за весь объект.
+            # Для UI и результата держим месячную ставку за м², а рынок из
+            # MarketAnalyzer переводим из ₽/м²/год в ₽/м²/мес.
+            price_per_sqm = input_data.price_per_sqm
+            market_price = (market_result.median_price_per_sqm / 12.0) if market_result.median_price_per_sqm > 0 else 0.0
+            market_value = market_price * input_data.area
+            capitalization_rub = 0.0
+            capitalization_percent = 0.0
+        else:
+            price_per_sqm = input_data.price_per_sqm
+            market_price = market_result.median_price_per_sqm
+            market_value = market_price * input_data.area
+            capitalization_rub = market_value - input_data.price
+            capitalization_percent = (capitalization_rub / input_data.price * 100) if input_data.price > 0 else 0
+
         # Отклонение от рынка
         if market_price > 0:
             market_deviation = ((price_per_sqm - market_price) / market_price) * 100
         else:
             market_deviation = 0
-        
-        # Рыночная стоимость
-        market_value = market_price * input_data.area
-        
-        # Капитализация
-        capitalization_rub = market_value - input_data.price
-        capitalization_percent = (capitalization_rub / input_data.price * 100) if input_data.price > 0 else 0
         
         # ГАП и доходность
         gap_yearly = 0.0
@@ -427,12 +505,21 @@ class LotEvaluator:
             # Используем all_analogs который содержит и sale, и rent
             all_analogs = getattr(market_result, 'all_analogs', market_result.analogs)
             rent_analogs = [a for a in all_analogs if getattr(a, 'type', '') == 'rent']
+            valid_rent_analogs = [
+                a for a in rent_analogs
+                if self._is_valid_rent_offer(a)
+            ]
             
             logger.info(f"📊 Расчёт доходности: всего {len(all_analogs)} аналогов, "
-                       f"из них rent: {len(rent_analogs)}")
+                       f"из них rent: {len(rent_analogs)}, валидных rent: {len(valid_rent_analogs)}")
             
-            if rent_analogs:
-                rent_prices = [a.price * 12 / a.area for a in rent_analogs if a.area > 0]
+            if valid_rent_analogs:
+                rent_prices = [
+                    self._yearly_rent_per_sqm(a)
+                    for a in valid_rent_analogs
+                    if a.area > 0
+                ]
+                rent_prices = [value for value in rent_prices if value > 0]
                 if rent_prices:
                     median_rent_per_sqm = median(rent_prices)
                     gap_yearly = median_rent_per_sqm * input_data.area
@@ -445,7 +532,8 @@ class LotEvaluator:
                 annual_yield = (gap_yearly / input_data.price) * 100
                 payback_years = input_data.price / gap_yearly
         else:
-            # Для аренды ГАП = это то что платим
+            # Для аренды используем рыночную ставку за объект как справочный
+            # ориентир: estimated_value уже в ₽/год.
             gap_yearly = market_result.estimated_value
         
         return LotEvaluationResult(
@@ -465,6 +553,8 @@ class LotEvaluator:
             capitalization_percent=capitalization_percent,
             analogs_count=market_result.analogs_count,
             analogs=market_result.analogs,
+            valid_rent_analogs_count=len(valid_rent_analogs) if input_data.deal_type == DealType.SALE else 0,
+            has_valid_rent_support=bool(valid_rent_analogs) if input_data.deal_type == DealType.SALE else False,
         )
     
     def _evaluate_kpi(
@@ -481,6 +571,23 @@ class LotEvaluator:
         # 1. Проверка доходности (только для покупки)
         if result.deal_type == "Покупка":
             total_checks += 1
+            rent_support_passed = result.has_valid_rent_support and result.gap_yearly > 0
+            checks.append({
+                'name': 'Арендная база',
+                'value': result.valid_rent_analogs_count,
+                'threshold': 1,
+                'passed': rent_support_passed,
+                'icon': '✅' if rent_support_passed else '❌',
+                'description': (
+                    f"{result.valid_rent_analogs_count} валидных rent-аналогов"
+                    if rent_support_passed
+                    else "нет валидных rent-аналогов или ГАП не рассчитан"
+                )
+            })
+            if rent_support_passed:
+                passed_count += 1
+
+            total_checks += 1
             passed = result.annual_yield_percent >= kpi.min_yield_percent
             checks.append({
                 'name': 'Доходность',
@@ -493,30 +600,33 @@ class LotEvaluator:
             if passed:
                 passed_count += 1
         
-        # 2. Проверка капитализации
+        if result.deal_type == "Покупка":
+            # 2. Проверка капитализации
+            total_checks += 1
+            passed = result.capitalization_percent >= kpi.min_capitalization_percent
+            checks.append({
+                'name': 'Капитализация',
+                'value': result.capitalization_percent,
+                'threshold': kpi.min_capitalization_percent,
+                'passed': passed,
+                'icon': '✅' if passed else '❌',
+                'description': f"{result.capitalization_percent:.1f}% {'≥' if passed else '˂'} {kpi.min_capitalization_percent}%"
+            })
+            if passed:
+                passed_count += 1
+
+        # 3. Проверка отклонения от рынка.
+        # Для аренды считаем сделку выгодной, если ставка не выше рынка.
+        market_threshold = kpi.max_market_deviation_percent if result.deal_type == "Покупка" else 0.0
         total_checks += 1
-        passed = result.capitalization_percent >= kpi.min_capitalization_percent
+        passed = result.market_deviation_percent <= market_threshold
         checks.append({
-            'name': 'Капитализация',
-            'value': result.capitalization_percent,
-            'threshold': kpi.min_capitalization_percent,
-            'passed': passed,
-            'icon': '✅' if passed else '❌',
-            'description': f"{result.capitalization_percent:.1f}% {'≥' if passed else '˂'} {kpi.min_capitalization_percent}%"
-        })
-        if passed:
-            passed_count += 1
-        
-        # 3. Проверка отклонения от рынка (цена должна быть ниже рынка)
-        total_checks += 1
-        passed = result.market_deviation_percent <= kpi.max_market_deviation_percent
-        checks.append({
-            'name': 'Цена vs рынок',
+            'name': 'Цена vs рынок' if result.deal_type == "Покупка" else 'Ставка vs рынок',
             'value': result.market_deviation_percent,
-            'threshold': kpi.max_market_deviation_percent,
+            'threshold': market_threshold,
             'passed': passed,
             'icon': '✅' if passed else '❌',
-            'description': f"{result.market_deviation_percent:+.1f}% {'≤' if passed else '˃'} {kpi.max_market_deviation_percent}%"
+            'description': f"{result.market_deviation_percent:+.1f}% {'≤' if passed else '˃'} {market_threshold}%"
         })
         if passed:
             passed_count += 1
@@ -537,7 +647,29 @@ class LotEvaluator:
                 passed_count += 1
         
         result.kpi_checks = checks
-        
+
+        if result.deal_type == "Покупка":
+            rent_support_ok = result.has_valid_rent_support and result.gap_yearly > 0
+            yield_ok = result.annual_yield_percent >= kpi.min_yield_percent
+            market_ok = result.market_deviation_percent <= kpi.max_market_deviation_percent
+            payback_ok = (
+                result.payback_years > 0
+                and result.payback_years <= kpi.max_payback_years
+            )
+
+            if not rent_support_ok:
+                result.verdict = (
+                    Verdict.NEEDS_REVIEW if passed_count > 0 else Verdict.NOT_PROFITABLE
+                )
+                return result
+
+            if not market_ok or not yield_ok or not payback_ok:
+                result.verdict = Verdict.NOT_PROFITABLE
+                return result
+        else:
+            result.verdict = Verdict.PROFITABLE if passed_count > 0 else Verdict.NOT_PROFITABLE
+            return result
+
         # Вердикт: выгодно если прошло больше половины проверок
         if passed_count >= (total_checks + 1) // 2:  # Округление вверх
             result.verdict = Verdict.PROFITABLE
@@ -545,7 +677,7 @@ class LotEvaluator:
             result.verdict = Verdict.NEEDS_REVIEW
         else:
             result.verdict = Verdict.NOT_PROFITABLE
-        
+
         return result
     
     def _calculate_cutoff_price(
@@ -593,11 +725,14 @@ class LotEvaluator:
         
         for check in result.kpi_checks:
             lines.append(f"{check['icon']} {check['name']}: {check['description']}")
-        
+
         if result.verdict == Verdict.PROFITABLE:
             lines.append("\n💰 Объект проходит по основным KPI и рекомендован к покупке/аренде.")
         elif result.verdict == Verdict.NEEDS_REVIEW:
-            lines.append("\n⚠️ Объект частично соответствует KPI. Требуется дополнительный анализ.")
+            if result.deal_type == "Покупка" and not result.has_valid_rent_support:
+                lines.append("\n⚠️ Доходность не подтверждена валидными rent-аналогами. Требуется ручная проверка аренды.")
+            else:
+                lines.append("\n⚠️ Объект частично соответствует KPI. Требуется дополнительный анализ.")
         else:
             lines.append("\n❌ Объект не соответствует KPI. Не рекомендован.")
         
@@ -626,7 +761,26 @@ class LotEvaluator:
         try:
             from core.gpt_tunnel_client import chat
             
-            prompt = f"""
+            if result.deal_type == "Аренда":
+                prompt = f"""
+Оцени адекватность аренды объекта коммерческой недвижимости:
+
+Адрес: {result.address}
+Сегмент: {result.segment}
+Площадь: {result.area} м²
+Ставка за объект: {result.price:,.0f} ₽/мес
+Ставка за м²: {result.price_per_sqm:,.0f} ₽/м²/мес
+
+Рыночные данные:
+- Рыночная ставка за м²: {result.market_price_per_sqm:,.0f} ₽/м²/мес
+- Отклонение от рынка: {result.market_deviation_percent:+.1f}%
+
+Вердикт системы: {result.verdict.value}
+
+Дай краткий (2-3 предложения) комментарий, насколько ставка аренды адекватна относительно рынка.
+"""
+            else:
+                prompt = f"""
 Оцени инвестиционную привлекательность объекта коммерческой недвижимости:
 
 Адрес: {result.address}

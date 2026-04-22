@@ -1,0 +1,68 @@
+{
+  "success": true,
+  "address": "Москва, Ленинский пр-т 42",
+  "area": "42",
+  "segment_button": "ОСЗ / здание",
+  "deal_button": "Покупка",
+  "result_timeout_sec": 900,
+  "finished_at": "2026-03-23T16:40:51.914837",
+  "steps": [
+    {
+      "name": "market_intro",
+      "ok": true,
+      "details": "received intro",
+      "message_id": 1598462,
+      "text_preview": "📊 **Анализ рынка недвижимости**  Введите адрес объекта для анализа.  **Примеры:** • Москва, ул. Тверская, 12 • Подольск, Ленина 15 • МО, Химки, Юбилейный пр-т 1  💡 __Совет: указывайте полный адрес для точного геокодирова",
+      "at": "2026-03-23T16:40:45.714540"
+    },
+    {
+      "name": "address_confirm",
+      "ok": true,
+      "details": "received address confirm",
+      "message_id": 1598466,
+      "text_preview": "📍 **Найден адрес:** Россия, Москва, Ленинский проспект, 42  Это верный адрес?",
+      "at": "2026-03-23T16:40:45.714540"
+    },
+    {
+      "name": "segment_prompt",
+      "ok": true,
+      "details": "segment prompt shown",
+      "message_id": 1598466,
+      "text_preview": "✅ Адрес подтверждён!  🏢 **Выберите сегмент недвижимости:**",
+      "at": "2026-03-23T16:40:45.714540"
+    },
+    {
+      "name": "area_prompt",
+      "ok": true,
+      "details": "area prompt shown",
+      "message_id": 1598466,
+      "text_preview": "✅ Сегмент: **ОСЗ / здание**  📐 **Введите площадь объекта в м²:**  Примеры: 150, 500.5, 1200",
+      "at": "2026-03-23T16:40:45.714540"
+    },
+    {
+      "name": "deal_prompt",
+      "ok": true,
+      "details": "deal prompt shown",
+      "message_id": 1598468,
+      "text_preview": "✅ Площадь: **42 м²**  💼 **Выберите тип сделки:**",
+      "at": "2026-03-23T16:40:45.714540"
+    },
+    {
+      "name": "market_result",
+      "ok": true,
+      "details": "market result shown",
+      "message_id": 1598468,
+      "text_preview": "❌ **Анализ не удался**  Для сегмента «ОСЗ / здание» аналоговый поиск ещё не настроен. Сейчас production-ready только офисный сценарий.  Попробуйте изменить параметры поиска.",
+      "at": "2026-03-23T16:40:45.714540"
+    },
+    {
+      "name": "evaluate_started",
+      "ok": true,
+      "details": "evaluation flow started",
+      "message_id": 1598468,
+      "text_preview": "🎯 **Оценка лота**  Введите адрес, ID лота или ссылку на torgi.gov.ru:",
+      "at": "2026-03-23T16:40:45.714540"
+    }
+  ],
+  "final_text": "🎯 **Оценка лота**\n\nВведите адрес, ID лота или ссылку на torgi.gov.ru:"
+}

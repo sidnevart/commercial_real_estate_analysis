@@ -1,45 +1,67 @@
 {
   "test_name": "cmd_start",
-  "started_at": "2026-02-03T17:09:55.717369",
-  "finished_at": "2026-02-03T17:09:57.598702",
+  "started_at": "2026-03-04T19:52:24.482679",
+  "finished_at": "2026-03-04T19:52:26.391674",
   "success": true,
   "steps": [
     {
       "step_num": 1,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:09:55.820512",
+      "timestamp": "2026-03-04T19:52:24.623141",
       "description": "Send: /start",
       "data": {
         "text": "/start",
-        "message_id": 1549868
+        "message_id": 1577763
       },
       "success": true,
       "error": null,
-      "duration_ms": 103
+      "duration_ms": 140
     },
     {
       "step_num": 2,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:09:57.598217",
+      "timestamp": "2026-03-04T19:52:26.391337",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549869,
-        "text": "🧪 **Бот анализа коммерческой недвижимости — ТЕСТОВЫЙ РЕЖИМ**\n\nВы работаете с тестовой версией бота.\nВсе уведомления будут приходить в этот чат.\n\n**Доступные команды:**\n• `/market` - анализ рынка по адресу\n• `/evaluate` - оценка лота по KPI\n• `/analogs [адрес]` - найти аналоги\n• `/admin` - панель администратора\n• `/help` - справка\n\n🔬 Тестируйте без ограничений!",
-        "has_buttons": false,
-        "has_location": false
+        "message_id": 1577764,
+        "text": "🏢 **Бот анализа коммерческой недвижимости**\n\nПомогаю анализировать рынок коммерческой недвижимости и находить выгодные лоты на торгах.\n\n📊 **Что умеет бот:**\n• Анализировать цены в локации\n• Оценивать лоты по ID или ссылке\n• Сравнивать с рыночными аналогами\n\n**Выберите действие:**",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "📈 Анализ рынка",
+            "data": "start_market"
+          },
+          {
+            "text": "🎯 Оценка лота",
+            "data": "start_evaluate"
+          },
+          {
+            "text": "❓ Помощь",
+            "data": "start_help"
+          },
+          {
+            "text": "⚙️ Админ-панель",
+            "data": "start_admin"
+          },
+          {
+            "text": "📖 Документация",
+            "data": null
+          }
+        ]
       },
       "success": true,
       "error": null,
-      "duration_ms": 1776
+      "duration_ms": 1767
     },
     {
       "step_num": 3,
       "step_type": "assertion",
-      "timestamp": "2026-02-03T17:09:57.598445",
+      "timestamp": "2026-03-04T19:52:26.391506",
       "description": "Assert 'анализ' in response start message",
       "data": {
         "expected": "анализ",
-        "actual_preview": "🧪 **Бот анализа коммерческой недвижимости — ТЕСТОВЫЙ РЕЖИМ**\n\nВы работаете с тестовой версией бота.\nВсе уведомления будут приходить в этот чат.\n\n**Доступные команды:**\n• `/market` - анализ рынка по ад"
+        "actual_preview": "🏢 **Бот анализа коммерческой недвижимости**\n\nПомогаю анализировать рынок коммерческой недвижимости и находить выгодные лоты на торгах.\n\n📊 **Что умеет бот:**\n• Анализировать цены в локации\n• Оценивать "
       },
       "success": true,
       "error": null,

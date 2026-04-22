@@ -106,32 +106,46 @@ async def fetch_lot_by_id(lot_id: str) -> Lot | None:
     """
     Получение лота по ID с torgi.gov.ru
     
+    API требует полный ID с суффиксом (_1, _2 и т.д.).
+    Если пользователь ввёл ID без суффикса — пробуем добавить _1.
+    
     Args:
-        lot_id: ID лота (например, '21000005000000029048' или '21000005000000029048_1')
+        lot_id: ID лота (например, '21000005000000029439_1' или '21000005000000029439')
     
     Returns:
         Lot или None если лот не найден
     """
-    # Убираем суффикс _1, _2 если есть
-    clean_id = lot_id.split('_')[0] if '_' in lot_id else lot_id
+    # Формируем список вариантов ID для попытки
+    candidates = []
+    if '_' in lot_id:
+        # Полный ID с суффиксом — пробуем как есть
+        candidates.append(lot_id)
+    else:
+        # Голый ID без суффикса — пробуем с _1 (самый частый), затем без
+        candidates.append(f"{lot_id}_1")
+        candidates.append(lot_id)
     
-    logger.info(f"Получение лота по ID: {clean_id}")
+    logger.info(f"Получение лота по ID: {lot_id} (варианты: {candidates})")
     
-    try:
-        detail_url = LOT.format(clean_id)
-        detail = await _fetch_json(detail_url)
-        
-        if not detail:
-            logger.warning(f"Лот {clean_id} не найден")
-            return None
-        
-        lot = _to_lot_full(detail)
-        logger.info(f"Получен лот: {lot.address[:50]}... ({lot.area}м², {lot.price:,.0f}₽)")
-        return lot
-        
-    except Exception as e:
-        logger.error(f"Ошибка при получении лота {clean_id}: {e}")
-        return None
+    for cid in candidates:
+        try:
+            detail_url = LOT.format(cid)
+            detail = await _fetch_json(detail_url)
+            
+            if not detail:
+                logger.warning(f"Лот {cid} — пустой ответ")
+                continue
+            
+            lot = _to_lot_full(detail)
+            logger.info(f"Получен лот: {lot.address[:50]}... ({lot.area}м², {lot.price:,.0f}₽)")
+            return lot
+            
+        except Exception as e:
+            logger.warning(f"Попытка {cid}: {e}")
+            continue
+    
+    logger.error(f"Лот {lot_id} не найден (все варианты исчерпаны)")
+    return None
 
 
 def _to_lot_full(d: dict[str, Any]) -> Lot:

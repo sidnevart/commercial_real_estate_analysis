@@ -147,8 +147,8 @@ class OffersCache:
                 pass
             
             conn.commit()
-    def recalculate_districts_in_cache(self, address: str, lot_area: float, offer_type: str, parser) -> int:
-        search_key = self._generate_search_key(address, lot_area, offer_type)
+    def recalculate_districts_in_cache(self, address: str, lot_area: float, offer_type: str, parser, segment_key: str = "office") -> int:
+        search_key = self._generate_search_key(address, lot_area, offer_type, segment_key)
         updated_count = 0
 
         with sqlite3.connect(self.db_path) as conn:
@@ -176,13 +176,14 @@ class OffersCache:
         return updated_count
 
         
-    def _generate_search_key(self, address: str, lot_area: float, offer_type: str) -> str:
-        key_data = f"{address}_{lot_area}_{offer_type}"
+    def _generate_search_key(self, address: str, lot_area: float, offer_type: str, segment_key: str = "office") -> str:
+        key_data = f"{address}_{lot_area}_{offer_type}_{segment_key}"
         return hashlib.md5(key_data.encode()).hexdigest()
     
     def _offer_to_dict(self, offer: Offer) -> Dict[str, Any]:
         return {
             'id': offer.id,
+            'title': getattr(offer, 'title', ''),
             'address': offer.address,
             'area': offer.area,
             'price': offer.price,
@@ -193,13 +194,17 @@ class OffersCache:
             'price_per_sqm': getattr(offer, 'price_per_sqm', 0.0),
             'coordinates': getattr(offer, 'coordinates', None),
             'distance_to_lot': getattr(offer, 'distance_to_lot', 0.0),
+            'segment_key': getattr(offer, 'segment_key', ''),
+            'source': getattr(offer, 'source', ''),
+            'search_url': getattr(offer, 'search_url', ''),
+            'search_map_url': getattr(offer, 'search_map_url', ''),
         }
 
 
     
     def cache_offers(self, address: str, lot_area: float, offer_type: str, 
-                    offers: List[Offer], cache_hours: int = 24) -> None:
-        search_key = self._generate_search_key(address, lot_area, offer_type)
+                    offers: List[Offer], cache_hours: int = 24, segment_key: str = "office") -> None:
+        search_key = self._generate_search_key(address, lot_area, offer_type, segment_key)
         expires_at = datetime.now() + timedelta(hours=cache_hours)
         
         logger.info(f"💾 Кеширование {len(offers)} объявлений для ключа: {search_key}")
@@ -248,7 +253,8 @@ class OffersCache:
                     'district': getattr(offer, 'district', ''),
                     'price_per_sqm': getattr(offer, 'price_per_sqm', 0.0),
                     'coordinates': getattr(offer, 'coordinates', None),
-                    'distance_to_lot': distance_value
+                    'distance_to_lot': distance_value,
+                    'segment_key': getattr(offer, 'segment_key', ''),
                 }
                 
                 offer_json = json.dumps(offer_data, ensure_ascii=False)
@@ -278,7 +284,8 @@ class OffersCache:
             search_params = json.dumps({
                 'address': address,
                 'lot_area': lot_area,
-                'offer_type': offer_type
+                'offer_type': offer_type,
+                'segment_key': segment_key,
             }, ensure_ascii=False)
             
             conn.execute("""
@@ -407,8 +414,8 @@ class OffersCache:
 
 
 
-    def get_cached_offers(self, address: str, lot_area: float, offer_type: str) -> Optional[List[Offer]]:
-        search_key = self._generate_search_key(address, lot_area, offer_type)
+    def get_cached_offers(self, address: str, lot_area: float, offer_type: str, segment_key: str = "office") -> Optional[List[Offer]]:
+        search_key = self._generate_search_key(address, lot_area, offer_type, segment_key)
         
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.execute("""
@@ -506,17 +513,22 @@ class OffersCache:
     def _dict_to_offer(self, data: Dict[str, Any]) -> Offer:
         offer = Offer(
             id=data['id'],
+            title=data.get('title', ''),
             address=data['address'],
             area=data['area'],
             price=data['price'],
             url=data['url'],
             type=data['type'],
-            lot_uuid=data['lot_uuid']
+            lot_uuid=data['lot_uuid'],
+            segment_key=data.get('segment_key', ''),
+            source='offers_cache',
         )
         
         offer.district = data.get('district', '')
         offer.price_per_sqm = data.get('price_per_sqm', 0.0)
         offer.coordinates = data.get('coordinates', None)
+        offer.search_url = data.get('search_url', '')
+        offer.search_map_url = data.get('search_map_url', '')
         
         cached_distance = data.get('distance_to_lot', 0.0)
         
@@ -535,8 +547,8 @@ class OffersCache:
         
         return offer
 
-    def get_cached_offers(self, address: str, lot_area: float, offer_type: str) -> Optional[List[Offer]]:
-        search_key = self._generate_search_key(address, lot_area, offer_type)
+    def get_cached_offers(self, address: str, lot_area: float, offer_type: str, segment_key: str = "office") -> Optional[List[Offer]]:
+        search_key = self._generate_search_key(address, lot_area, offer_type, segment_key)
         
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.execute("""

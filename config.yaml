@@ -1,56 +1,72 @@
-# =====================================
-# Commercial Real Estate Analysis Bot
-# =====================================
-
-# --- Настройки анализа ---
+admin_user_ids:
+- 764315256
 advantage_price_threshold: -30
-area_search_radius: 2
+analog_dedupe_area_tolerance_m2: 1.0
+analog_dedupe_price_tolerance_ratio: 0.03
+analog_regression_registry_path: data/analog_regressions.jsonl
+analog_search_live_only: false
+analog_source_debug_enabled: false
+analogs_area_fallback_limit: 3
+analogs_area_hard_max_ratio: 2.0
+analogs_area_max_ratio: 1.5
+analogs_area_min_ratio: 0.5
+area_search_radius: 10.0
+bot_max_concurrent_requests: 5
+bot_polling_timeout: 20
+bot_rate_limit_delay: 0.5
+bot_request_timeout: 15
+bot_retry_attempts: 3
+cian_page_load_timeout_sec: 45
+cian_search_links_sparse_wait_sec: 18
+cian_search_links_wait_sec: 30
 daily_check_enabled: true
+final_offer_validation_enabled: true
+final_offer_validation_max_checks: 12
 gpt_analysis_enabled: true
 gpt_prompt_template: "\nYou are a real estate classification expert. Based on the\
   \ property description and details, classify it into one of these categories:\n\n\
-  1. Street retail (with entrance from street):\n   - 70-120 m\xB2\n   - 120-250 m\xB2\
-  \n   - 250-500 m\xB2\n   - 500-1000 m\xB2\n   - 1000-1500 m\xB2\n   - 1500+ m\xB2\
-  \n\n2. Offices:\n   - 1000-3500 m\xB2\n\n3. Standalone building:\n   - Any size\n\
-  \n4. Industrial premises:\n   - Up to 1000 m\xB2\n   - 1000-3000 m\xB2\n   - 3000-5000\
-  \ m\xB2\n\n5. Commercial land:\n   - 1+ hectare\n\nAdditionally, indicate:\n- If\
-  \ there's any mention of basement or semi-basement\n- If there's any indication\
-  \ this is the top floor (keywords: \"last floor\", \"top floor\", \"mansard\")\n\
-  \nProperty details:\n- Name: {name}\n- Description: {description}\n- Area: {area}\
-  \ m\xB2\n- Property category: {category}\n\nFormat your answer as JSON:\n{{\"category\"\
-  : \"category_name\", \"size_category\": \"size_range\", \"has_basement\": true/false,\
-  \ \"is_top_floor\": true/false}}\n"
+  1. Street retail (with entrance from street):\n   - 70-120 m²\n   - 120-250 m²\n\
+  \   - 250-500 m²\n   - 500-1000 m²\n   - 1000-1500 m²\n   - 1500+ m²\n\n2. Offices:\n\
+  \   - 1000-3500 m²\n\n3. Standalone building:\n   - Any size\n\n4. Industrial premises:\n\
+  \   - Up to 1000 m²\n   - 1000-3000 m²\n   - 3000-5000 m²\n\n5. Commercial land:\n\
+  \   - 1+ hectare\n\nAdditionally, indicate:\n- If there's any mention of basement\
+  \ or semi-basement\n- If there's any indication this is the top floor (keywords:\
+  \ \"last floor\", \"top floor\", \"mansard\")\n\nProperty details:\n- Name: {name}\n\
+  - Description: {description}\n- Area: {area} m²\n- Property category: {category}\n\
+  \nFormat your answer as JSON:\n{{\"category\": \"category_name\", \"size_category\"\
+  : \"size_range\", \"has_basement\": true/false, \"is_top_floor\": true/false}}\n"
+gpt_tunnel_api_key: null
+live_analog_search: true
+live_search_cache_hours: 6
+live_search_max_offers: 50
+live_search_max_pages: 5
+live_search_min_csv_threshold: 3
+live_search_mo_fallback_page1_only: true
+live_search_page1_links_enough: 20
+live_search_timeout_sec: 420
+live_timeout_cache_poll_sec: 3
+live_timeout_cache_wait_sec: 120
 market_deviation_threshold: -15
-market_yield_threshold: 10
+market_outlier_filter_enabled: true
+market_outlier_high_ratio: 2.5
+market_outlier_iqr_multiplier: 1.5
+market_outlier_low_ratio: 0.35
+market_outlier_min_analogs: 5
+market_outlier_min_keep: 3
+market_yield_threshold: 15.0
+max_offers_to_geocode: 50
+min_capitalization_percent: 8.0
 min_capitalization_threshold: 500000
-search_area_granularity: "район"
-
-# --- Telegram Bot ---
-# СЕКРЕТЫ БЕРУТСЯ ИЗ .env ФАЙЛА ИЛИ ПЕРЕМЕННЫХ ОКРУЖЕНИЯ
-# НЕ храните токены здесь!
-# telegram_bot_token: из TELEGRAM_BOT_TOKEN
-# test_bot_token: из TEST_BOT_TOKEN
-
-telegram_group_id: -1002863220161  # Production группа для уведомлений
+mo_sparse_radius_fallback_enabled: true
+mo_sparse_radius_fallback_km: 20.0
+mo_sparse_radius_fallback_limit: 3
+radius_drop_unknown_distance: true
+search_area_granularity: район
+strict_mo_locality_filter: true
+telegram_api_hash: null
+telegram_api_id: null
+telegram_bot_token: null
+telegram_group_id: -1002281270498
 telegram_notifications_enabled: true
-
-# --- Администраторы ---
-admin_user_ids:
-  - 764315256  # Основной админ
-
-# --- E2E тестирование (Telegram API) ---
-# telegram_api_id: из TELEGRAM_API_ID
-# telegram_api_hash: из TELEGRAM_API_HASH
-
-# --- Yandex Geocoding API ---
-# yandex_geocoder_api_key: из YANDEX_GEOCODER_API_KEY
-
-# --- GPT Tunnel API ---
-# gpt_tunnel_api_key: из GPT_TUNNEL_API_KEY
-
-# --- Настройки производительности бота ---
-bot_max_concurrent_requests: 5
-bot_rate_limit_delay: 0.5
-bot_request_timeout: 15
-bot_polling_timeout: 20
-bot_retry_attempts: 3
+test_bot_token: null
+yandex_geocoder_api_key: null

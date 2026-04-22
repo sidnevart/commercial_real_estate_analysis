@@ -1,36 +1,36 @@
 {
   "test_name": "cmd_help",
-  "started_at": "2026-02-03T17:09:58.457471",
-  "finished_at": "2026-02-03T17:10:00.491544",
+  "started_at": "2026-03-04T19:52:27.207888",
+  "finished_at": "2026-03-04T19:52:29.118657",
   "success": true,
   "steps": [
     {
       "step_num": 1,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:09:58.581373",
+      "timestamp": "2026-03-04T19:52:27.327964",
       "description": "Send: /help",
       "data": {
         "text": "/help",
-        "message_id": 1549870
+        "message_id": 1577765
       },
       "success": true,
       "error": null,
-      "duration_ms": 123
+      "duration_ms": 120
     },
     {
       "step_num": 2,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:10:00.491181",
+      "timestamp": "2026-03-04T19:52:29.118476",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549871,
+        "message_id": 1577766,
         "text": "🤖 **Справка по командам бота**\n\n**📊 Анализ и оценка (MVP):**\n• `/market` - анализ рынка по адресу\n• `/evaluate` - оценка лота по KPI\n\n**🔍 Поиск:**\n• `/analogs [адрес]` - быстрый поиск аналогов\n\n**⚙️ Прочее:**\n• `/start` - начать работу с ботом\n• `/download` - выгрузить данные\n• `/admin` - панель администратора\n• `/help` - эта справка\n\n**Примеры использования:**\n• `/market` → ввод адреса → параметры → результат\n• `/evaluate` → ввод данных лота → вердикт\n• `/analogs Москва, Тверская улица, 1`\n\n**О",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 1909
+      "duration_ms": 1789
     }
   ],
   "errors": [],

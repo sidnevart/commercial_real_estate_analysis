@@ -1,111 +1,111 @@
 {
   "test_name": "cmd_download",
-  "started_at": "2026-02-03T17:10:04.083319",
-  "finished_at": "2026-02-03T17:10:18.280189",
+  "started_at": "2026-03-04T19:52:32.681785",
+  "finished_at": "2026-03-04T19:52:46.148227",
   "success": true,
   "steps": [
     {
       "step_num": 1,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:10:04.190569",
+      "timestamp": "2026-03-04T19:52:32.800301",
       "description": "Send: /download",
       "data": {
         "text": "/download",
-        "message_id": 1549874
+        "message_id": 1577769
       },
       "success": true,
       "error": null,
-      "duration_ms": 107
+      "duration_ms": 118
     },
     {
       "step_num": 2,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:10:07.568012",
+      "timestamp": "2026-03-04T19:52:35.527576",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549875,
-        "text": "Таблица lots_all (CSV)",
+        "message_id": 1577771,
+        "text": "Таблица lots_all (Excel)",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 3376
+      "duration_ms": 2726
     },
     {
       "step_num": 3,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:10:09.739485",
+      "timestamp": "2026-03-04T19:52:37.677056",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549877,
-        "text": "Таблица cian_sale_all (CSV)",
-        "has_buttons": false,
-        "has_location": false
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 2170
-    },
-    {
-      "step_num": 4,
-      "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:10:11.918863",
-      "description": "Wait for bot response",
-      "data": {
-        "message_id": 1549878,
+        "message_id": 1577773,
         "text": "Таблица cian_sale_all (Excel)",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 2179
+      "duration_ms": 2148
+    },
+    {
+      "step_num": 4,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-04T19:52:39.794911",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1577773,
+        "text": "Таблица cian_sale_all (Excel)",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2117
     },
     {
       "step_num": 5,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:10:14.076964",
+      "timestamp": "2026-03-04T19:52:41.923012",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549880,
+        "message_id": 1577775,
         "text": "Таблица cian_rent_all (Excel)",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 2157
+      "duration_ms": 2127
     },
     {
       "step_num": 6,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:10:16.171603",
+      "timestamp": "2026-03-04T19:52:44.040518",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549880,
+        "message_id": 1577775,
         "text": "Таблица cian_rent_all (Excel)",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 2092
+      "duration_ms": 2116
     },
     {
       "step_num": 7,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:10:18.279596",
+      "timestamp": "2026-03-04T19:52:46.147776",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549880,
+        "message_id": 1577775,
         "text": "Таблица cian_rent_all (Excel)",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 2107
+      "duration_ms": 2106
     }
   ],
   "errors": [],

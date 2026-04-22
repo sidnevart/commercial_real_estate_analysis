@@ -1,0 +1,497 @@
+{
+  "address": "Москва, Ленинский пр-т 42",
+  "area": "42",
+  "finished_at": "2026-03-23T15:52:45.362083",
+  "results": [
+    {
+      "success": true,
+      "address": "Москва, Ленинский пр-т 42",
+      "area": "42",
+      "segment_button": "Офис",
+      "deal_button": "Покупка",
+      "result_timeout_sec": 900,
+      "finished_at": "2026-03-23T15:52:00.563584",
+      "steps": [
+        {
+          "name": "market_intro",
+          "ok": true,
+          "details": "received intro",
+          "message_id": 1598343,
+          "text_preview": "📊 **Анализ рынка недвижимости**  Введите адрес объекта для анализа.  **Примеры:** • Москва, ул. Тверская, 12 • Подольск, Ленина 15 • МО, Химки, Юбилейный пр-т 1  💡 __Совет: указывайте полный адрес для точного геокодирова",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "address_confirm",
+          "ok": true,
+          "details": "received address confirm",
+          "message_id": 1598347,
+          "text_preview": "📍 **Найден адрес:** Россия, Москва, Ленинский проспект, 42  Это верный адрес?",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "segment_prompt",
+          "ok": true,
+          "details": "segment prompt shown",
+          "message_id": 1598347,
+          "text_preview": "✅ Адрес подтверждён!  🏢 **Выберите сегмент недвижимости:**",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "area_prompt",
+          "ok": true,
+          "details": "area prompt shown",
+          "message_id": 1598347,
+          "text_preview": "✅ Сегмент: **Офис**  📐 **Введите площадь объекта в м²:**  Примеры: 150, 500.5, 1200",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "deal_prompt",
+          "ok": true,
+          "details": "deal prompt shown",
+          "message_id": 1598349,
+          "text_preview": "✅ Площадь: **42 м²**  💼 **Выберите тип сделки:**",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "market_result",
+          "ok": true,
+          "details": "market result shown",
+          "message_id": 1598349,
+          "text_preview": "📊 **АНАЛИЗ РЫНКА**  📍 **Адрес:** Россия, Москва, Ленинский проспект, 42 🏗️ **Сегмент:** Офис 📐 **Площадь:** 42 м² 💼 **Тип сделки:** Покупка  ━━━━━━━━━━━━━━━━━━━━━━  💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**  • Медианная цена за м²: **1,",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "evaluate_started",
+          "ok": true,
+          "details": "evaluation flow started",
+          "message_id": 1598349,
+          "text_preview": "🎯 **Оценка лота**  Введите адрес, ID лота или ссылку на torgi.gov.ru:",
+          "at": "2026-03-23T15:47:26.960609"
+        }
+      ],
+      "final_text": "🎯 **Оценка лота**\n\nВведите адрес, ID лота или ссылку на torgi.gov.ru:",
+      "segment_key": "office",
+      "started_at": "2026-03-23T15:47:26.961298"
+    },
+    {
+      "success": true,
+      "address": "Москва, Ленинский пр-т 42",
+      "area": "42",
+      "segment_button": "Стрит-ритейл",
+      "deal_button": "Покупка",
+      "result_timeout_sec": 900,
+      "finished_at": "2026-03-23T15:52:10.279844",
+      "steps": [
+        {
+          "name": "market_intro",
+          "ok": true,
+          "details": "received intro",
+          "message_id": 1598351,
+          "text_preview": "📊 **Анализ рынка недвижимости**  Введите адрес объекта для анализа.  **Примеры:** • Москва, ул. Тверская, 12 • Подольск, Ленина 15 • МО, Химки, Юбилейный пр-т 1  💡 __Совет: указывайте полный адрес для точного геокодирова",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "address_confirm",
+          "ok": true,
+          "details": "received address confirm",
+          "message_id": 1598355,
+          "text_preview": "📍 **Найден адрес:** Россия, Москва, Ленинский проспект, 42  Это верный адрес?",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "segment_prompt",
+          "ok": true,
+          "details": "segment prompt shown",
+          "message_id": 1598355,
+          "text_preview": "✅ Адрес подтверждён!  🏢 **Выберите сегмент недвижимости:**",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "area_prompt",
+          "ok": true,
+          "details": "area prompt shown",
+          "message_id": 1598355,
+          "text_preview": "✅ Сегмент: **Стрит-ритейл**  📐 **Введите площадь объекта в м²:**  Примеры: 150, 500.5, 1200",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "deal_prompt",
+          "ok": true,
+          "details": "deal prompt shown",
+          "message_id": 1598357,
+          "text_preview": "✅ Площадь: **42 м²**  💼 **Выберите тип сделки:**",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "market_result",
+          "ok": true,
+          "details": "market result shown",
+          "message_id": 1598357,
+          "text_preview": "📊 **АНАЛИЗ РЫНКА**  📍 **Адрес:** Россия, Москва, Ленинский проспект, 42 🏗️ **Сегмент:** Стрит-ритейл 📐 **Площадь:** 42 м² 💼 **Тип сделки:** Покупка  ━━━━━━━━━━━━━━━━━━━━━━  💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**  • Медианная цена за ",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "evaluate_started",
+          "ok": true,
+          "details": "evaluation flow started",
+          "message_id": 1598357,
+          "text_preview": "🎯 **Оценка лота**  Введите адрес, ID лота или ссылку на torgi.gov.ru:",
+          "at": "2026-03-23T15:47:26.960609"
+        }
+      ],
+      "final_text": "🎯 **Оценка лота**\n\nВведите адрес, ID лота или ссылку на torgi.gov.ru:",
+      "segment_key": "retail",
+      "started_at": "2026-03-23T15:52:00.569137"
+    },
+    {
+      "success": true,
+      "address": "Москва, Ленинский пр-т 42",
+      "area": "42",
+      "segment_button": "ОСЗ / здание",
+      "deal_button": "Покупка",
+      "result_timeout_sec": 900,
+      "finished_at": "2026-03-23T15:52:15.618753",
+      "steps": [
+        {
+          "name": "market_intro",
+          "ok": true,
+          "details": "received intro",
+          "message_id": 1598359,
+          "text_preview": "📊 **Анализ рынка недвижимости**  Введите адрес объекта для анализа.  **Примеры:** • Москва, ул. Тверская, 12 • Подольск, Ленина 15 • МО, Химки, Юбилейный пр-т 1  💡 __Совет: указывайте полный адрес для точного геокодирова",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "address_confirm",
+          "ok": true,
+          "details": "received address confirm",
+          "message_id": 1598363,
+          "text_preview": "📍 **Найден адрес:** Россия, Москва, Ленинский проспект, 42  Это верный адрес?",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "segment_prompt",
+          "ok": true,
+          "details": "segment prompt shown",
+          "message_id": 1598363,
+          "text_preview": "✅ Адрес подтверждён!  🏢 **Выберите сегмент недвижимости:**",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "area_prompt",
+          "ok": true,
+          "details": "area prompt shown",
+          "message_id": 1598363,
+          "text_preview": "✅ Сегмент: **ОСЗ / здание**  📐 **Введите площадь объекта в м²:**  Примеры: 150, 500.5, 1200",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "deal_prompt",
+          "ok": true,
+          "details": "deal prompt shown",
+          "message_id": 1598365,
+          "text_preview": "✅ Площадь: **42 м²**  💼 **Выберите тип сделки:**",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "market_result",
+          "ok": true,
+          "details": "market result shown",
+          "message_id": 1598365,
+          "text_preview": "📊 **АНАЛИЗ РЫНКА**  📍 **Адрес:** Россия, Москва, Ленинский проспект, 42 🏗️ **Сегмент:** Другое 📐 **Площадь:** 42 м² 💼 **Тип сделки:** Покупка  ━━━━━━━━━━━━━━━━━━━━━━  💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**  • Медианная цена за м²: **",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "evaluate_started",
+          "ok": true,
+          "details": "evaluation flow started",
+          "message_id": 1598365,
+          "text_preview": "🎯 **Оценка лота**  Введите адрес, ID лота или ссылку на torgi.gov.ru:",
+          "at": "2026-03-23T15:47:26.960609"
+        }
+      ],
+      "final_text": "🎯 **Оценка лота**\n\nВведите адрес, ID лота или ссылку на torgi.gov.ru:",
+      "segment_key": "building",
+      "started_at": "2026-03-23T15:52:10.283203"
+    },
+    {
+      "success": true,
+      "address": "Москва, Ленинский пр-т 42",
+      "area": "42",
+      "segment_button": "Склад",
+      "deal_button": "Покупка",
+      "result_timeout_sec": 900,
+      "finished_at": "2026-03-23T15:52:22.585846",
+      "steps": [
+        {
+          "name": "market_intro",
+          "ok": true,
+          "details": "received intro",
+          "message_id": 1598367,
+          "text_preview": "📊 **Анализ рынка недвижимости**  Введите адрес объекта для анализа.  **Примеры:** • Москва, ул. Тверская, 12 • Подольск, Ленина 15 • МО, Химки, Юбилейный пр-т 1  💡 __Совет: указывайте полный адрес для точного геокодирова",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "address_confirm",
+          "ok": true,
+          "details": "received address confirm",
+          "message_id": 1598371,
+          "text_preview": "📍 **Найден адрес:** Россия, Москва, Ленинский проспект, 42  Это верный адрес?",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "segment_prompt",
+          "ok": true,
+          "details": "segment prompt shown",
+          "message_id": 1598371,
+          "text_preview": "✅ Адрес подтверждён!  🏢 **Выберите сегмент недвижимости:**",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "area_prompt",
+          "ok": true,
+          "details": "area prompt shown",
+          "message_id": 1598371,
+          "text_preview": "✅ Сегмент: **Склад**  📐 **Введите площадь объекта в м²:**  Примеры: 150, 500.5, 1200",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "deal_prompt",
+          "ok": true,
+          "details": "deal prompt shown",
+          "message_id": 1598373,
+          "text_preview": "✅ Площадь: **42 м²**  💼 **Выберите тип сделки:**",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "market_result",
+          "ok": true,
+          "details": "market result shown",
+          "message_id": 1598373,
+          "text_preview": "📊 **АНАЛИЗ РЫНКА**  📍 **Адрес:** Россия, Москва, Ленинский проспект, 42 🏗️ **Сегмент:** Склад 📐 **Площадь:** 42 м² 💼 **Тип сделки:** Покупка  ━━━━━━━━━━━━━━━━━━━━━━  💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**  • Медианная цена за м²: **1",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "evaluate_started",
+          "ok": true,
+          "details": "evaluation flow started",
+          "message_id": 1598373,
+          "text_preview": "🎯 **Оценка лота**  Введите адрес, ID лота или ссылку на torgi.gov.ru:",
+          "at": "2026-03-23T15:47:26.960609"
+        }
+      ],
+      "final_text": "🎯 **Оценка лота**\n\nВведите адрес, ID лота или ссылку на torgi.gov.ru:",
+      "segment_key": "warehouse",
+      "started_at": "2026-03-23T15:52:15.622683"
+    },
+    {
+      "success": true,
+      "address": "Москва, Ленинский пр-т 42",
+      "area": "42",
+      "segment_button": "Производство",
+      "deal_button": "Покупка",
+      "result_timeout_sec": 900,
+      "finished_at": "2026-03-23T15:52:30.646426",
+      "steps": [
+        {
+          "name": "market_intro",
+          "ok": true,
+          "details": "received intro",
+          "message_id": 1598375,
+          "text_preview": "📊 **Анализ рынка недвижимости**  Введите адрес объекта для анализа.  **Примеры:** • Москва, ул. Тверская, 12 • Подольск, Ленина 15 • МО, Химки, Юбилейный пр-т 1  💡 __Совет: указывайте полный адрес для точного геокодирова",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "address_confirm",
+          "ok": true,
+          "details": "received address confirm",
+          "message_id": 1598379,
+          "text_preview": "📍 **Найден адрес:** Россия, Москва, Ленинский проспект, 42  Это верный адрес?",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "segment_prompt",
+          "ok": true,
+          "details": "segment prompt shown",
+          "message_id": 1598379,
+          "text_preview": "✅ Адрес подтверждён!  🏢 **Выберите сегмент недвижимости:**",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "area_prompt",
+          "ok": true,
+          "details": "area prompt shown",
+          "message_id": 1598379,
+          "text_preview": "✅ Сегмент: **Производство**  📐 **Введите площадь объекта в м²:**  Примеры: 150, 500.5, 1200",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "deal_prompt",
+          "ok": true,
+          "details": "deal prompt shown",
+          "message_id": 1598381,
+          "text_preview": "✅ Площадь: **42 м²**  💼 **Выберите тип сделки:**",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "market_result",
+          "ok": true,
+          "details": "market result shown",
+          "message_id": 1598381,
+          "text_preview": "📊 **АНАЛИЗ РЫНКА**  📍 **Адрес:** Россия, Москва, Ленинский проспект, 42 🏗️ **Сегмент:** Производство 📐 **Площадь:** 42 м² 💼 **Тип сделки:** Покупка  ━━━━━━━━━━━━━━━━━━━━━━  💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**  • Медианная цена за ",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "evaluate_started",
+          "ok": true,
+          "details": "evaluation flow started",
+          "message_id": 1598381,
+          "text_preview": "🎯 **Оценка лота**  Введите адрес, ID лота или ссылку на torgi.gov.ru:",
+          "at": "2026-03-23T15:47:26.960609"
+        }
+      ],
+      "final_text": "🎯 **Оценка лота**\n\nВведите адрес, ID лота или ссылку на torgi.gov.ru:",
+      "segment_key": "industrial",
+      "started_at": "2026-03-23T15:52:22.589696"
+    },
+    {
+      "success": true,
+      "address": "Москва, Ленинский пр-т 42",
+      "area": "42",
+      "segment_button": "Земля",
+      "deal_button": "Покупка",
+      "result_timeout_sec": 900,
+      "finished_at": "2026-03-23T15:52:36.528681",
+      "steps": [
+        {
+          "name": "market_intro",
+          "ok": true,
+          "details": "received intro",
+          "message_id": 1598383,
+          "text_preview": "📊 **Анализ рынка недвижимости**  Введите адрес объекта для анализа.  **Примеры:** • Москва, ул. Тверская, 12 • Подольск, Ленина 15 • МО, Химки, Юбилейный пр-т 1  💡 __Совет: указывайте полный адрес для точного геокодирова",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "address_confirm",
+          "ok": true,
+          "details": "received address confirm",
+          "message_id": 1598387,
+          "text_preview": "📍 **Найден адрес:** Россия, Москва, Ленинский проспект, 42  Это верный адрес?",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "segment_prompt",
+          "ok": true,
+          "details": "segment prompt shown",
+          "message_id": 1598387,
+          "text_preview": "✅ Адрес подтверждён!  🏢 **Выберите сегмент недвижимости:**",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "area_prompt",
+          "ok": true,
+          "details": "area prompt shown",
+          "message_id": 1598387,
+          "text_preview": "✅ Сегмент: **Земля**  📐 **Введите площадь объекта в м²:**  Примеры: 150, 500.5, 1200",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "deal_prompt",
+          "ok": true,
+          "details": "deal prompt shown",
+          "message_id": 1598389,
+          "text_preview": "✅ Площадь: **42 м²**  💼 **Выберите тип сделки:**",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "market_result",
+          "ok": true,
+          "details": "market result shown",
+          "message_id": 1598389,
+          "text_preview": "📊 **АНАЛИЗ РЫНКА**  📍 **Адрес:** Россия, Москва, Ленинский проспект, 42 🏗️ **Сегмент:** Земля 📐 **Площадь:** 42 м² 💼 **Тип сделки:** Покупка  ━━━━━━━━━━━━━━━━━━━━━━  💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**  • Медианная цена за м²: **1",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "evaluate_started",
+          "ok": true,
+          "details": "evaluation flow started",
+          "message_id": 1598389,
+          "text_preview": "🎯 **Оценка лота**  Введите адрес, ID лота или ссылку на torgi.gov.ru:",
+          "at": "2026-03-23T15:47:26.960609"
+        }
+      ],
+      "final_text": "🎯 **Оценка лота**\n\nВведите адрес, ID лота или ссылку на torgi.gov.ru:",
+      "segment_key": "land",
+      "started_at": "2026-03-23T15:52:30.648669"
+    },
+    {
+      "success": true,
+      "address": "Москва, Ленинский пр-т 42",
+      "area": "42",
+      "segment_button": "Другое",
+      "deal_button": "Покупка",
+      "result_timeout_sec": 900,
+      "finished_at": "2026-03-23T15:52:45.357313",
+      "steps": [
+        {
+          "name": "market_intro",
+          "ok": true,
+          "details": "received intro",
+          "message_id": 1598391,
+          "text_preview": "📊 **Анализ рынка недвижимости**  Введите адрес объекта для анализа.  **Примеры:** • Москва, ул. Тверская, 12 • Подольск, Ленина 15 • МО, Химки, Юбилейный пр-т 1  💡 __Совет: указывайте полный адрес для точного геокодирова",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "address_confirm",
+          "ok": true,
+          "details": "received address confirm",
+          "message_id": 1598395,
+          "text_preview": "📍 **Найден адрес:** Россия, Москва, Ленинский проспект, 42  Это верный адрес?",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "segment_prompt",
+          "ok": true,
+          "details": "segment prompt shown",
+          "message_id": 1598395,
+          "text_preview": "✅ Адрес подтверждён!  🏢 **Выберите сегмент недвижимости:**",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "area_prompt",
+          "ok": true,
+          "details": "area prompt shown",
+          "message_id": 1598395,
+          "text_preview": "✅ Сегмент: **Другое**  📐 **Введите площадь объекта в м²:**  Примеры: 150, 500.5, 1200",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "deal_prompt",
+          "ok": true,
+          "details": "deal prompt shown",
+          "message_id": 1598397,
+          "text_preview": "✅ Площадь: **42 м²**  💼 **Выберите тип сделки:**",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "market_result",
+          "ok": true,
+          "details": "market result shown",
+          "message_id": 1598397,
+          "text_preview": "📊 **АНАЛИЗ РЫНКА**  📍 **Адрес:** Россия, Москва, Ленинский проспект, 42 🏗️ **Сегмент:** Другое 📐 **Площадь:** 42 м² 💼 **Тип сделки:** Покупка  ━━━━━━━━━━━━━━━━━━━━━━  💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**  • Медианная цена за м²: **",
+          "at": "2026-03-23T15:47:26.960609"
+        },
+        {
+          "name": "evaluate_started",
+          "ok": true,
+          "details": "evaluation flow started",
+          "message_id": 1598397,
+          "text_preview": "🎯 **Оценка лота**  Введите адрес, ID лота или ссылку на torgi.gov.ru:",
+          "at": "2026-03-23T15:47:26.960609"
+        }
+      ],
+      "final_text": "🎯 **Оценка лота**\n\nВведите адрес, ID лота или ссылку на torgi.gov.ru:",
+      "segment_key": "other",
+      "started_at": "2026-03-23T15:52:36.533116"
+    }
+  ]
+}

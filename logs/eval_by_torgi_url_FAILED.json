@@ -1,0 +1,81 @@
+{
+  "test_name": "eval_by_torgi_url",
+  "started_at": "2026-02-26T18:10:36.129779",
+  "finished_at": "2026-02-26T18:10:55.173599",
+  "success": false,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-02-26T18:10:36.248141",
+      "description": "Send: /cancel",
+      "data": {
+        "text": "/cancel",
+        "message_id": 1573853
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 118
+    },
+    {
+      "step_num": 2,
+      "step_type": "send_message",
+      "timestamp": "2026-02-26T18:10:37.364007",
+      "description": "Send: /evaluate",
+      "data": {
+        "text": "/evaluate",
+        "message_id": 1573854
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 114
+    },
+    {
+      "step_num": 3,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-26T18:10:39.579372",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1573855,
+        "text": "🎯 **Оценка лота**\n\nВведите данные объекта для оценки:\n\n• Адрес объекта, или\n• Ссылку на CIAN, или\n• ID лота с torgi.gov.ru\n\n**Примеры:**\n• Москва, Ленинский пр-т 42\n• 21000005000000029048\n• https://torgi.gov.ru/new/public/lots/lot/...\n\nДля отмены введите /cancel",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2214
+    },
+    {
+      "step_num": 4,
+      "step_type": "send_message",
+      "timestamp": "2026-02-26T18:10:39.686318",
+      "description": "Send: https://torgi.gov.ru/new/public/lots/lot/210000050",
+      "data": {
+        "text": "https://torgi.gov.ru/new/public/lots/lot/21000005000000029048",
+        "message_id": 1573856
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 106
+    },
+    {
+      "step_num": 5,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-26T18:10:55.173416",
+      "description": "Wait for bot response",
+      "data": {},
+      "success": false,
+      "error": "Timeout after 15s",
+      "duration_ms": null
+    }
+  ],
+  "errors": [
+    "Step 5: Timeout after 15s"
+  ],
+  "summary": {
+    "total_steps": 5,
+    "successful_steps": 4,
+    "failed_steps": 1,
+    "total_errors": 1
+  }
+}

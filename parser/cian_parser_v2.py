@@ -10,6 +10,7 @@ import shutil
 import random
 import json
 import re
+import urllib.parse
 from typing import List, Tuple, Dict, Optional, Any
 from bs4 import BeautifulSoup
 from selenium.webdriver.common.by import By
@@ -18,10 +19,13 @@ from selenium.webdriver.support import expected_conditions as EC
 import undetected_chromedriver as uc
 from selenium.common.exceptions import NoSuchElementException, TimeoutException
 from fake_useragent import UserAgent
+import requests
 from parser.offers_cache import offers_cache
 from parser.threaded_parser import threaded_processor
 from fuzzywuzzy import process, fuzz
+from parser.cian_street_registry import CianStreetRegistry, normalize_city_name, normalize_street_name
 from core.models import Lot, Offer
+from core.config import CONFIG
 from pathlib import Path 
 import orjson
 
@@ -35,6 +39,10 @@ except ImportError:
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("cian_parser_v2")
+MOSCOW_OBLAST_REGION_ID = 4593
+CIAN_PAGE_LOAD_TIMEOUT_SEC = int(CONFIG.get("cian_page_load_timeout_sec", 45))
+CIAN_SEARCH_LINKS_WAIT_SEC = int(CONFIG.get("cian_search_links_wait_sec", 30))
+CIAN_SEARCH_LINKS_SPARSE_WAIT_SEC = int(CONFIG.get("cian_search_links_sparse_wait_sec", 18))
 
 CIAN_MAIN_URL = "https://cian.ru/"
 CIAN_DISTRICTS = "https://www.cian.ru/api/geo/get-districts-tree/?locationId=1"
@@ -42,16 +50,99 @@ CIAN_GEOCODE = "https://www.cian.ru/api/geo/geocode-cached/?request={}"
 CIAN_GEOCODE_FOR_SEARCH = "https://www.cian.ru/api/geo/geocoded-for-search/"
 
 moscow_district_name_to_cian_id: dict[str, int] | None = None
+SEGMENT_QUERY_SPECS = {
+    "office": {
+        "offer_type": "offices",
+        "params": {
+            "office_type[0]": "1",
+        },
+    },
+    "retail": {
+        "offer_type": "offices",
+        "params": {
+            "office_type[0]": "2",
+        },
+    },
+    "warehouse": {
+        "offer_type": "offices",
+        "params": {
+            "office_type[0]": "3",
+        },
+    },
+    "industrial": {
+        "offer_type": "offices",
+        "params": {
+            "office_type[0]": "7",
+        },
+    },
+    "building": {
+        "offer_type": "offices",
+        "params": {
+            "office_type[0]": "11",
+        },
+    },
+    "land": {
+        "offer_type": "offices",
+        "params_by_deal": {
+            "sale": {
+                "cats[0]": "commercialLandSale",
+            },
+            "rent": {
+                "cats[0]": "commercialLandRent",
+            },
+        },
+    },
+}
+
+
+def get_listing_links_wait_timeout(url: str) -> int:
+    """
+    Возвращает timeout ожидания ссылок на listing page.
+
+    Для редких non-office сегментов по МО сокращаем ожидание сильнее:
+    если страница пустая/капченная, нужно быстрее пройти в fallback, а не
+    тратить почти весь live timeout на один URL.
+    """
+    normalized_url = (url or "").lower()
+    if "cat.php" not in normalized_url:
+        return CIAN_SEARCH_LINKS_WAIT_SEC
+
+    parsed = urllib.parse.urlparse(normalized_url)
+    query = urllib.parse.parse_qs(parsed.query)
+    region = (query.get("region") or [""])[0]
+
+    is_non_office = (
+        "office_type[0]=2" in normalized_url
+        or "office_type[0]=3" in normalized_url
+        or "office_type[0]=7" in normalized_url
+        or "office_type[0]=11" in normalized_url
+        or "cats[0]=commerciallandsale" in normalized_url
+        or "cats[0]=commerciallandrent" in normalized_url
+    )
+    is_moscow = region == "1" or "moskva.cian.ru" in normalized_url
+    if is_non_office and not is_moscow:
+        return CIAN_SEARCH_LINKS_SPARSE_WAIT_SEC
+    return CIAN_SEARCH_LINKS_WAIT_SEC
 
 class CianParserV2:
-    def __init__(self):
-        self.driver = None
+    def __init__(self, driver=None, skip_driver_init: bool = False):
+        self.driver = driver
         self.first_tab = None
         self.moscow_districts = {}
         self.mo_cities = {}
         self._address_filter_cache = {}
+        self._street_id_cache = {}  # Cache for find_street_id results
+        self.street_registry: Optional[CianStreetRegistry] = None
+        self._external_driver = driver is not None or skip_driver_init
+
+        try:
+            self.street_registry = CianStreetRegistry()
+        except Exception as e:
+            log.warning(f"⚠️ Не удалось инициализировать CIAN street registry: {e}")
+            self.street_registry = None
         
-        self.initialize_driver()
+        if not self._external_driver:
+            self.initialize_driver()
         self.load_static_district_mapping()
 
     def parse_single_offer_with_driver(self, driver, offer_url: str, lot_uuid: str, offer_type: str, lot_area: float) -> Optional[Offer]:
@@ -84,13 +175,18 @@ class CianParserV2:
             
             time.sleep(random.uniform(2, 4))
             
-            # Закрытие попапов на странице объявления
-            self._close_popups_with_driver(driver)
-            
             page_source = driver.page_source
             
-            if any(block_word in page_source.lower() for block_word in 
-                ['captcha', 'blocked', 'доступ ограничен', 'проверка безопасности']):
+            # ИСПРАВЛЕНО: используем более точные индикаторы блокировки (как в старом проекте)
+            # НЕ проверяем слово 'blocked' — оно встречается в нормальном HTML CIAN
+            blocking_indicators = [
+                'доступ ограничен',
+                'доступ заблокирован',
+                'access denied',
+                'access is blocked',
+                'вы заблокированы'
+            ]
+            if any(indicator in page_source.lower() for indicator in blocking_indicators):
                 log.warning(f"⚠️ Обнаружена блокировка на {url}")
                 return None
             
@@ -137,6 +233,21 @@ class CianParserV2:
             pass
         
         return closed_count
+
+    @staticmethod
+    def _detect_chrome_version():
+        """Определить major-версию установленного Google Chrome."""
+        import subprocess as _sp
+        for cmd in ("google-chrome --version", "google-chrome-stable --version",
+                     "chromium-browser --version", "chromium --version"):
+            try:
+                out = _sp.check_output(cmd.split(), stderr=_sp.DEVNULL, timeout=5).decode()
+                for token in out.split():
+                    if "." in token:
+                        return int(token.split(".")[0])
+            except Exception:
+                continue
+        return None
         
     def initialize_driver(self) -> None:
         log.info("🚀 Инициализация СТАБИЛЬНОГО undetected_chromedriver...")
@@ -198,13 +309,14 @@ class CianParserV2:
             os.environ['DISPLAY'] = ':99'  
             os.environ['XVFB_WHD'] = '1920x1080x24'
             
-            # Проверяем нужен ли headless режим (по умолчанию - да)
-            use_headless = os.environ.get('CIAN_HEADLESS', 'true').lower() != 'false'
+            # По умолчанию: НЕ headless, используем Xvfb (виртуальный дисплей)
+            # Xvfb обходит капчу CIAN, т.к. Chrome не детектируется как headless
+            use_headless = os.environ.get('CIAN_HEADLESS', 'false').lower() != 'false'
             if use_headless:
                 os.environ['CHROME_HEADLESS'] = '1'
                 log.info("🖥️ Запуск в headless режиме")
             else:
-                log.info("👁️ Запуск с видимым браузером (для отладки)")
+                log.info("👁️ Запуск через Xvfb (виртуальный дисплей)")
             
             max_attempts = 3
             for attempt in range(max_attempts):
@@ -214,72 +326,66 @@ class CianParserV2:
                     # Создаем НОВЫЙ ChromeOptions для каждой попытки (важно!)
                     opts = uc.ChromeOptions()
                     
-                    if use_headless:
-                        opts.add_argument('--headless')
+                    # НЕ добавляем --headless вручную!
+                    # UC сам управляет headless через параметр headless=
                     
+                    # Минимальные флаги для серверного окружения
                     opts.add_argument('--no-sandbox')
                     opts.add_argument('--disable-dev-shm-usage')
                     opts.add_argument('--disable-gpu')
                     opts.add_argument('--disable-extensions')
                     opts.add_argument('--disable-plugins')
-                    opts.add_argument('--disable-web-security')
-                    opts.add_argument('--allow-running-insecure-content')
+                    # НЕ используем --disable-javascript — CIAN показывает Captcha!
+                    # НЕ используем --disable-images — маркер бота
+                    # НЕ ставим фиксированный user-agent — UC сам патчит его
                     opts.add_argument('--ignore-certificate-errors')
                     opts.add_argument('--ignore-ssl-errors')
-                    opts.add_argument('--ignore-certificate-errors-spki-list')
                     opts.add_argument('--disable-background-timer-throttling')
                     opts.add_argument('--disable-renderer-backgrounding')
                     opts.add_argument('--disable-backgrounding-occluded-windows')
-                    opts.add_argument('--disable-features=VizDisplayCompositor')
                     opts.add_argument('--disable-ipc-flooding-protection')
                     opts.add_argument('--disable-background-networking')
                     opts.add_argument('--disable-default-apps')
                     opts.add_argument('--disable-sync')
                     opts.add_argument('--disable-component-update')
-                    opts.add_argument('--disable-software-rasterizer')
-                    opts.add_argument('--disable-dev-tools')
                     opts.add_argument('--no-first-run')
                     opts.add_argument('--no-default-browser-check')
                     opts.add_argument('--disable-logging')
-                    opts.add_argument('--disable-log-file')
-                    opts.add_argument('--silent')
                     opts.add_argument('--log-level=3')
-                    opts.add_argument('--max-old-space-size=2048')
-                    opts.add_argument('--memory-pressure-off')
-                    opts.add_argument('--disable-features=TranslateUI')
                     opts.add_argument('--disable-hang-monitor')
-                    opts.add_argument('--disable-client-side-phishing-detection')
                     opts.add_argument('--disable-popup-blocking')
                     opts.add_argument('--disable-prompt-on-repost')
                     opts.add_argument('--disable-domain-reliability')
                     opts.add_argument('--disable-component-extensions-with-background-pages')
-                    opts.add_argument("--user-agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
                     
                     profile_dir = f'/tmp/chrome_profile_stable_{int(time.time())}_{random.randint(10000, 99999)}'
                     opts.add_argument(f'--user-data-dir={profile_dir}')
                     
                     opts.add_argument('--disable-blink-features=AutomationControlled')
-                    opts.add_argument('--process-per-site')
-                    opts.add_argument('--single-process')
-                    opts.add_argument('--no-zygote')
+                    opts.add_argument('--window-size=1920,1080')
+                    # НЕ используем --single-process и --no-zygote:
+                    # Chrome 145 крашится на cian.ru в single-process mode
                     
                     opts.page_load_strategy = 'eager'
                     
+                    # version_main — передаём обнаруженную версию Chrome
+                    chrome_major = self._detect_chrome_version()
+                    log.info(f"🔍 Версия Chrome: {chrome_major or 'auto'}")
+                    
                     self.driver = uc.Chrome(
                         options=opts,
-                        version_main=None,
+                        **({"headless": True} if use_headless else {}),
+                        version_main=chrome_major,
                         keep_alive=True,  
                         service_args=[
                             '--verbose',
                             '--log-path=/tmp/chromedriver_stable.log',
                             '--whitelisted-ips=',
-                            '--disable-background-networking',
-                            '--disable-client-side-phishing-detection'
                         ]
                     )
                     
-                    self.driver.set_page_load_timeout(30)  # Уменьшено с 120 до 30 для стабильности
-                    self.driver.implicitly_wait(10)  # Уменьшено с 30 до 10 для стабильности  
+                    self.driver.set_page_load_timeout(120)
+                    self.driver.implicitly_wait(30)
                     
                     log.info("✅ Драйвер создан, начинаем тестирование...")
                     
@@ -501,140 +607,521 @@ class CianParserV2:
         return None
     
     def extract_district_and_city(self, address: str) -> Tuple[str, str]:
-        address_lower = address.lower()
-        
+        if not address:
+            return "", ""
+
+        address_lower = address.lower().strip()
+        # Нормализация нужна для "королев" -> "королёв" и подобных случаев.
+        address_normalized = address_lower.replace("ё", "е")
+
+        city_aliases: Dict[str, str] = {}
+        for city_name in self.mo_cities.keys():
+            city_aliases[city_name] = city_name
+            city_aliases[city_name.replace("ё", "е")] = city_name
+        city_aliases.update({
+            "балашихинский": "балашиха",
+            "люберецкий": "люберцы",
+            "красногорский": "красногорск",
+            "одинцовский": "одинцово",
+            "королевский": "королёв",
+            "королев": "королёв",
+            "мытищинский": "мытищи",
+            "химкинский": "химки",
+            "подольский": "подольск",
+            "домодедовский": "домодедово",
+            "щелковский": "щёлково",
+            "щёлковский": "щёлково",
+            "егорьевский": "егорьевск",
+            "серпуховский": "серпухов",
+            "коломенский": "коломна",
+            "жуковский": "жуковский",
+            "орехово-зуевский": "орехово-зуево",
+            "ногинский": "ногинск",
+            "клинский": "клин",
+            "воскресенский": "воскресенск",
+            "дмитровский": "дмитров",
+            "пушкинский": "пушкино",
+            "реутовский": "реутов",
+            "долгопрудненский": "долгопрудный",
+            "ленинский": "видное",
+            "ленинский городской округ": "видное",
+        })
+
+        def _rough_city_key(text: str) -> str:
+            normalized = (text or "").strip().lower().replace("ё", "е")
+            normalized = re.sub(r"[^а-яa-z0-9\-]+", "", normalized)
+            normalized = re.sub(r"(ский|цкий|ской|ий|ый)$", "", normalized)
+            normalized = re.sub(r"[аеёиоуыэюяй]+$", "", normalized)
+            return normalized
+
+        def _match_mo_city(text: str) -> str:
+            text = (text or "").strip().lower().replace("ё", "е")
+            if not text:
+                return ""
+
+            for alias, canonical in city_aliases.items():
+                if re.search(rf"(^|[,\s]){re.escape(alias)}([,\s]|$)", text):
+                    return canonical
+            for alias, canonical in city_aliases.items():
+                if alias in text:
+                    return canonical
+            rough_text = _rough_city_key(text)
+            if rough_text:
+                for alias, canonical in city_aliases.items():
+                    if _rough_city_key(alias) == rough_text:
+                        return canonical
+            return ""
+
         city = ""
-        if "москва" in address_lower:
+        if "москва" in address_normalized:
             city = "москва"
-        elif "зеленоград" in address_lower:
+        elif "зеленоград" in address_normalized:
             city = "москва"
-        elif "московская область" in address_lower or "м.о." in address_lower:
-            for city_name in self.mo_cities.keys():
-                if city_name in address_lower:
-                    city = city_name
-                    break
-            if not city:
-                city = "московская_область"
-        
+        elif (
+            "вн.тер.г." in address_normalized
+            or re.search(r"\b(?:цао|сао|свао|вао|ювао|юао|юзао|зао|сзао|зелао|нао|тао)\b", address_normalized)
+        ):
+            city = "москва"
+        else:
+            has_mo_marker = (
+                "московская область" in address_normalized
+                or "обл московская" in address_normalized
+                or "московская обл" in address_normalized
+                or "м.о." in address_normalized
+                or "мо," in address_normalized
+            )
+
+            if has_mo_marker:
+                city_patterns = [
+                    r"городской округ\s+([а-яa-z0-9ё\-]+)",
+                    r"([а-яa-z0-9ё\-]+)\s+городской округ",
+                    r"город\s+([а-яa-z0-9ё\-]+)",
+                    r"г\.?\s+([а-яa-z0-9ё\-]+)",
+                ]
+
+                for pattern in city_patterns:
+                    match = re.search(pattern, address_normalized)
+                    if match:
+                        city = _match_mo_city(match.group(1))
+                        if city:
+                            break
+
+                if not city:
+                    city = _match_mo_city(address_normalized)
+                if not city:
+                    city = "московская_область"
+            else:
+                # Адреса вида "Люберцы, ул. ...", где регион не указан явно.
+                city = _match_mo_city(address_normalized)
+
         district = ""
-        if city == "москва" or city == "зеленоград" or city == "московская_область":
+        if city == "москва":
             patterns = [
-                r'муниципальный округ\s+([^,]+)',
-                r'вн\.тер\.г\.\s*муниципальный округ\s+([^,]+)',
-                r'округ\s+([^,]+)',
-                r'район\s+([^,]+)',
-                r'([^,\s]+)\s+район',
-                r'г.о\s+([^,]+)',
-                r'м.о\s+([^,]+)'
-
-
+                r"вн\.тер\.г\.\s*муниципальный округ\s+([^,]+)",
+                r"муниципальный округ\s+([^,]+)",
+                r"поселение\s+([^,]+)",
+                r"район\s+([^,]+?)(?=\s*,|\s+ул|\s+пер|\s+б-р|\s+пр-кт|\s+пр-т|\s+проспект|\s+шоссе|\s+наб|\s+набережная|\s+дом|$)",
+                r"([а-яё\-\s]+?)\s+район(?=\s*,|\s+ул|\s+пер|\s+б-р|\s+пр-кт|\s+пр-т|\s+проспект|\s+шоссе|\s+наб|\s+набережная|\s+дом|$)",
+                r"(?:цао|сао|свао|вао|ювао|юао|юзао|зао|сзао|зелао|нао|тао)[,\s]+([а-яё\-\s]+?)(?=\s*,|\s+ул|\s+пер|\s+б-р|\s+пр-кт|\s+пр-т|\s+проспект|\s+шоссе|\s+наб)",
             ]
-            
-            for pattern in patterns:
-                match = re.search(pattern, address_lower)
-                if match:
-                    district = match.group(1).strip()
-                    district = re.sub(r'\s+дом\s+.*', '', district)
-                    district = re.sub(r'\s+ул\s+.*', '', district)
-                    district = re.sub(r'\s+пер\s+.*', '', district)
-                    district = re.sub(r'\s+б-р\s+.*', '', district)
-                    district = re.sub(r'\s+пр-кт\s+.*', '', district)
-                    district = re.sub(r'\s+г\s+.*', '', district)
-                    district = district.strip()
+        elif city == "московская_область" or city in self.mo_cities.keys():
+            # Для МО устойчивый fallback: район = город.
+            district = city if city in self.mo_cities else ""
+            patterns = [
+                r"городской округ\s+([а-яё\-]+)",
+                r"([а-яё\-]+)\s+городской округ",
+                r"г\.?\s+([а-яё\-]+)",
+                r"город\s+([а-яё\-]+)",
+                r"район\s+([^,]+)",
+            ]
+        else:
+            patterns = []
+
+        cleanup_patterns = [
+            r"\s+дом\s+.*",
+            r"\s+д\.?\s+.*",
+            r"\s+ул\.?\s+.*",
+            r"\s+улица\s+.*",
+            r"\s+пер\.?\s+.*",
+            r"\s+переулок\s+.*",
+            r"\s+б-р\s+.*",
+            r"\s+бульвар\s+.*",
+            r"\s+пр-кт\s+.*",
+            r"\s+пр-т\s+.*",
+            r"\s+проспект\s+.*",
+            r"\s+проезд\s+.*",
+            r"\s+шоссе\s+.*",
+            r"\s+наб\.?\s+.*",
+            r"\s+набережная\s+.*",
+            r"\s+микрорайон\s+.*",
+            r"\s+мкр\.?\s+.*",
+            r"\s+строение\s+.*",
+            r"\s+стр\.?\s+.*",
+        ]
+
+        for pattern in patterns:
+            match = re.search(pattern, address_lower)
+            if not match:
+                continue
+
+            district_candidate = match.group(1).strip(" .,\t")
+            for cleanup in cleanup_patterns:
+                district_candidate = re.sub(cleanup, "", district_candidate).strip(" .,\t")
+
+            if not district_candidate:
+                continue
+
+            if district_candidate.startswith(("ул", "улица", "пер", "переулок", "пр-", "проспект", "б-р", "бульвар")):
+                continue
+
+            if city in self.mo_cities:
+                matched_mo = _match_mo_city(district_candidate)
+                district = matched_mo or city
+            else:
+                district = district_candidate
+            break
+
+        # Доп. fallback для формата "Москва, Арбат, 10".
+        if city == "москва" and not district:
+            for part in [p.strip(" .,\t") for p in address_lower.split(",") if p.strip()]:
+                if not part or part == "москва":
+                    continue
+                if part in {"россия", "рф", "цао", "сао", "свао", "вао", "ювао", "юао", "юзао", "зао", "сзао", "зелао", "нао", "тао"}:
+                    continue
+                if re.match(r"^\d", part):
+                    continue
+                if re.search(
+                    r"\b(?:ул\.?|улица|пер\.?|переулок|б-р|бульвар|пр-кт|пр-т|проспект|шоссе|наб\.?|набережная|проезд)\b",
+                    part,
+                ):
+                    continue
+
+                part_clean = re.sub(r"\b(?:район|р-н|муниципальный округ|округ)\b", "", part).strip()
+                if not part_clean:
+                    continue
+
+                if part_clean in self.moscow_districts:
+                    district = part_clean
                     break
-        
+
+                for district_name in self.moscow_districts.keys():
+                    if part_clean in district_name or district_name in part_clean:
+                        district = district_name
+                        break
+                if district:
+                    break
+
         return district, city
     
 
     def find_street_id(self, street_name: str, city: str = "") -> Optional[int]:
         if not street_name:
             return None
-        
-        try:
-            log.info(f"🔍 Поиск улицы '{street_name}' через геокодирование")
-            
-            geocoding_response = self.get_json(CIAN_GEOCODE.format(street_name))
-            
-            if not geocoding_response or "items" not in geocoding_response:
-                log.warning(f"No geocoding results for street: {street_name}")
-                return None
-            
-            geocoding_result = None
-            for item in geocoding_response.get("items", []):
-                item_text = item.get("text", "")
-                if item_text.startswith("Россия, Моск"):
-                    geocoding_result = item
-                    break
-            
-            if not geocoding_result:
-                log.warning(f"No Moscow/MO results for street: {street_name}")
-                return None
-            
-            lon, lat = geocoding_result.get("coordinates", [0, 0])
-            
-            if lon == 0 or lat == 0:
-                log.warning(f"Invalid coordinates for street: {street_name}")
-                return None
-            
-            api_result = self.post_json(
-                CIAN_GEOCODE_FOR_SEARCH,
-                {"lat": lat, "lng": lon, "kind": "street"}
+
+        # Check cache to avoid redundant expensive geocoding calls
+        cache_key = f"{street_name.lower().strip()}:{city.lower().strip()}"
+        if cache_key in self._street_id_cache:
+            cached = self._street_id_cache[cache_key]
+            log.info(f"📍 Кэш улицы: '{street_name}' → {cached}")
+            return cached
+
+        result = self._find_street_id_impl(street_name, city)
+        self._street_id_cache[cache_key] = result
+        return result
+
+    def _find_street_id_impl(self, street_name: str, city: str = "") -> Optional[int]:
+        """
+        Стратегия поиска street_id:
+        1) локальный SQLite/JSON реестр;
+        2) внешний resolver-сервис (если задан CIAN_STREET_RESOLVER_URL);
+        3) прямой вызов CIAN API через HTTP/Selenium (если включено).
+        """
+        normalized_street = normalize_street_name(street_name)
+        normalized_city = normalize_city_name(city)
+        if not normalized_street:
+            return None
+
+        # 1) локальный lookup
+        if self.street_registry:
+            local_id = self.street_registry.find(normalized_street, normalized_city)
+            if local_id:
+                log.info(
+                    f"✅ street_id из локального реестра: '{street_name}'"
+                    f" ({normalized_city or 'any'}) -> {local_id}"
+                )
+                return local_id
+
+        # 2) внешний resolver-service
+        external = self._find_street_id_via_external_service(normalized_street, normalized_city)
+        if external:
+            street_id, full_name = external
+            self._persist_street_mapping(
+                street_name=full_name or street_name,
+                street_id=street_id,
+                city=normalized_city,
+                source="external_service",
+                original_name=street_name,
             )
-            
-            if not api_result or "details" not in api_result:
-                log.warning(f"No street details for: {street_name}")
-                return None
-            
-            details = api_result["details"]
-            
-            for i in range(len(details)-1, -1, -1):
-                if "id" in details[i] and "fullName" in details[i]:
-                    name_lower = details[i]["fullName"].lower()
-                    
-                    street_markers = ["улица", "переулок", "проспект", "проезд", 
-                                    "шоссе", "бульвар", "площадь", "набережная"]
-                    
-                    if any(marker in name_lower for marker in street_markers):
-                        street_id = details[i]["id"]
-                        street_name_full = details[i]["fullName"]
-                        
-                        log.info(f"✅ Найдена улица: {street_name_full} (ID: {street_id})")
-                        return street_id
-            
-            if details and "id" in details[-1]:
-                street_id = details[-1]["id"]
-                street_name_full = details[-1].get("fullName", "Unknown")
-                
-                log.info(f"✅ Используем как улицу: {street_name_full} (ID: {street_id})")
-                return street_id
-                
-        except Exception as e:
-            log.error(f"❌ Ошибка поиска улицы '{street_name}': {e}")
-        
+            return street_id
+
+        # 3) прямой CIAN API (если не отключён)
+        if not self._direct_street_lookup_enabled():
+            log.info("⛔ Прямой CIAN street lookup отключён (CIAN_ENABLE_DIRECT_STREET_LOOKUP=false)")
+            return None
+
+        direct = self._find_street_id_via_cian_http(normalized_street, normalized_city)
+        if not direct and self.driver is not None:
+            direct = self._find_street_id_via_cian_selenium(normalized_street, normalized_city)
+
+        if direct:
+            street_id, full_name = direct
+            self._persist_street_mapping(
+                street_name=full_name or street_name,
+                street_id=street_id,
+                city=normalized_city,
+                source="cian_direct",
+                original_name=street_name,
+            )
+            return street_id
+
         return None
 
+    @staticmethod
+    def _direct_street_lookup_enabled() -> bool:
+        flag = os.getenv("CIAN_ENABLE_DIRECT_STREET_LOOKUP", "true").strip().lower()
+        return flag not in {"0", "false", "no", "off"}
+
+    def _persist_street_mapping(
+        self,
+        street_name: str,
+        street_id: int,
+        city: str,
+        source: str,
+        original_name: str = "",
+    ) -> None:
+        if not self.street_registry:
+            return
+        try:
+            self.street_registry.upsert(
+                street_name=street_name,
+                street_id=street_id,
+                city=city,
+                source=source,
+                original_name=original_name or street_name,
+            )
+        except Exception as e:
+            log.warning(f"⚠️ Не удалось сохранить street_id в реестр: {e}")
+
+    def _find_street_id_via_external_service(
+        self,
+        street_name: str,
+        city: str,
+    ) -> Optional[Tuple[int, str]]:
+        resolver_url = os.getenv("CIAN_STREET_RESOLVER_URL", "").strip()
+        if not resolver_url:
+            return None
+
+        endpoint = (
+            resolver_url
+            if resolver_url.endswith("/resolve")
+            else f"{resolver_url.rstrip('/')}/resolve"
+        )
+        timeout = float(os.getenv("CIAN_STREET_RESOLVER_TIMEOUT_SEC", "12"))
+        payload = {"street": street_name, "city": city}
+        headers = {"Content-Type": "application/json"}
+        token = os.getenv("CIAN_STREET_RESOLVER_TOKEN", "").strip()
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+
+        try:
+            response = requests.post(endpoint, json=payload, headers=headers, timeout=timeout)
+            if response.status_code != 200:
+                log.warning(
+                    "⚠️ Resolver service HTTP %s for '%s' (%s)",
+                    response.status_code, street_name, city,
+                )
+                return None
+
+            data = response.json() if response.content else {}
+            raw_id = data.get("street_id") or data.get("id")
+            if not raw_id:
+                return None
+            street_id = int(raw_id)
+            full_name = str(data.get("full_name") or data.get("street") or street_name)
+            log.info(f"✅ street_id из resolver-service: '{street_name}' -> {street_id}")
+            return street_id, full_name
+        except Exception as e:
+            log.warning(f"⚠️ Ошибка resolver-service '{endpoint}': {e}")
+            return None
+
+    @staticmethod
+    def _select_geocoding_item(geocoding_response: dict) -> Optional[dict]:
+        if not geocoding_response or "items" not in geocoding_response:
+            return None
+
+        for item in geocoding_response.get("items", []):
+            if item.get("text", "").startswith("Россия, Моск") and item.get("kind") == "street":
+                return item
+        for item in geocoding_response.get("items", []):
+            if item.get("text", "").startswith("Россия, Моск"):
+                return item
+        return None
+
+    @staticmethod
+    def _extract_street_from_details(details: list) -> Optional[Tuple[int, str]]:
+        if not details:
+            return None
+
+        street_markers = [
+            "улица", "переулок", "проспект", "проезд",
+            "шоссе", "бульвар", "площадь", "набережная",
+        ]
+
+        for idx in range(len(details) - 1, -1, -1):
+            item = details[idx]
+            if not isinstance(item, dict):
+                continue
+            if "id" in item and "fullName" in item:
+                full_name = str(item["fullName"])
+                if any(marker in full_name.lower() for marker in street_markers):
+                    return int(item["id"]), full_name
+
+        last = details[-1] if isinstance(details[-1], dict) else {}
+        if "id" in last:
+            return int(last["id"]), str(last.get("fullName", ""))
+        return None
+
+    def _find_street_id_via_cian_http(
+        self,
+        street_name: str,
+        city: str = "",
+    ) -> Optional[Tuple[int, str]]:
+        geocode_query = f"{street_name} {city}".strip() if city else street_name
+        timeout = float(os.getenv("CIAN_STREET_HTTP_TIMEOUT_SEC", "12"))
+        proxy = os.getenv("CIAN_STREET_HTTP_PROXY", "").strip()
+        user_agent = os.getenv(
+            "CIAN_STREET_HTTP_UA",
+            (
+                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+            ),
+        )
+
+        session = requests.Session()
+        session.headers.update(
+            {
+                "User-Agent": user_agent,
+                "Accept": "application/json, text/plain, */*",
+                "Referer": "https://www.cian.ru/",
+                "Origin": "https://www.cian.ru",
+            }
+        )
+        if proxy:
+            session.proxies.update({"http": proxy, "https": proxy})
+
+        try:
+            geocode_resp = session.get(
+                "https://www.cian.ru/api/geo/geocode-cached/",
+                params={"request": geocode_query},
+                timeout=timeout,
+            )
+            geocode_resp.raise_for_status()
+            geocode_json = geocode_resp.json()
+        except Exception as e:
+            log.warning(f"⚠️ HTTP geocode-cached failed for '{geocode_query}': {e}")
+            return None
+
+        geocoding_item = self._select_geocoding_item(geocode_json)
+        if not geocoding_item:
+            return None
+
+        coords = geocoding_item.get("coordinates", [0, 0])
+        lon, lat = coords[0], coords[1]
+        if not lon or not lat:
+            return None
+
+        try:
+            details_resp = session.post(
+                CIAN_GEOCODE_FOR_SEARCH,
+                data={"lat": lat, "lng": lon, "kind": "street"},
+                timeout=timeout,
+            )
+            details_resp.raise_for_status()
+            details_json = details_resp.json()
+        except Exception as e:
+            log.warning(f"⚠️ HTTP geocoded-for-search failed for '{street_name}': {e}")
+            return None
+
+        details = details_json.get("details", [])
+        return self._extract_street_from_details(details)
+
+    def _find_street_id_via_cian_selenium(
+        self,
+        street_name: str,
+        city: str = "",
+    ) -> Optional[Tuple[int, str]]:
+        if self.driver is None:
+            return None
+
+        geocode_query = f"{street_name} {city}".strip() if city else street_name
+        log.info(f"🔍 Selenium street lookup: '{street_name}' (query='{geocode_query}')")
+
+        try:
+            geocoding_response = self.get_json(CIAN_GEOCODE.format(urllib.parse.quote(geocode_query)))
+            geocoding_item = self._select_geocoding_item(geocoding_response)
+            if not geocoding_item:
+                return None
+
+            coords = geocoding_item.get("coordinates", [0, 0])
+            lon, lat = coords[0], coords[1]
+            if not lon or not lat:
+                return None
+
+            api_result = self.post_json(
+                CIAN_GEOCODE_FOR_SEARCH,
+                {"lat": lat, "lng": lon, "kind": "street"},
+            )
+            if not api_result:
+                return None
+            details = api_result.get("details", [])
+            return self._extract_street_from_details(details)
+        except Exception as e:
+            log.warning(f"⚠️ Selenium street lookup failed for '{street_name}': {e}")
+            return None
+
     
-    def create_search_url(self, district: str, city: str, offer_type: str, lot_area: float, street_name: str, page: int = 1) -> Optional[str]:
+    def create_search_url(self, district: str, city: str, offer_type: str, lot_area: float, street_name: str, page: int = 1, skip_area_filter: bool = False, segment_key: str = "office") -> Optional[str]:
         district_clean = district.lower().strip() if district else ""
         city_clean = city.lower().strip() if city else ""
-
-        min_area = int(lot_area / 2)
-        max_area = int(lot_area * 2)
+        normalized_segment_key = (segment_key or "").strip().lower() or "office"
+        segment_spec = SEGMENT_QUERY_SPECS.get(normalized_segment_key)
+        if not segment_spec:
+            log.warning(
+                "⛔ Segment '%s' is not configured for live CIAN search; refusing office fallback",
+                normalized_segment_key,
+            )
+            return None
 
         base_params = {
             'deal_type': offer_type,
             'engine_version': '2',
-            'offer_type': 'offices',
-            'minarea': str(min_area),
-            'maxarea': str(max_area),
+            'offer_type': segment_spec["offer_type"],
         }
+
+        # Add area filter unless explicitly skipped (for wider fallback search)
+        if not skip_area_filter:
+            min_ratio = float(CONFIG.get("analogs_area_min_ratio", 0.5))
+            max_ratio = float(CONFIG.get("analogs_area_max_ratio", 1.5))
+            min_area = int(lot_area * min_ratio)
+            max_area = int(lot_area * max_ratio)
+            base_params['minarea'] = str(min_area)
+            base_params['maxarea'] = str(max_area)
 
         if page > 1:
             base_params['p'] = str(page)
 
-        office_types = ['1', '2', '3', '4', '5', '7', '11']
-        for i, otype in enumerate(office_types):
-            base_params[f'office_type[{i}]'] = otype
+        base_params.update(segment_spec.get("params", {}))
+        base_params.update(segment_spec.get("params_by_deal", {}).get(offer_type, {}))
 
         base_domain = None
 
@@ -643,31 +1130,58 @@ class CianParserV2:
             district_id = self.find_district_id_static(district_clean)
             if district_id:
                 base_params['district[0]'] = str(district_id)
-                base_domain = "www.cian.ru" if city_clean == "москва" else f"{self.mo_cities.get(city_clean, {}).get('subdomain', 'www')}.cian.ru"
+                base_domain = "www.cian.ru" if city_clean in {"москва", "московская_область"} else f"{self.mo_cities.get(city_clean, {}).get('subdomain', 'www')}.cian.ru"
                 if city_clean in self.mo_cities and 'region_id' in self.mo_cities[city_clean]:
                     base_params['region'] = str(self.mo_cities[city_clean]['region_id'])
+                elif city_clean == "московская_область":
+                    base_params['region'] = str(MOSCOW_OBLAST_REGION_ID)
                 params_str = '&'.join([f'{k}={v}' for k, v in base_params.items() if v is not None])
                 url = f"https://{base_domain}/cat.php?{params_str}"
                 return url
             else:
+                log.info(f"📍 Район '{district}' не найден в маппинге, пробуем улицу")
                 if city_clean in self.mo_cities:
                     city_info = self.mo_cities[city_clean]
                     base_domain = f"{city_info['subdomain']}.cian.ru"
                     if 'region_id' in city_info:
                         base_params['region'] = str(city_info['region_id'])
+                    # Try to narrow search by street when district not found
+                    if street_name:
+                        street_id = self.find_street_id(street_name.lower().strip(), city_clean)
+                        if street_id:
+                            base_params['street[0]'] = str(street_id)
+                            log.info(f"📍 Район '{district}' не найден → улица '{street_name}' (ID: {street_id})")
+                        else:
+                            log.info(f"📍 Улица '{street_name}' тоже не найдена → поиск по всему городу '{city_clean}'")
                     params_str = '&'.join([f'{k}={v}' for k, v in base_params.items() if v is not None])
                     url = f"https://{base_domain}/cat.php?{params_str}"
                     return url
                 elif city_clean == "москва":
                     base_domain = "www.cian.ru"
                     base_params['region'] = '1'
+                    # Try to narrow search by street when district not found
+                    if street_name:
+                        street_id = self.find_street_id(street_name.lower().strip(), city_clean)
+                        if street_id:
+                            base_params['street[0]'] = str(street_id)
+                            log.info(f"📍 Район '{district}' не найден → улица '{street_name}' (ID: {street_id})")
+                        else:
+                            log.info(f"📍 Улица '{street_name}' тоже не найдена → поиск по всей Москве")
+                    params_str = '&'.join([f'{k}={v}' for k, v in base_params.items() if v is not None])
+                    url = f"https://{base_domain}/cat.php?{params_str}"
+                    return url
+                elif city_clean == "московская_область":
+                    base_domain = "www.cian.ru"
+                    base_params['region'] = str(MOSCOW_OBLAST_REGION_ID)
+                    if street_name:
+                        log.info(f"📍 Улица '{street_name}' тоже не найдена → поиск по всей Московской области")
                     params_str = '&'.join([f'{k}={v}' for k, v in base_params.items() if v is not None])
                     url = f"https://{base_domain}/cat.php?{params_str}"
                     return url
 
         if street_name:
             if city_clean == "москва":
-                street_id = self.find_street_id(street_name.lower().strip())
+                street_id = self.find_street_id(street_name.lower().strip(), city_clean)
                 if street_id:
                     base_params['street[0]'] = str(street_id)
                     base_domain = "www.cian.ru"
@@ -699,6 +1213,37 @@ class CianParserV2:
                     params_str = '&'.join([f'{k}={v}' for k, v in base_params.items() if v is not None])
                     url = f"https://{base_domain}/cat.php?{params_str}"
                     return url
+            elif city_clean == "московская_область":
+                base_domain = "www.cian.ru"
+                base_params['region'] = str(MOSCOW_OBLAST_REGION_ID)
+                params_str = '&'.join([f'{k}={v}' for k, v in base_params.items() if v is not None])
+                url = f"https://{base_domain}/cat.php?{params_str}"
+                return url
+
+        # Fallback: search by city/region only (no district, no street)
+        if city_clean == "москва":
+            base_domain = "www.cian.ru"
+            base_params['region'] = '1'
+            log.info(f"📍 Fallback: поиск по всей Москве (без района и улицы)")
+            params_str = '&'.join([f'{k}={v}' for k, v in base_params.items() if v is not None])
+            url = f"https://{base_domain}/cat.php?{params_str}"
+            return url
+        elif city_clean == "московская_область":
+            base_domain = "www.cian.ru"
+            base_params['region'] = str(MOSCOW_OBLAST_REGION_ID)
+            log.info(f"📍 Fallback: поиск по всей Московской области (без района и улицы)")
+            params_str = '&'.join([f'{k}={v}' for k, v in base_params.items() if v is not None])
+            url = f"https://{base_domain}/cat.php?{params_str}"
+            return url
+        elif city_clean in self.mo_cities:
+            city_info = self.mo_cities[city_clean]
+            base_domain = f"{city_info['subdomain']}.cian.ru"
+            if 'region_id' in city_info:
+                base_params['region'] = str(city_info['region_id'])
+            log.info(f"📍 Fallback: поиск по всему городу '{city_clean}' (без района и улицы)")
+            params_str = '&'.join([f'{k}={v}' for k, v in base_params.items() if v is not None])
+            url = f"https://{base_domain}/cat.php?{params_str}"
+            return url
 
         log.warning(f"❌ Не удалось определить стратегию поиска для района '{district}', города '{city}', улицы '{street_name}'")
         return None
@@ -729,7 +1274,17 @@ class CianParserV2:
                 """, 
                 body, url
             )
-            time.sleep(2)  
+            
+            # Wait for response with explicit wait (up to 10 seconds)
+            from selenium.webdriver.support.ui import WebDriverWait
+            from selenium.webdriver.support import expected_conditions as EC
+            
+            try:
+                WebDriverWait(self.driver, 10).until(
+                    EC.presence_of_element_located((By.TAG_NAME, 'pre'))
+                )
+            except Exception as wait_err:
+                log.warning(f"⏱️ Timeout ожидания <pre> на {url}: {wait_err}")
             
         except Exception as e:
             log.error(f"Ошибка при отправке POST-запроса на {url}: {e}")
@@ -741,8 +1296,17 @@ class CianParserV2:
             
         try:
             raw = self.driver.find_element(By.TAG_NAME, 'pre').text
+            if not raw.strip():
+                log.error(f"❌ Пустой <pre> на {url}")
+                return {}
             return orjson.loads(raw)
         except NoSuchElementException:
+            # Save page source for debugging
+            try:
+                page = self.driver.page_source[:2000]
+                log.error(f"❌ <pre> не найден на {url}. HTML начало: {page[:500]}...")
+            except:
+                pass
             if retries < 3:
                 time.sleep(2)
                 return self.post_json(url, body, retries + 1)
@@ -755,7 +1319,18 @@ class CianParserV2:
     def get_json(self, url: str, retries: int = 0) -> dict:
         try:
             self.driver.get(url)
-            time.sleep(2)  
+            
+            # Wait for <pre> element with explicit wait (up to 10 seconds)
+            from selenium.webdriver.support.ui import WebDriverWait
+            from selenium.webdriver.support import expected_conditions as EC
+            
+            try:
+                WebDriverWait(self.driver, 10).until(
+                    EC.presence_of_element_located((By.TAG_NAME, 'pre'))
+                )
+            except Exception as wait_err:
+                log.warning(f"⏱️ Timeout ожидания <pre> на {url}: {wait_err}")
+                
         except Exception as e:
             log.error(f"Ошибка при загрузке JSON с {url}: {e}")
             if retries < 3:
@@ -765,6 +1340,9 @@ class CianParserV2:
             
         try:
             raw = self.driver.find_element(By.TAG_NAME, 'pre').text
+            if not raw.strip():
+                log.error(f"❌ Пустой <pre> на {url}")
+                return {}
             return orjson.loads(raw)
         except Exception as e:
             log.warning(f"Ошибка при парсинге JSON: {e}")
@@ -774,6 +1352,46 @@ class CianParserV2:
             return {}
 
     def extract_street_name(self, address: str) -> Optional[str]:
+        if not address:
+            return None
+
+        def _looks_like_locality(candidate: str) -> bool:
+            normalized = (candidate or "").strip().lower()
+            locality_prefixes = (
+                "городской округ ",
+                "го ",
+                "г о ",
+                "г.о. ",
+                "г. о. ",
+                "муниципальный округ ",
+                "дер. ",
+                "деревня ",
+                "д. ",
+                "д ",
+                "село ",
+                "с. ",
+                "с ",
+                "пос. ",
+                "пос ",
+                "поселок ",
+                "посёлок ",
+                "пгт ",
+                "рп ",
+                "рабочий поселок ",
+                "рабочий посёлок ",
+                "микрорайон ",
+                "мкр ",
+                "мкр. ",
+                "квартал ",
+                "территория ",
+                "тер. ",
+                "промышленная зона ",
+                "промзона ",
+                "индустриальный парк ",
+                "логистический парк ",
+            )
+            return any(normalized.startswith(prefix) for prefix in locality_prefixes)
+
         patterns = [
             r'улица\s+([^,]+)',
             r'ул\.?\s+([^,]+)',
@@ -789,7 +1407,6 @@ class CianParserV2:
             r'пер\.?\s+([^,]+)',
             r'шоссе\s+([^,]+)',
             r'ш\.?\s+([^,]+)',
-            r'д\.?\s+([^,]+)',
             r'([^,\s]+)\s+улица',
 
 
@@ -800,12 +1417,67 @@ class CianParserV2:
             if match:
                 street = match.group(1).strip()
                 street = re.sub(r'\s+д\.?\s*\d+.*', '', street)
+                if _looks_like_locality(street):
+                    return None
                 return street
-        
+
+        # Fallback для компактных адресов вида "Москва, Тверская, 12"
+        # или "Люберцы, Барыкина, 3", где нет явного префикса "ул.".
+        address_lower = address.lower()
+        _district, detected_city = self.extract_district_and_city(address_lower)
+        parts = [p.strip() for p in address.split(',') if p.strip()]
+        skip_tokens = {
+            "москва", "московская область", "обл московская", "россия", "рф",
+            "цао", "сао", "свао", "вао", "ювао", "юао", "юзао", "зао", "сзао", "зелао", "нао", "тао",
+        }
+
+        for part in parts:
+            part_lower = part.lower().strip()
+            if not part_lower or part_lower in skip_tokens:
+                continue
+            if part_lower in self.mo_cities:
+                continue
+            if detected_city and part_lower == detected_city.lower():
+                continue
+            if re.match(r'^\d', part_lower):
+                continue
+            if re.search(
+                r'\b(район|округ|поселение|микрорайон|мкр|деревня|село|пос[её]лок|'
+                r'пгт|рп|квартал|территория|промышленная зона|промзона|'
+                r'индустриальный парк|логистический парк)\b',
+                part_lower,
+            ):
+                continue
+            if re.match(r'^(д\.|дер\.|пос\.|с\.|тер\.)', part_lower):
+                continue
+            if not re.search(r'[а-яёa-z]', part_lower):
+                continue
+
+            # Отбрасываем служебные хвосты и номер дома
+            candidate = re.sub(r'\s+д\.?\s*\d+.*', '', part, flags=re.IGNORECASE).strip()
+            candidate = re.sub(r'\s+\d+[а-яa-z/\-]*\s*$', '', candidate, flags=re.IGNORECASE).strip()
+            if len(candidate) >= 3:
+                # Для Москвы не берём совпадение с названием района, если он уже явно извлечён.
+                district, city = self.extract_district_and_city(address_lower)
+                if city == "москва" and district and candidate.lower() == district.lower():
+                    continue
+                if _looks_like_locality(candidate):
+                    continue
+                return candidate
+
         return None
     
     def has_captcha(self, page_source):
-        """Проверка на капчу"""
+        """Проверка на капчу (включая Yandex SmartCaptcha)"""
+        # Быстрая проверка — если в title есть "Captcha", это капча
+        if '<title>Captcha' in page_source or '<title>captcha' in page_source.lower():
+            return True
+        
+        # Проверка SmartCaptcha (Yandex) — один маркер достаточен
+        if 'smartcaptcha.yandexcloud.net' in page_source:
+            return True
+        
+        # Старые маркеры — нужно 2+ совпадения
         captcha_markers = [
             "captcha.yandex.net/image",
             'id="captcha-form"',
@@ -871,6 +1543,19 @@ class CianParserV2:
             
             log.info("🔄 Создаем новый драйвер (полное пересоздание)...")
             
+            if self._external_driver:
+                # Перезапускаем через ChromeSingleton
+                try:
+                    from parser.chrome_singleton import get_chrome
+                    chrome = get_chrome()
+                    chrome.restart(reason="refresh_session")
+                    self.driver = chrome.get_driver()
+                    log.info("✅ Chrome перезапущен через singleton")
+                    return True
+                except Exception as e:
+                    log.error(f"❌ Не удалось перезапустить через singleton: {e}")
+                    return False
+            
             # ВАЖНО: НЕ вызываем quit() - он может зависнуть!
             # Просто обнуляем ссылку и убиваем процессы через pkill
             self.driver = None
@@ -893,6 +1578,13 @@ class CianParserV2:
             
             try:
                 log.info("🆘 Экстренное восстановление драйвера...")
+                if self._external_driver:
+                    from parser.chrome_singleton import get_chrome
+                    chrome = get_chrome()
+                    chrome.restart(reason="emergency_refresh")
+                    self.driver = chrome.get_driver()
+                    log.info("✅ Экстренное восстановление через singleton")
+                    return True
                 self.driver = None
                 self._force_kill_chrome_processes()
                 time.sleep(5)
@@ -1054,49 +1746,98 @@ class CianParserV2:
             log.warning(f"Ошибка скролла: {e}")
             return 0
 
+    def close_app_download_modal(self):
+        """Закрытие модального окна 'Скачать приложение' (из старого проекта)"""
+        try:
+            log.debug("🔍 Проверка модального окна приложения...")
+            
+            close_script = """
+                // Ищем кнопки с текстом "Продолжить", "Закрыть", "Остаться на сайте"
+                let buttons = document.querySelectorAll('button, a, div[role="button"]');
+                for (let btn of buttons) {
+                    let text = btn.textContent.toLowerCase();
+                    if (text.includes('продолжить') || 
+                        text.includes('закрыть') || 
+                        text.includes('остаться на сайте') ||
+                        text.includes('остаться')) {
+                        btn.click();
+                        return 'clicked_button';
+                    }
+                }
+                
+                // Пытаемся найти оверлей и кликнуть
+                let overlays = document.querySelectorAll('.overlay, .modal-overlay, [class*="overlay"]');
+                if (overlays.length > 0) {
+                    overlays[0].click();
+                    return 'clicked_overlay';
+                }
+                
+                // Ищем крестики закрытия
+                let closeButtons = document.querySelectorAll('[aria-label="Закрыть"], [class*="close"], .modal-close');
+                if (closeButtons.length > 0) {
+                    closeButtons[0].click();
+                    return 'clicked_close';
+                }
+                
+                return 'not_found';
+            """
+            
+            result = self.driver.execute_script(close_script)
+            
+            if result != 'not_found':
+                log.info(f"✅ Модальное окно закрыто ({result})")
+                time.sleep(1)
+                return True
+            
+            log.debug("ℹ️ Модальное окно не найдено (или уже закрыто)")
+            return False
+            
+        except Exception as e:
+            log.debug(f"Ошибка при закрытии модального окна: {e}")
+            return False
+
     def get_page(self, url: str, retries: int = 0) -> str:
+        """Загрузка страницы — логика 1:1 из старого проекта."""
         try:
             log.info(f"🔍 Загрузка: {url}")
-            
-            self.driver.set_page_load_timeout(60)
+
+            self.driver.set_page_load_timeout(CIAN_PAGE_LOAD_TIMEOUT_SEC)
             self.driver.get(url)
             
             try:
                 WebDriverWait(self.driver, 15).until(
                     lambda d: d.execute_script('return document.readyState') == 'complete'
                 )
-                log.info("✅ Страница загружена (readyState=complete)")
                 
-                # Закрываем попапы сразу после загрузки
-                self.close_popups()
+                # ВАЖНО: Закрываем модальное окно приложения (как в старом проекте)
+                time.sleep(2)  # Даем время модальному окну появиться
+                self.close_app_download_modal()
+                time.sleep(1)
                 
                 if "cat.php" in url:
-                    # Ждем появления карточек ИЛИ сообщения "ничего не найдено"
-                    log.info("⏳ Ожидание карточек объявлений...")
+                    links_wait_timeout = get_listing_links_wait_timeout(url)
+                    # Ждем загрузки объявлений - проверяем ТОЛЬКО наличие ссылок
+                    # НЕ проверяем "ничего не найдено" — эта строка есть в JS-конфиге всегда!
                     try:
-                        WebDriverWait(self.driver, 15).until(
+                        log.info(
+                            "⏳ Ждём ссылки CIAN до %ss: %s",
+                            links_wait_timeout,
+                            url,
+                        )
+                        WebDriverWait(self.driver, links_wait_timeout).until(
                             lambda d: len(d.find_elements(By.CSS_SELECTOR, 
-                                '[data-name="OfferCard"], [data-name="OfferPreview"], a[href*="/commercial/"]')) > 0 or
-                            "по вашему запросу ничего не найдено" in d.page_source.lower()
+                                'a[href*="/commercial/"]')) > 0
                         )
                     except TimeoutException:
-                        log.warning("⚠️ Таймаут ожидания карточек")
+                        # Если после timeout нет ссылок — быстро идём в fallback path
+                        log.warning(f"⚠️ Не найдено объявлений на странице: {url}")
+                        pass
                     
-                    # Подсчитываем что видим
-                    cards = self.driver.find_elements(By.CSS_SELECTOR, 
-                        '[data-name="OfferCard"], [data-name="OfferPreview"], a[href*="/commercial/"]')
-                    log.info(f"📊 До скролла найдено элементов: {len(cards)}")
-                    
-                    # Полный скролл для подгрузки всего контента
-                    self.scroll_page_fully()
-                    
-                    # Ещё раз закрываем попапы после динамической загрузки
-                    self.close_popups()
-                    
-                    # Подсчитываем после скролла
-                    cards_after = self.driver.find_elements(By.CSS_SELECTOR, 
-                        '[data-name="OfferCard"], [data-name="OfferPreview"], a[href*="/commercial/"]')
-                    log.info(f"📊 После скролла найдено элементов: {len(cards_after)}")
+                    # Скроллим для загрузки всех карточек (простой 2x800px как в старом проекте)
+                    self.driver.execute_script("window.scrollBy(0, 800)")
+                    time.sleep(1)
+                    self.driver.execute_script("window.scrollBy(0, 800)")
+                    time.sleep(1)
                 
                 if self.has_captcha(self.driver.page_source):
                     log.warning("⚠️ Обнаружена капча! Перезагружаем сессию...")
@@ -1108,7 +1849,6 @@ class CianParserV2:
                 return self.driver.page_source
                 
             except TimeoutException:
-                log.warning(f"⚠️ Таймаут загрузки, но страница есть: {len(self.driver.page_source)} символов")
                 if len(self.driver.page_source) > 5000:
                     return self.driver.page_source
         
@@ -1117,74 +1857,105 @@ class CianParserV2:
             
         if retries < 3:
             log.info(f"🔄 Повторная попытка {retries+1}/3")
-            self.initialize_driver()
-            time.sleep(5)
+            if self._external_driver:
+                # Внешний driver умер — перезапускаем через ChromeSingleton
+                try:
+                    from parser.chrome_singleton import get_chrome
+                    chrome = get_chrome()
+                    chrome.restart(reason=f"session died in get_page (retry {retries+1})")
+                    self.driver = chrome.get_driver()
+                    log.info("✅ Chrome перезапущен через singleton, новый driver получен")
+                except Exception as restart_err:
+                    log.error(f"❌ Не удалось перезапустить Chrome: {restart_err}")
+                time.sleep(5 + random.uniform(0, 3))
+            else:
+                self.initialize_driver()
+                time.sleep(5)
             return self.get_page(url, retries + 1)
         else:
             log.error(f"❌ Не удалось загрузить страницу после 3 попыток")
             return ""
     
     def extract_offer_links(self, search_soup: BeautifulSoup) -> List[str]:
+        """
+        Извлекает ссылки на объявления из страницы поиска.
+        Логика 1:1 из старого проекта: PRIMARY = CommercialOfferCard
+        """
         offer_links = []
         
-        # Логируем размер HTML для отладки
-        html_len = len(str(search_soup))
-        log.info(f"🔍 Анализ HTML: {html_len} символов")
+        # Сначала пробуем найти карточки объявлений (PRIMARY — как в старом проекте)
+        cards = search_soup.select('[data-name="CommercialOfferCard"]')
+        if cards:
+            log.info(f"✅ Найдено {len(cards)} карточек CommercialOfferCard")
+            for card in cards:
+                link = card.select_one('a[href*="/commercial/"]')
+                if link:
+                    offer_links.append(link)
+        else:
+            # Fallback: пробуем другие селекторы (как в старом проекте)
+            log.warning("⚠️ CommercialOfferCard не найдены, пробуем fallback селекторы")
+            selectors = [
+                '[data-name="HorizontalCard"] a[href*="/commercial/"]',
+                'a[data-name="CommercialTitle"]',
+                '[data-testid="offer-card"] a',
+                'div[data-name="OfferPreview"] a',
+            ]
+            
+            for selector in selectors:
+                try:
+                    links = search_soup.select(selector)
+                    if links:
+                        log.info(f"✅ Найдено {len(links)} ссылок: {selector}")
+                        offer_links.extend(links)
+                        break
+                except Exception as e:
+                    log.warning(f"❌ Ошибка селектора {selector}: {e}")
+                    continue
         
-        # Проверяем наличие ключевых элементов
-        all_links = search_soup.find_all('a', href=True)
-        commercial_links = [a for a in all_links if '/commercial/' in a.get('href', '')]
-        log.info(f"📊 Всего ссылок: {len(all_links)}, с /commercial/: {len(commercial_links)}")
-        
-        selectors = [
-            'a[data-name="CommercialTitle"]',
-            'a[href*="/commercial/"]',
-            'div[data-name="OfferPreviewIntersectionObserverComponent"] a',
-            '[data-testid="offer-card"] a',
-            'div[data-name="OfferPreview"] a',
-            'div[data-name="OfferCard"] a',
-            'article a[href*="/commercial/"]',
-        ]
-        
-        for selector in selectors:
-            try:
-                links = search_soup.select(selector)
-                log.debug(f"Селектор {selector}: {len(links)} совпадений")
-                if links:
-                    log.info(f"✅ Найдено {len(links)} ссылок: {selector}")
-                    offer_links.extend(links)
-                    break
-            except Exception as e:
-                log.warning(f"❌ Ошибка селектора {selector}: {e}")
-                continue
-        
-        # Если по селекторам ничего не нашли, берём все commercial ссылки
-        if not offer_links and commercial_links:
-            log.info(f"⚠️ Селекторы не сработали, используем все /commercial/ ссылки: {len(commercial_links)}")
-            offer_links = commercial_links
-        
+        # Фильтруем и нормализуем ссылки (как в старом проекте)
         unique_urls = set()
+        unique_offer_ids = set()
         result = []
         
         for link in offer_links:
             try:
                 href = link.get('href', '')
-                if href and '/commercial/' in href:
-                    if href.startswith('/'):
-                        href = f"https://www.cian.ru{href}"
-                    elif not href.startswith('http'):
-                        href = f"https://www.cian.ru/{href}"
-                    
-                    href = href.split('?')[0].split('#')[0]
-                    
-                    if href not in unique_urls and len(href) > 20:
-                        unique_urls.add(href)
-                        result.append(href)
+                if not href or '/commercial/' not in href:
+                    continue
+                
+                # Нормализация URL
+                if href.startswith('/'):
+                    href = f"https://www.cian.ru{href}"
+                elif not href.startswith('http'):
+                    href = f"https://www.cian.ru/{href}"
+                
+                # Убираем параметры и якоря
+                href = href.split('?')[0].split('#')[0]
+                
+                # Нормализуем хвост слэша
+                href = href.rstrip("/")
+
+                # Фильтруем: должен быть полноценный URL с ID объявления
+                if len(href.split('/')) <= 5:
+                    continue
+
+                offer_id_match = re.search(r"/commercial/(\d+)$", href)
+                offer_id = offer_id_match.group(1) if offer_id_match else ""
+
+                if offer_id and offer_id in unique_offer_ids:
+                    continue
+                if href in unique_urls:
+                    continue
+
+                unique_urls.add(href)
+                if offer_id:
+                    unique_offer_ids.add(offer_id)
+                result.append(href)
             except Exception as e:
                 log.warning(f"❌ Ошибка обработки ссылки: {e}")
                 continue
         
-        log.info(f"📋 Извлечено {len(result)} уникальных ссылок")
+        log.info(f"📋 Извлечено {len(result)} уникальных ссылок на объявления")
         return result
     
     def extract_total_offers_count(self, search_soup: BeautifulSoup) -> int:
@@ -1435,6 +2206,10 @@ class CianParserV2:
     def extract_offer_data(self, offer_page: str, offer_url: str, lot_uuid: str, offer_type: str, lot_area: float = None) -> Optional[Offer]:
         try:
             offer_soup = BeautifulSoup(offer_page, 'lxml')
+            if self._is_offer_unavailable(offer_soup):
+                log.info(f"⛔ Пропуск неактуального объявления: {offer_url}")
+                return None
+
             title = ""
             title_tag = offer_soup.find('title')
             if title_tag:
@@ -1468,51 +2243,60 @@ class CianParserV2:
                 log.warning(f"❌ Площадь не найдена: {offer_url}")
                 return None
                 
-            if area < 60:
-                log.warning(f"❌ Площадь {area} м² меньше минимальной: {offer_url}")
+            min_offer_area = float(os.getenv("CIAN_MIN_OFFER_AREA_M2", "10"))
+            if area < min_offer_area:
+                log.warning(
+                    f"❌ Площадь {area} м² меньше минимальной ({min_offer_area}): {offer_url}"
+                )
                 return None
             
             if lot_area:
-                min_area = lot_area / 2
-                max_area = lot_area * 2
+                hard_max_ratio = float(CONFIG.get("analogs_area_hard_max_ratio", 2.0))
+                min_area = lot_area / hard_max_ratio if hard_max_ratio > 0 else 0.0
+                max_area = lot_area * hard_max_ratio
                 
                 if not (min_area <= area <= max_area):
                     log.info(f"❌ Площадь {area} м² не подходит для лота {lot_area} м²")
                     return None
             
             address = ""
-            price = 0
-            price_per_sqm = 0
+            price = 0.0
+            price_per_sqm = 0.0
             
             if offer_info:
                 try:
                     offer_data = offer_info.get("offerData", {}).get("offer", {})
-                    
                     address = offer_info.get("adfoxOffer", {}).get("response", {}).get("data", {}).get("unicomLinkParams", {}).get("puid14", "")
-                    
-                    price = offer_data.get("priceTotalRur", offer_data.get("priceTotalPerMonthRur", 0))
-                    
-                    price_per_sqm = offer_data.get("pricePerMeterRur", offer_data.get("pricePerMeterPerMonthRur", 0))
-                    
-                    if not price_per_sqm and price > 0 and area > 0:
-                        price_per_sqm = price / area
-                        
-                    log.info(f"Цены из JSON: общая={price:,.0f} ₽, за м²={price_per_sqm:,.0f} ₽/м²")
-                    
+                    price, price_per_sqm = self._extract_offer_pricing(
+                        offer_data=offer_data,
+                        offer_soup=offer_soup,
+                        offer_type=offer_type,
+                        area=area,
+                    )
                 except Exception as e:
                     log.warning(f"Ошибка при извлечении цен из JSON: {e}")
             
             if price == 0:
-                price = self._extract_price_from_html(offer_soup)
+                if offer_type == "rent":
+                    price = self._extract_rent_total_from_html(offer_soup)
+                else:
+                    price = self._extract_price_from_html(offer_soup)
                 if price > 0:
                     log.info(f"Цена найдена в HTML: {price:,.0f} ₽")
             
             if price_per_sqm == 0:
-                price_per_sqm = self._extract_price_per_sqm_from_html(offer_soup)
+                if offer_type == "rent":
+                    price_per_sqm = self._extract_rent_price_per_sqm_from_html(offer_soup)
+                else:
+                    price_per_sqm = self._extract_price_per_sqm_from_html(offer_soup)
                 if price_per_sqm > 0:
                     log.info(f"Цена за м² найдена в HTML: {price_per_sqm:,.0f} ₽/м²")
             
-            if price_per_sqm == 0 and price > 0 and area > 0:
+            if offer_type == "rent" and price > 0 and area > 0:
+                # Внутри системы аренда хранится только в помесячных значениях.
+                price_per_sqm = price / area
+                log.info(f"Rent цена за м² нормализована: {price_per_sqm:,.0f} ₽/м²/мес")
+            elif price_per_sqm == 0 and price > 0 and area > 0:
                 price_per_sqm = price / area
                 log.info(f"Цена за м² рассчитана: {price_per_sqm:,.0f} ₽/м²")
             
@@ -1549,8 +2333,8 @@ class CianParserV2:
             log.info(f"   price_per_sqm: {offer.price_per_sqm:,.0f} ₽/м²")
             log.info(f"   type: '{offer.type}'")
             
-            if not offer.lot_uuid or len(str(offer.lot_uuid)) < 10:
-                log.error(f"❌ ФИНАЛЬНАЯ ПРОВЕРКА ПРОВАЛЕНА: некорректный UUID '{offer.lot_uuid}'")
+            if not offer.lot_uuid:
+                log.error(f"❌ ФИНАЛЬНАЯ ПРОВЕРКА ПРОВАЛЕНА: пустой UUID")
                 return None
             
             return offer
@@ -1558,6 +2342,28 @@ class CianParserV2:
         except Exception as e:
             log.error(f"❌ Ошибка создания объявления {offer_url}: {e}")
             return None
+
+    @staticmethod
+    def _is_offer_unavailable(offer_soup: BeautifulSoup) -> bool:
+        """Отсеивает карточки, снятые с публикации/удалённые."""
+        if offer_soup is None:
+            return True
+
+        title = (offer_soup.title.get_text(" ", strip=True).lower() if offer_soup.title else "")
+        body_text = offer_soup.get_text(" ", strip=True).lower()
+        haystack = f"{title} {body_text[:5000]}"
+
+        unavailable_markers = [
+            "снято с публикации",
+            "объявление снято",
+            "объявление удалено",
+            "объявление не найдено",
+            "объявление в архиве",
+            "архивное объявление",
+            "страница не найдена",
+            "объект не найден",
+        ]
+        return any(marker in haystack for marker in unavailable_markers)
 
     def _add_geocoding_and_distance(self, offer: Offer, lot_uuid: str, address: str) -> None:
         try:
@@ -1686,6 +2492,176 @@ class CianParserV2:
         log.debug("Цена в HTML не найдена")
         return 0
 
+    @staticmethod
+    def _safe_positive_float(value: Any) -> float:
+        try:
+            number = float(value or 0)
+        except (TypeError, ValueError):
+            return 0.0
+        return number if number > 0 else 0.0
+
+    @staticmethod
+    def _parse_price_text(text: str) -> float:
+        cleaned = (
+            (text or "")
+            .replace("\u00a0", " ")
+            .replace(" ", "")
+            .replace(",", ".")
+            .strip()
+        )
+        if not cleaned:
+            return 0.0
+        try:
+            return float(cleaned)
+        except ValueError:
+            return 0.0
+
+    def _extract_rent_total_from_html(self, soup) -> float:
+        page_text = soup.get_text(" ", strip=True).replace("\u00a0", " ")
+        patterns = [
+            r"([\d\s]+)\s*₽\s*/\s*мес",
+            r"([\d\s]+)\s*₽\s*в\s*месяц",
+            r"([\d\s]+)\s*руб\.?\s*/\s*мес",
+        ]
+        for pattern in patterns:
+            matches = re.findall(pattern, page_text, flags=re.IGNORECASE)
+            for match in matches:
+                price = self._parse_price_text(match)
+                if 1_000 <= price <= 1_000_000_000:
+                    log.info(f"Rent цена из HTML: {price:,.0f} ₽/мес")
+                    return price
+        return 0.0
+
+    def _extract_rent_price_per_sqm_from_html(self, soup) -> float:
+        page_text = soup.get_text(" ", strip=True).replace("\u00a0", " ")
+
+        monthly_patterns = [
+            r"([\d\s]+)\s*₽\s*/\s*м²\s*/\s*мес",
+            r"([\d\s]+)\s*₽\s*/\s*м²\s*в\s*месяц",
+        ]
+        for pattern in monthly_patterns:
+            matches = re.findall(pattern, page_text, flags=re.IGNORECASE)
+            for match in matches:
+                price_per_sqm = self._parse_price_text(match)
+                if 50 <= price_per_sqm <= 1_000_000:
+                    log.info(f"Rent цена за м² из HTML: {price_per_sqm:,.0f} ₽/м²/мес")
+                    return price_per_sqm
+
+        annual_patterns = [
+            r"цена\s+за\s+метр[^\d]{0,40}([\d\s]+)\s*₽\s*в\s*год",
+            r"([\d\s]+)\s*₽\s*/\s*м²\s*/\s*год",
+            r"([\d\s]+)\s*₽\s*в\s*год",
+        ]
+        for pattern in annual_patterns:
+            matches = re.findall(pattern, page_text, flags=re.IGNORECASE)
+            for match in matches:
+                annual_price_per_sqm = self._parse_price_text(match)
+                if 600 <= annual_price_per_sqm <= 12_000_000:
+                    monthly_price_per_sqm = annual_price_per_sqm / 12.0
+                    if 50 <= monthly_price_per_sqm <= 1_000_000:
+                        log.info(
+                            "Rent цена за м² из HTML (годовая): %s ₽/м²/год -> %s ₽/м²/мес",
+                            f"{annual_price_per_sqm:,.0f}",
+                            f"{monthly_price_per_sqm:,.0f}",
+                        )
+                        return monthly_price_per_sqm
+        return 0.0
+
+    def _extract_offer_pricing(
+        self,
+        offer_data: Dict[str, Any],
+        offer_soup: BeautifulSoup,
+        offer_type: str,
+        area: float,
+    ) -> Tuple[float, float]:
+        price = 0.0
+        price_per_sqm = 0.0
+
+        if offer_type == "rent":
+            json_month_total = self._safe_positive_float(offer_data.get("priceTotalPerMonthRur", 0))
+            json_total = self._safe_positive_float(offer_data.get("priceTotalRur", 0))
+            html_month_total = self._extract_rent_total_from_html(offer_soup)
+
+            for source_name, candidate in (
+                ("priceTotalPerMonthRur", json_month_total),
+                ("priceTotalRur", json_total),
+                ("html_total", html_month_total),
+            ):
+                if candidate >= 1_000:
+                    price = candidate
+                    log.info("Rent общая цена из %s: %s ₽/мес", source_name, f"{candidate:,.0f}")
+                    break
+
+            json_ppsm_month = self._safe_positive_float(offer_data.get("pricePerMeterPerMonthRur", 0))
+            json_ppsm_generic = self._safe_positive_float(offer_data.get("pricePerMeterRur", 0))
+            html_ppsm_month = self._extract_rent_price_per_sqm_from_html(offer_soup)
+
+            if price > 0 and area > 0:
+                derived_monthly_ppsm = price / area
+                if derived_monthly_ppsm >= 50:
+                    price_per_sqm = derived_monthly_ppsm
+                    log.info(
+                        "Rent цена за м² рассчитана из общей цены: %s ₽/м²/мес",
+                        f"{derived_monthly_ppsm:,.0f}",
+                    )
+
+            if price_per_sqm == 0:
+                for source_name, candidate in (
+                    ("pricePerMeterPerMonthRur", json_ppsm_month),
+                    ("html_ppsm", html_ppsm_month),
+                ):
+                    if candidate >= 50:
+                        price_per_sqm = candidate
+                        log.info("Rent цена за м² из %s: %s ₽/м²/мес", source_name, f"{candidate:,.0f}")
+                        break
+
+            if price_per_sqm == 0 and json_ppsm_generic >= 600:
+                monthly_ppsm = json_ppsm_generic / 12.0 if json_ppsm_generic > 15_000 else json_ppsm_generic
+                if monthly_ppsm >= 50:
+                    price_per_sqm = monthly_ppsm
+                    log.info(
+                        "Rent цена за м² из pricePerMeterRur: %s ₽ -> %s ₽/м²/мес",
+                        f"{json_ppsm_generic:,.0f}",
+                        f"{monthly_ppsm:,.0f}",
+                    )
+
+            if price == 0 and price_per_sqm > 0 and area > 0:
+                price = price_per_sqm * area
+                log.info("Rent общая цена рассчитана из цены за м²: %s ₽/мес", f"{price:,.0f}")
+
+            if price < 1_000:
+                price = 0.0
+            if price_per_sqm < 50:
+                price_per_sqm = 0.0
+
+            log.info(
+                "Цены rent normalized: общая=%s ₽/мес, за м²=%s ₽/м²/мес",
+                f"{price:,.0f}",
+                f"{price_per_sqm:,.0f}",
+            )
+            return price, price_per_sqm
+
+        price = self._safe_positive_float(offer_data.get("priceTotalRur", 0))
+        if price == 0:
+            price = self._safe_positive_float(offer_data.get("priceTotalPerMonthRur", 0))
+        price_per_sqm = self._safe_positive_float(offer_data.get("pricePerMeterRur", 0))
+
+        if price == 0:
+            price = self._extract_price_from_html(offer_soup)
+            if price > 0:
+                log.info(f"Цена найдена в HTML: {price:,.0f} ₽")
+
+        if price_per_sqm == 0:
+            price_per_sqm = self._extract_price_per_sqm_from_html(offer_soup)
+            if price_per_sqm > 0:
+                log.info(f"Цена за м² найдена в HTML: {price_per_sqm:,.0f} ₽/м²")
+
+        if price_per_sqm == 0 and price > 0 and area > 0:
+            price_per_sqm = price / area
+
+        log.info(f"Цены sale normalized: общая={price:,.0f} ₽, за м²={price_per_sqm:,.0f} ₽/м²")
+        return price, price_per_sqm
+
     def _extract_price_per_sqm_from_html(self, soup) -> float:
         log.debug("--- Поиск цены за м² в HTML ---")
         
@@ -1800,6 +2776,27 @@ class CianParserV2:
             return field_area
         
         return None
+
+    @staticmethod
+    def _normalize_area_value(raw_value: str, unit: str) -> Optional[float]:
+        try:
+            value = float((raw_value or "").replace(",", "."))
+        except (AttributeError, ValueError):
+            return None
+
+        unit_norm = (unit or "").strip().lower().replace(" ", "")
+        if unit_norm in {"м²", "м2", "кв.м", "квм"}:
+            area = value
+        elif unit_norm.startswith("сот"):
+            area = value * 100.0
+        elif unit_norm == "га":
+            area = value * 10_000.0
+        else:
+            return None
+
+        if 50 <= area <= 500_000:
+            return area
+        return None
     
     def _extract_area_from_titles(self, soup):
         title_sources = [
@@ -1817,38 +2814,38 @@ class CianParserV2:
                 continue
                 
             patterns = [
-                r'от\s*(\d+(?:[,\.]\d+)?)\s*до\s*(\d+(?:[,\.]\d+)?)\s*м²',
-                r'(\d+(?:[,\.]\d+)?)\s*м²',
-                r'(\d+(?:[,\.]\d+)?)м²',
-                r'(\d+(?:[,\.]\d+)?)\s*кв\.?\s*м',
+                r'от\s*(\d+(?:[,\.]\d+)?)\s*до\s*(\d+(?:[,\.]\d+)?)\s*(м²|м2|кв\.?\s*м|сот\.?|соток|га)',
+                r'(\d+(?:[,\.]\d+)?)\s*(м²|м2|кв\.?\s*м|сот\.?|соток|га)',
             ]
             
             for pattern in patterns:
                 matches = re.findall(pattern, text, re.IGNORECASE)
                 for match in matches:
-                    if isinstance(match, tuple) and len(match) == 2:
+                    if isinstance(match, tuple) and len(match) == 3:
                         try:
-                            area1 = float(match[0].replace(',', '.'))
-                            area2 = float(match[1].replace(',', '.'))
-                            return max(area1, area2)
-                        except ValueError:
+                            area1 = self._normalize_area_value(match[0], match[2])
+                            area2 = self._normalize_area_value(match[1], match[2])
+                            if area1 and area2:
+                                return max(area1, area2)
+                        except (TypeError, ValueError):
                             continue
-                    else:
-                        try:
-                            area = float(match.replace(',', '.') if isinstance(match, str) else match)
-                            if 50 <= area <= 5000:
-                                return area
-                        except (ValueError, AttributeError):
-                            continue
+                    elif isinstance(match, tuple) and len(match) == 2:
+                        area = self._normalize_area_value(match[0], match[1])
+                        if area:
+                            return area
         
         return None
     
     def _extract_area_from_json(self, soup, offer_info):
         if offer_info:
             try:
-                json_area = offer_info.get("offerData", {}).get("offer", {}).get("totalArea")
-                if json_area:
-                    return float(json_area)
+                offer_payload = offer_info.get("offerData", {}).get("offer", {})
+                for key in ("totalArea", "area", "landArea", "plotArea", "parcelArea"):
+                    json_area = offer_payload.get(key)
+                    if json_area:
+                        area = float(json_area)
+                        if 50 <= area <= 500_000:
+                            return area
             except (ValueError, TypeError):
                 pass
         
@@ -1866,14 +2863,15 @@ class CianParserV2:
             elements = soup.select(selector)
             for element in elements:
                 text = element.get_text().strip()
-                area_match = re.search(r'(\d+(?:[,\.]\d+)?)', text)
+                area_match = re.search(
+                    r'(\d+(?:[,\.]\d+)?)\s*(м²|м2|кв\.?\s*м|сот\.?|соток|га)',
+                    text,
+                    re.IGNORECASE,
+                )
                 if area_match:
-                    try:
-                        area = float(area_match.group(1).replace(',', '.'))
-                        if 50 <= area <= 5000:
-                            return area
-                    except ValueError:
-                        continue
+                    area = self._normalize_area_value(area_match.group(1), area_match.group(2))
+                    if area:
+                        return area
         
         return None
 
@@ -2165,7 +3163,7 @@ class CianParserV2:
     
     def __del__(self):
         try:
-            if self.driver:
+            if self.driver and not getattr(self, '_external_driver', False):
                 self.driver.quit()
         except:
             pass

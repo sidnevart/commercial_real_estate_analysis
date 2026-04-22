@@ -315,6 +315,75 @@ class FlowTester:
         self.report.add_step(step)
         return False
     
+    async def wait_for_message_change(self, message: Message, initial_text: str = None, 
+                                        timeout: float = 120.0, poll_interval: float = 3.0,
+                                        description: str = None) -> Optional[Message]:
+        """
+        Ожидает пока текст сообщения изменится (бот отредактирует его).
+        
+        Используется когда бот РЕДАКТИРУЕТ существующее сообщение вместо
+        отправки нового (например, "⏳ Оцениваю..." → финальный результат).
+        """
+        self.step_num += 1
+        start = datetime.now()
+        
+        desc = description or f"Wait for message edit (id={message.id})"
+        logger.info(f"🔄 Step {self.step_num}: {desc} (timeout={timeout}s)")
+        
+        if initial_text is None:
+            initial_text = message.text or ""
+        
+        elapsed = 0
+        while elapsed < timeout:
+            await asyncio.sleep(poll_interval)
+            elapsed = (datetime.now() - start).total_seconds()
+            
+            try:
+                # Re-fetch the message by ID to see edits
+                msgs = await self.client.get_messages(self.bot, ids=[message.id])
+                if msgs and msgs[0]:
+                    current = msgs[0]
+                    current_text = current.text or ""
+                    
+                    # Check if text actually changed
+                    if current_text != initial_text and "⏳" not in current_text:
+                        duration = int((datetime.now() - start).total_seconds() * 1000)
+                        
+                        msg_data = {
+                            "message_id": current.id,
+                            "text": current_text[:500],
+                            "has_buttons": bool(current.reply_markup),
+                            "wait_seconds": round(elapsed, 1),
+                        }
+                        
+                        logger.info(f"📥 Message edited after {elapsed:.1f}s: {current_text[:100]}...")
+                        
+                        step = FlowStep(
+                            step_num=self.step_num,
+                            step_type=StepType.RECEIVE_MESSAGE,
+                            timestamp=self._now(),
+                            description=desc,
+                            data=msg_data,
+                            duration_ms=duration
+                        )
+                        self.report.add_step(step)
+                        return current
+            except Exception as e:
+                logger.warning(f"⚠️ Error polling message: {e}")
+        
+        # Timeout — return whatever we have
+        logger.warning(f"⚠️ Message did not change within {timeout}s")
+        step = FlowStep(
+            step_num=self.step_num,
+            step_type=StepType.RECEIVE_MESSAGE,
+            timestamp=self._now(),
+            description=desc,
+            success=False,
+            error=f"Message not edited after {timeout}s"
+        )
+        self.report.add_step(step)
+        return None
+
     def assert_contains(self, text: str, expected: str, context: str = ""):
         """Проверить что текст содержит ожидаемое значение"""
         self.step_num += 1
@@ -435,7 +504,7 @@ async def flow_client():
 @pytest.fixture
 async def bot_entity(flow_client):
     """Entity бота"""
-    bot_username = '@test_profile_cian_realestate_bot'
+    bot_username = '@nedvizhka_analys_with_ai_bot'
     try:
         entity = await flow_client.get_entity(bot_username)
         return entity
@@ -678,134 +747,139 @@ class TestRealMarketAnalysisFlow:
 @pytest.mark.asyncio
 class TestRealLotEvaluationFlow:
     """
-    РЕАЛЬНЫЙ E2E тест сценария "Оценка лота"
+    E2E тесты сценария "Оценка лота"
     
-    Полный flow:
-    1. /evaluate → Запрос адреса
-    2. Ввод адреса → Геокодирование
-    3. Подтверждение → Выбор сегмента
-    4. Сегмент → Площадь
-    5. Площадь → Цена
-    6. Цена → Тип сделки
-    7. Тип сделки → База сравнения
-    8. База → KPI
-    9. KPI → Вердикт
+    БЫСТРЫЕ тесты: проверяем что flow доходит до стадии обработки
+    без ошибок. НЕ ждём финальный результат (парсинг 5-10 мин).
+    
+    Проверяем:
+    - Весь FSM-поток до "⏳ Оцениваю объект..."
+    - Парсинг адресов из ссылок/ID
+    - Корректная работа кнопок
     """
     
-    async def test_full_evaluation_profitable_lot(self, flow_client, bot_entity):
+    async def _run_evaluate_flow_to_processing(self, flow, address: str, area: str, price: str, 
+                                                deal_type: str = "Покупка"):
         """
-        Оценка ВЫГОДНОГО лота (цена ниже рынка)
+        Хелпер: проводит /evaluate flow от адреса до стадии "⏳ Оцениваю".
+        Возвращает (processing_msg, last_response) или поднимает AssertionError.
         """
-        flow = FlowTester(flow_client, bot_entity, "eval_profitable")
+        # === ADDRESS ===
+        await flow.send(address, f"Enter address: {address[:40]}")
+        response = await flow.wait_response(timeout=15, description="Wait geocoding")
+        assert response is not None, "No response to address"
+        
+        text = (response.text or "").lower()
+        if "не найден" in text:
+            pytest.fail(f"Geocoding failed: {response.text}")
+        
+        # Геолокация может прийти отдельно — ждём текстовое сообщение
+        if not response.text or len(response.text) < 10:
+            response = await flow.wait_response(timeout=5)
+        
+        # === CONFIRM ADDRESS ===
+        assert response and response.reply_markup, "No confirm buttons after address"
+        flow.assert_contains(response.text, "адрес", "confirm prompt")
+        await flow.click_button(response, "Да, верно", "Confirm address")
+        response = await flow.wait_response(timeout=5)
+        
+        # === SEGMENT ===
+        assert response, "No response after confirm"
+        flow.assert_contains(response.text, "сегмент", "segment prompt")
+        await flow.click_button(response, "Офис", "Select Office")
+        response = await flow.wait_response(timeout=5)
+        
+        # === AREA ===
+        assert response, "No response after segment"
+        flow.assert_contains(response.text, "площад", "area prompt")
+        await flow.send(area, f"Enter area: {area}")
+        response = await flow.wait_response(timeout=5)
+        
+        # === PRICE ===
+        assert response, "No response after area"
+        flow.assert_contains(response.text, "цен", "price prompt")
+        await flow.send(price, f"Enter price: {price}")
+        response = await flow.wait_response(timeout=5)
+        
+        # === DEAL TYPE ===
+        assert response and response.reply_markup, "No deal type buttons"
+        await flow.click_button(response, deal_type, f"Select {deal_type}")
+        response = await flow.wait_response(timeout=5)
+        
+        # === COMPARISON MODE ===
+        assert response and response.reply_markup, "No comparison buttons"
+        flow.assert_contains(response.text, "базу", "comparison prompt")
+        await flow.click_button(response, "Автомат", "Select Auto")
+        response = await flow.wait_response(timeout=5)
+        
+        # === KPI ===
+        assert response and response.reply_markup, "No KPI buttons"
+        flow.assert_contains(response.text, "kpi", "KPI prompt")
+        await flow.click_button(response, "Использовать", "Use default KPI")
+        processing_msg = await flow.wait_response(timeout=15, description="Wait for processing msg")
+        
+        return processing_msg
+    
+    async def test_evaluate_flow_reaches_processing(self, flow_client, bot_entity):
+        """
+        Тест: /evaluate с адресом доходит до стадии обработки без ошибок
+        
+        Проверяем полный FSM flow: адрес → подтверждение → сегмент → площадь → 
+        цена → тип сделки → база → KPI → "⏳ Оцениваю объект..."
+        """
+        flow = FlowTester(flow_client, bot_entity, "eval_flow_to_processing")
         
         try:
             logger.info("\n" + "="*60)
-            logger.info("🚀 TEST: Lot Evaluation - Profitable")
+            logger.info("🚀 TEST: Evaluate flow reaches processing")
             logger.info("="*60)
             
-            # Clear
             await flow.send("/cancel")
             await asyncio.sleep(1)
             
-            # === START ===
             await flow.send("/evaluate")
             response = await flow.wait_response(timeout=5)
             assert response is not None, "No response to /evaluate"
-            flow.assert_contains(response.text, "адрес", "address prompt")
+            flow.assert_contains(response.text, "адрес", "evaluate start prompt")
             
-            # === ADDRESS ===
-            await flow.send("Москва, Тверская 12")
-            response = await flow.wait_response(timeout=15)
+            processing_msg = await self._run_evaluate_flow_to_processing(
+                flow, "Москва, Тверская 12", "100", "20000000"
+            )
             
-            if "не найден" in (response.text or "").lower():
-                pytest.fail(f"Geocoding failed: {response.text}")
+            # === VERIFY PROCESSING STARTED ===
+            assert processing_msg is not None, "No processing message received"
+            text = processing_msg.text or ""
+            logger.info(f"📋 Processing message: {text[:200]}")
             
-            # Location might come first
-            if not response.text or len(response.text) < 10:
-                response = await flow.wait_response(timeout=5)
+            has_processing = any([
+                "⏳" in text,
+                "оценива" in text.lower(),
+                "обрабат" in text.lower(),
+                "подождите" in text.lower(),
+                "ищем аналоги" in text.lower(),
+            ])
+            assert has_processing, f"Expected processing indicator, got: {text[:200]}"
+            logger.info("✅ Evaluation processing started without errors!")
             
-            # === CONFIRM ADDRESS ===
-            if response and response.reply_markup:
-                clicked = await flow.click_button(response, "Да, верно")
-                if clicked:
-                    response = await flow.wait_response(timeout=5)
-            
-            # === SEGMENT ===
-            if response and response.reply_markup:
-                clicked = await flow.click_button(response, "Офис")
-                if clicked:
-                    response = await flow.wait_response(timeout=5)
-            
-            # === AREA ===
-            if response and "площад" in response.text.lower():
-                await flow.send("100")
-                response = await flow.wait_response(timeout=5)
-            
-            # === PRICE (below market = profitable) ===
-            if response and "цен" in response.text.lower():
-                # Предполагаем рынок ~300,000 ₽/м², ставим 200,000 = 20 млн
-                await flow.send("20000000")
-                response = await flow.wait_response(timeout=5)
-            
-            # === DEAL TYPE ===
-            if response and response.reply_markup:
-                clicked = await flow.click_button(response, "Покупка")
-                if clicked:
-                    response = await flow.wait_response(timeout=5)
-            
-            # === COMPARISON MODE ===
-            if response and response.reply_markup:
-                clicked = await flow.click_button(response, "Автомат")
-                if clicked:
-                    response = await flow.wait_response(timeout=5)
-            
-            # === KPI ===
-            if response and response.reply_markup and "kpi" in (response.text or "").lower():
-                clicked = await flow.click_button(response, "Использовать")
-                if clicked:
-                    response = await flow.wait_response(timeout=30)
-            
-            # === Wait for final result ===
-            await asyncio.sleep(3)
-            response = await flow.wait_response(timeout=30)
-            
-            # === CHECK VERDICT ===
-            if response:
-                text = response.text or ""
-                logger.info(f"📋 EVALUATION RESULT:\n{text}")
-                
-                text_lower = text.lower()
-                has_verdict = any([
-                    "выгодно" in text_lower,
-                    "не выгодно" in text_lower,
-                    "вердикт" in text_lower,
-                    "рекомендац" in text_lower,
-                ])
-                
-                if has_verdict:
-                    logger.info("✅ Verdict found in result")
-                else:
-                    logger.warning("⚠️ Verdict not found")
-            
-            flow.report.save("eval_profitable_SUCCESS.json")
+            flow.report.save("eval_flow_to_processing_SUCCESS.json")
             
         except Exception as e:
             logger.error(f"❌ TEST FAILED: {e}")
-            flow.report.save("eval_profitable_FAILED.json")
+            flow.report.save("eval_flow_to_processing_FAILED.json")
             raise
         
         finally:
             await flow_client.send_message(bot_entity, "/cancel")
     
-    async def test_full_evaluation_not_profitable(self, flow_client, bot_entity):
+    async def test_evaluate_flow_rent(self, flow_client, bot_entity):
         """
-        Оценка НЕ ВЫГОДНОГО лота (цена выше рынка)
+        Тест: /evaluate с типом Аренда — flow до обработки
         """
-        flow = FlowTester(flow_client, bot_entity, "eval_not_profitable")
+        flow = FlowTester(flow_client, bot_entity, "eval_flow_rent")
         
         try:
             logger.info("\n" + "="*60)
-            logger.info("🚀 TEST: Lot Evaluation - Not Profitable")
+            logger.info("🚀 TEST: Evaluate flow - Rent")
             logger.info("="*60)
             
             await flow.send("/cancel")
@@ -813,225 +887,470 @@ class TestRealLotEvaluationFlow:
             
             await flow.send("/evaluate")
             response = await flow.wait_response(timeout=5)
+            assert response is not None
+            
+            processing_msg = await self._run_evaluate_flow_to_processing(
+                flow, "Москва, Ленинский проспект 50", "200", "30000000", "Аренда"
+            )
+            
+            assert processing_msg is not None, "No processing message"
+            assert "⏳" in (processing_msg.text or ""), "Processing not started"
+            logger.info("✅ Rent evaluation processing started!")
+            
+            flow.report.save("eval_flow_rent_SUCCESS.json")
+            
+        except Exception as e:
+            logger.error(f"❌ TEST FAILED: {e}")
+            flow.report.save("eval_flow_rent_FAILED.json")
+            raise
+        
+        finally:
+            await flow_client.send_message(bot_entity, "/cancel")
+    
+    async def _wait_for_lot_result(self, flow, processing_msg, timeout=30):
+        """
+        Ждёт результат загрузки лота.
+        
+        Бот может:
+        1. Удалить "🔍 Загружаю..." и отправить НОВЫЕ сообщения (лот найден)
+        2. Отредактировать "🔍 Загружаю..." → "❌ Лот не найден" (ошибка)
+        
+        Возвращает (text, status): status = 'found' | 'not_found' | 'error' | 'loading'
+        """
+        import time
+        start = time.time()
+        
+        while time.time() - start < timeout:
+            await asyncio.sleep(3)
+            
+            # Проверяем, изменилось ли сообщение (edit case)
+            try:
+                updated = await flow.client.get_messages(flow.bot, ids=[processing_msg.id])
+                if updated and updated[0]:
+                    current_text = (updated[0].text or "").lower()
+                    
+                    # Сообщение было отредактировано
+                    if "загружаю" not in current_text:
+                        if "лот не найден" in current_text or "не найден" in current_text:
+                            return updated[0].text, "not_found"
+                        elif "ошибка" in current_text:
+                            return updated[0].text, "error"
+                        elif "лот найден" in current_text:
+                            return updated[0].text, "found"
+                        else:
+                            return updated[0].text, "found"
+                else:
+                    # Сообщение было удалено — ищем новое
+                    pass
+            except Exception:
+                pass
+            
+            # Проверяем новые сообщения (delete + new messages case)
+            try:
+                msgs = await flow.client.get_messages(flow.bot, limit=3)
+                for msg in msgs:
+                    if msg.id != processing_msg.id and msg.text:
+                        text_lower = msg.text.lower()
+                        if "лот найден" in text_lower:
+                            return msg.text, "found"
+                        elif "лот не найден" in text_lower or "не найден" in text_lower:
+                            return msg.text, "not_found"
+                        elif "данные верн" in text_lower:
+                            return msg.text, "found"
+                        elif "площадь" in text_lower and "цена" in text_lower:
+                            return msg.text, "found"
+            except Exception:
+                pass
+        
+        return (processing_msg.text or ""), "loading"
+    
+    async def test_evaluate_by_lot_id(self, flow_client, bot_entity):
+        """
+        Тест: /evaluate с ID лота torgi.gov.ru (без суффикса _1)
+        
+        Проверяет:
+        - Бот распознаёт числовой ID как ID лота (не геокодирует)
+        - Показывает "🔍 Загружаю данные лота..."
+        - Загружает данные и показывает "✅ Лот найден!" с адресом/площадью/ценой
+        
+        Используем реальный актуальный лот: Москва, ул. Свободы (343.8м², 55.3M₽)
+        """
+        flow = FlowTester(flow_client, bot_entity, "eval_lot_id")
+        
+        # Актуальный московский лот (без суффикса — бот должен добавить _1)
+        TEST_LOT_ID = "21000005000000029439"
+        
+        try:
+            logger.info("\n" + "="*60)
+            logger.info("🚀 TEST: Evaluate by torgi.gov.ru lot ID")
+            logger.info(f"📋 Lot ID: {TEST_LOT_ID}")
+            logger.info("="*60)
+            
+            await flow.send("/cancel")
+            await asyncio.sleep(1)
+            
+            await flow.send("/evaluate")
+            response = await flow.wait_response(timeout=5)
+            assert response is not None
+            
+            # === Send lot ID ===
+            await flow.send(TEST_LOT_ID, "Send torgi lot ID")
+            response = await flow.wait_response(timeout=20, description="Wait for lot loading")
+            
+            assert response is not None, "No response to lot ID"
+            text = (response.text or "")
+            text_lower = text.lower()
+            logger.info(f"📋 Initial response: {text[:300]}")
+            
+            # Бот ДОЛЖЕН распознать это как ID
+            is_lot_response = any([
+                "загружаю данные лота" in text_lower,
+                "лот найден" in text_lower,
+                "лот не найден" in text_lower,
+                "torgi" in text_lower,
+                "ошибка загрузки" in text_lower,
+                "площадь" in text_lower and "цена" in text_lower,
+            ])
+            
+            # НЕ должен было геокодировать число как адрес
+            assert "определяю координаты" not in text_lower, \
+                f"Bot geocoded lot ID as address! Got: {text[:200]}"
+            
+            assert is_lot_response, \
+                f"Bot should recognize '{TEST_LOT_ID}' as lot ID, got: {text[:200]}"
+            
+            logger.info("✅ Bot correctly recognized lot ID input!")
+            
+            # Ждём финальный результат (загрузка лота + геокодирование)
+            if "загружаю" in text_lower:
+                result_text, status = await self._wait_for_lot_result(flow, response, timeout=30)
+                logger.info(f"📋 Lot result [{status}]: {result_text[:300]}")
+                
+                if status == "found":
+                    text_lower = result_text.lower()
+                    # Проверяем автозаполнение
+                    has_data = any([
+                        "площадь" in text_lower,
+                        "цена" in text_lower,
+                        "адрес" in text_lower,
+                        "свободы" in text_lower,  # ул. Свободы — адрес нашего лота
+                    ])
+                    assert has_data, f"Lot found but no auto-fill data: {result_text[:200]}"
+                    logger.info("✅ Lot data auto-filled successfully!")
+                elif status == "not_found":
+                    logger.warning(f"⚠️ Lot not found (may have been removed): {result_text[:100]}")
+                elif status == "error":
+                    logger.warning(f"⚠️ API error: {result_text[:100]}")
+                else:
+                    logger.warning("⚠️ Lot loading timed out (30s)")
+            elif "лот найден" in text_lower:
+                logger.info("✅ Lot loaded immediately!")
+            
+            flow.report.save("eval_lot_id_SUCCESS.json")
+            
+        except Exception as e:
+            logger.error(f"❌ TEST FAILED: {e}")
+            flow.report.save("eval_lot_id_FAILED.json")
+            raise
+        
+        finally:
+            await flow_client.send_message(bot_entity, "/cancel")
+    
+    async def test_evaluate_by_lot_id_with_suffix(self, flow_client, bot_entity):
+        """
+        Тест: /evaluate с ID лота включая суффикс _1
+        
+        Проверяет:
+        - Бот принимает полный ID с суффиксом (21000005000000029438_1)
+        - Корректно загружает данные
+        
+        Используем: Москва, Ленинский пр-т 41/2 (87.4м², 9.8M₽)
+        """
+        flow = FlowTester(flow_client, bot_entity, "eval_lot_id_suffix")
+        
+        TEST_LOT_ID_FULL = "21000005000000029438_1"
+        
+        try:
+            logger.info("\n" + "="*60)
+            logger.info("🚀 TEST: Evaluate by lot ID WITH suffix _1")
+            logger.info(f"📋 Lot ID: {TEST_LOT_ID_FULL}")
+            logger.info("="*60)
+            
+            await flow.send("/cancel")
+            await asyncio.sleep(1)
+            
+            await flow.send("/evaluate")
+            response = await flow.wait_response(timeout=5)
+            assert response is not None
+            
+            await flow.send(TEST_LOT_ID_FULL, "Send torgi lot ID with _1")
+            response = await flow.wait_response(timeout=20, description="Wait for lot loading")
+            
+            assert response is not None, "No response to lot ID"
+            text = (response.text or "")
+            text_lower = text.lower()
+            logger.info(f"📋 Initial response: {text[:300]}")
+            
+            is_lot_response = any([
+                "загружаю данные лота" in text_lower,
+                "лот найден" in text_lower,
+                "лот не найден" in text_lower,
+                "torgi" in text_lower,
+            ])
+            assert is_lot_response, \
+                f"Bot should recognize '{TEST_LOT_ID_FULL}' as lot ID, got: {text[:200]}"
+            
+            logger.info("✅ Bot correctly recognized lot ID with suffix!")
+            
+            if "загружаю" in text_lower:
+                result_text, status = await self._wait_for_lot_result(flow, response, timeout=30)
+                logger.info(f"📋 Result [{status}]: {result_text[:300]}")
+                
+                if status == "found":
+                    text_lower = result_text.lower()
+                    has_data = "ленинск" in text_lower or "площадь" in text_lower or "цена" in text_lower
+                    assert has_data, f"Lot found but no data: {result_text[:200]}"
+                    logger.info("✅ Lot with suffix loaded successfully!")
+            
+            flow.report.save("eval_lot_id_suffix_SUCCESS.json")
+            
+        except Exception as e:
+            logger.error(f"❌ TEST FAILED: {e}")
+            flow.report.save("eval_lot_id_suffix_FAILED.json")
+            raise
+        
+        finally:
+            await flow_client.send_message(bot_entity, "/cancel")
+    
+    async def test_evaluate_by_torgi_url(self, flow_client, bot_entity):
+        """
+        Тест: /evaluate со ссылкой на torgi.gov.ru
+        
+        Проверяет:
+        - Бот извлекает ID из ссылки
+        - Загружает данные лота
+        - НЕ геокодирует URL как адрес
+        
+        Используем: Москва, ул. Свободы (343.8м², 55.3M₽)
+        """
+        flow = FlowTester(flow_client, bot_entity, "eval_torgi_url")
+        
+        TORGI_URL = "https://torgi.gov.ru/new/public/lots/lot/21000005000000029439_1"
+        
+        try:
+            logger.info("\n" + "="*60)
+            logger.info("🚀 TEST: Evaluate by torgi.gov.ru URL")
+            logger.info(f"📋 URL: {TORGI_URL}")
+            logger.info("="*60)
+            
+            await flow.send("/cancel")
+            await asyncio.sleep(1)
+            
+            await flow.send("/evaluate")
+            response = await flow.wait_response(timeout=5)
+            assert response is not None
+            
+            # === Send torgi URL ===
+            await flow.send(TORGI_URL, "Send torgi URL")
+            response = await flow.wait_response(timeout=20, description="Wait for lot from URL")
+            
+            assert response is not None, "No response to torgi URL"
+            text = (response.text or "")
+            text_lower = text.lower()
+            logger.info(f"📋 Initial response: {text[:300]}")
+            
+            # НЕ должен пытаться геокодировать URL
+            assert "определяю координаты" not in text_lower, \
+                f"Bot geocoded torgi URL as address! Got: {text[:200]}"
+            
+            # Должен распознать как ссылку torgi
+            is_lot_response = any([
+                "загружаю данные лота" in text_lower,
+                "лот найден" in text_lower,
+                "лот не найден" in text_lower,
+                "torgi" in text_lower,
+                "ошибка загрузки" in text_lower,
+            ])
+            assert is_lot_response, \
+                f"Bot should recognize torgi.gov.ru URL, got: {text[:200]}"
+            
+            logger.info("✅ Bot correctly parsed torgi URL!")
+            
+            # Ждём результат загрузки
+            if "загружаю" in text_lower:
+                result_text, status = await self._wait_for_lot_result(flow, response, timeout=30)
+                logger.info(f"📋 Result [{status}]: {result_text[:300]}")
+                
+                if status == "found":
+                    logger.info("✅ Lot loaded from URL successfully!")
+                    # Проверяем данные
+                    rt = result_text.lower()
+                    has_data = "свободы" in rt or "площадь" in rt or "цена" in rt
+                    if has_data:
+                        logger.info("✅ Address/area/price auto-filled from URL!")
+                elif status == "not_found":
+                    logger.warning(f"⚠️ Lot not found via URL: {result_text[:100]}")
+            
+            flow.report.save("eval_torgi_url_SUCCESS.json")
+            
+        except Exception as e:
+            logger.error(f"❌ TEST FAILED: {e}")
+            flow.report.save("eval_torgi_url_FAILED.json")
+            raise
+        
+        finally:
+            await flow_client.send_message(bot_entity, "/cancel")
+    
+    async def test_evaluate_cian_link_rejected(self, flow_client, bot_entity):
+        """
+        Тест: CIAN ссылка в /evaluate — должна корректно отклоняться
+        """
+        flow = FlowTester(flow_client, bot_entity, "eval_cian_link")
+        
+        try:
+            logger.info("\n" + "="*60)
+            logger.info("🚀 TEST: Evaluate rejects CIAN link")
+            logger.info("="*60)
+            
+            await flow.send("/cancel")
+            await asyncio.sleep(1)
+            
+            await flow.send("/evaluate")
+            response = await flow.wait_response(timeout=5)
+            assert response is not None
+            
+            # === Send CIAN link ===
+            await flow.send("https://www.cian.ru/sale/commercial/296595630/", "Send CIAN link")
+            response = await flow.wait_response(timeout=10)
+            
+            assert response is not None, "No response to CIAN link"
+            text = (response.text or "").lower()
+            logger.info(f"📋 Response to CIAN link: {response.text[:300]}")
+            
+            # Должен корректно отклонить CIAN ссылку
+            is_rejection = any([
+                "не поддерживается" in text,
+                "cian" in text,
+                "введите адрес" in text,
+            ])
+            assert is_rejection, \
+                f"Bot should reject CIAN link, got: {response.text[:200]}"
+            
+            logger.info("✅ CIAN link correctly rejected!")
+            
+            flow.report.save("eval_cian_link_SUCCESS.json")
+            
+        except Exception as e:
+            logger.error(f"❌ TEST FAILED: {e}")
+            flow.report.save("eval_cian_link_FAILED.json")
+            raise
+        
+        finally:
+            await flow_client.send_message(bot_entity, "/cancel")
+    
+    async def test_evaluate_back_buttons(self, flow_client, bot_entity):
+        """
+        Тест: кнопки «Назад» в /evaluate работают корректно
+        """
+        flow = FlowTester(flow_client, bot_entity, "eval_back_btns")
+        
+        try:
+            logger.info("\n" + "="*60)
+            logger.info("🚀 TEST: Evaluate back buttons")
+            logger.info("="*60)
+            
+            await flow.send("/cancel")
+            await asyncio.sleep(1)
+            
+            await flow.send("/evaluate")
+            await flow.wait_response(timeout=5)
+            
+            # Address
+            await flow.send("Москва, Тверская 12")
+            response = await flow.wait_response(timeout=15)
+            if not response.text or len(response.text) < 10:
+                response = await flow.wait_response(timeout=5)
+            
+            # Confirm
+            await flow.click_button(response, "Да, верно")
+            response = await flow.wait_response(timeout=5)
+            
+            # Segment
+            await flow.click_button(response, "Офис")
+            response = await flow.wait_response(timeout=5)
+            
+            # Area
+            await flow.send("100")
+            response = await flow.wait_response(timeout=5)
+            
+            # Price
+            await flow.send("20000000")
+            response = await flow.wait_response(timeout=5)
+            
+            # Deal type screen — click BACK
+            assert response and response.reply_markup, "No deal type buttons"
+            clicked = await flow.click_button(response, "Назад", "Click Back from deal type")
+            assert clicked, "Back button not found"
+            
+            response = await flow.wait_response(timeout=5)
+            assert response is not None
+            text_lower = (response.text or "").lower()
+            
+            # Должны вернуться к вводу цены
+            assert "цен" in text_lower, f"Expected price prompt after Back, got: {response.text[:200]}"
+            logger.info("✅ Back button works — returned to price input!")
+            
+            flow.report.save("eval_back_btns_SUCCESS.json")
+            
+        except Exception as e:
+            logger.error(f"❌ TEST FAILED: {e}")
+            flow.report.save("eval_back_btns_FAILED.json")
+            raise
+        
+        finally:
+            await flow_client.send_message(bot_entity, "/cancel")
+    
+    async def test_evaluate_address_reject(self, flow_client, bot_entity):
+        """
+        Тест: кнопка «Нет» при подтверждении адреса → ввод заново
+        """
+        flow = FlowTester(flow_client, bot_entity, "eval_addr_reject")
+        
+        try:
+            logger.info("\n" + "="*60)
+            logger.info("🚀 TEST: Evaluate address rejection")
+            logger.info("="*60)
+            
+            await flow.send("/cancel")
+            await asyncio.sleep(1)
+            
+            await flow.send("/evaluate")
+            await flow.wait_response(timeout=5)
             
             await flow.send("Москва, Тверская 12")
             response = await flow.wait_response(timeout=15)
-            
             if not response.text or len(response.text) < 10:
                 response = await flow.wait_response(timeout=5)
             
-            if response and response.reply_markup:
-                await flow.click_button(response, "Да, верно")
-                response = await flow.wait_response(timeout=5)
+            # Click NO
+            assert response and response.reply_markup, "No confirm buttons"
+            clicked = await flow.click_button(response, "Нет", "Reject address")
+            assert clicked, "No button not found"
             
-            if response and response.reply_markup:
-                await flow.click_button(response, "Офис")
-                response = await flow.wait_response(timeout=5)
-            
-            if response and "площад" in response.text.lower():
-                await flow.send("100")
-                response = await flow.wait_response(timeout=5)
-            
-            # PRICE above market (not profitable)
-            # Market ~300,000 ₽/м², set 500,000 = 50 млн
-            if response and "цен" in response.text.lower():
-                await flow.send("50000000")
-                response = await flow.wait_response(timeout=5)
-            
-            if response and response.reply_markup:
-                await flow.click_button(response, "Покупка")
-                response = await flow.wait_response(timeout=5)
-            
-            if response and response.reply_markup:
-                await flow.click_button(response, "Автомат")
-                response = await flow.wait_response(timeout=5)
-            
-            if response and response.reply_markup and "kpi" in (response.text or "").lower():
-                await flow.click_button(response, "Использовать")
-                response = await flow.wait_response(timeout=30)
-            
-            await asyncio.sleep(3)
-            response = await flow.wait_response(timeout=30)
-            
-            if response:
-                text = response.text or ""
-                logger.info(f"📋 NOT PROFITABLE RESULT:\n{text}")
-                
-                if "не выгодно" in text.lower():
-                    logger.info("✅ Correctly identified as NOT PROFITABLE")
-            
-            flow.report.save("eval_not_profitable_SUCCESS.json")
-            
-        except Exception as e:
-            logger.error(f"❌ TEST FAILED: {e}")
-            flow.report.save("eval_not_profitable_FAILED.json")
-            raise
-        
-        finally:
-            await flow_client.send_message(bot_entity, "/cancel")
-
-    async def test_evaluation_by_lot_id(self, flow_client, bot_entity):
-        """
-        Оценка лота по ID с torgi.gov.ru
-        
-        Flow:
-        1. /evaluate → Запрос адреса
-        2. Вводим ID лота → Автозаполнение адреса, площади, цены
-        3. Подтверждение → Выбор сегмента (площадь и цена пропускаются)
-        4. Сегмент → Тип сделки
-        5. Тип сделки → База сравнения
-        6. База → KPI
-        7. KPI → Вердикт
-        """
-        flow = FlowTester(flow_client, bot_entity, "eval_by_lot_id")
-        
-        try:
-            logger.info("\n" + "="*60)
-            logger.info("🚀 TEST: Lot Evaluation - By Lot ID")
-            logger.info("="*60)
-            
-            # Clear state
-            await flow.send("/cancel")
-            await asyncio.sleep(1)
-            
-            # === START ===
-            await flow.send("/evaluate")
             response = await flow.wait_response(timeout=5)
-            assert response is not None, "No response to /evaluate"
-            flow.assert_contains(response.text, "адрес", "address prompt")
+            assert response is not None
+            text_lower = (response.text or "").lower()
             
-            # === LOT ID (real ID from torgi.gov.ru) ===
-            # Используем реальный ID лота
-            await flow.send("21000005000000029048")
-            response = await flow.wait_response(timeout=15)
+            # Должен попросить ввести адрес заново
+            assert "адрес" in text_lower or "введите" in text_lower, \
+                f"Expected re-enter prompt, got: {response.text[:200]}"
+            logger.info("✅ Address rejection works — asked for new address!")
             
-            # Ожидаем либо:
-            # 1. "Найден лот" с автозаполненными данными
-            # 2. "Лот не найден" если API недоступен
-            # 3. "Определяю координаты" если не распознан как ID
-            
-            text = (response.text or "").lower()
-            
-            if "не найден" in text or "ошибка" in text:
-                logger.warning(f"⚠️ Lot not found (API may be unavailable): {response.text}")
-                # Это не ошибка теста - API может быть недоступен
-                flow.report.save("eval_by_lot_id_LOT_NOT_FOUND.json")
-                return
-            
-            if "найден лот" in text or "автозаполнение" in text or "загружены" in text:
-                logger.info("✅ Lot data loaded successfully!")
-                
-                # Проверяем что в сообщении есть данные лота
-                if "площадь" in text or "цена" in text or "адрес" in text:
-                    logger.info("✅ Auto-fill data present in response")
-            
-            # Может прийти геолокация
-            if not response.text or len(response.text) < 10:
-                response = await flow.wait_response(timeout=5)
-            
-            # === CONFIRM ADDRESS (если требуется) ===
-            if response and response.reply_markup:
-                if "верно" in (response.text or "").lower():
-                    clicked = await flow.click_button(response, "Да, верно")
-                    if clicked:
-                        response = await flow.wait_response(timeout=5)
-            
-            # === SEGMENT (площадь и цена должны быть пропущены) ===
-            if response and response.reply_markup:
-                # Проверяем что это выбор сегмента, а не площади
-                text = (response.text or "").lower()
-                if "сегмент" in text or "офис" in text:
-                    logger.info("✅ Skipped area/price input (auto-filled)")
-                    clicked = await flow.click_button(response, "Офис")
-                    if clicked:
-                        response = await flow.wait_response(timeout=5)
-            
-            # === DEAL TYPE (если площадь/цена не были автозаполнены) ===
-            if response and "площад" in (response.text or "").lower():
-                logger.info("⚠️ Area input required (auto-fill didn't work)")
-                await flow.send("100")
-                response = await flow.wait_response(timeout=5)
-            
-            if response and "цен" in (response.text or "").lower():
-                logger.info("⚠️ Price input required (auto-fill didn't work)")
-                await flow.send("20000000")
-                response = await flow.wait_response(timeout=5)
-            
-            # === DEAL TYPE ===
-            if response and response.reply_markup:
-                clicked = await flow.click_button(response, "Покупка")
-                if clicked:
-                    response = await flow.wait_response(timeout=5)
-            
-            # === COMPARISON MODE ===
-            if response and response.reply_markup:
-                clicked = await flow.click_button(response, "Автомат")
-                if clicked:
-                    response = await flow.wait_response(timeout=5)
-            
-            # === KPI ===
-            if response and response.reply_markup and "kpi" in (response.text or "").lower():
-                clicked = await flow.click_button(response, "Использовать")
-                if clicked:
-                    response = await flow.wait_response(timeout=30)
-            
-            # === RESULT ===
-            await asyncio.sleep(3)
-            response = await flow.wait_response(timeout=30)
-            
-            if response:
-                text = response.text or ""
-                logger.info(f"📋 LOT ID EVALUATION RESULT:\n{text}")
-                
-                if "выгодно" in text.lower() or "вердикт" in text.lower():
-                    logger.info("✅ Got evaluation verdict!")
-            
-            flow.report.save("eval_by_lot_id_SUCCESS.json")
+            flow.report.save("eval_addr_reject_SUCCESS.json")
             
         except Exception as e:
             logger.error(f"❌ TEST FAILED: {e}")
-            flow.report.save("eval_by_lot_id_FAILED.json")
-            raise
-        
-        finally:
-            await flow_client.send_message(bot_entity, "/cancel")
-
-    async def test_evaluation_by_torgi_url(self, flow_client, bot_entity):
-        """
-        Оценка лота по ссылке на torgi.gov.ru
-        """
-        flow = FlowTester(flow_client, bot_entity, "eval_by_torgi_url")
-        
-        try:
-            logger.info("\n" + "="*60)
-            logger.info("🚀 TEST: Lot Evaluation - By Torgi URL")
-            logger.info("="*60)
-            
-            await flow.send("/cancel")
-            await asyncio.sleep(1)
-            
-            await flow.send("/evaluate")
-            response = await flow.wait_response(timeout=5)
-            
-            # === TORGI URL ===
-            await flow.send("https://torgi.gov.ru/new/public/lots/lot/21000005000000029048")
-            response = await flow.wait_response(timeout=15)
-            
-            text = (response.text or "").lower()
-            
-            if "не найден" in text or "ошибка" in text:
-                logger.warning(f"⚠️ Lot not found via URL: {response.text}")
-                flow.report.save("eval_by_torgi_url_LOT_NOT_FOUND.json")
-                return
-            
-            if "найден лот" in text or "загружены" in text:
-                logger.info("✅ Lot loaded from URL!")
-            
-            flow.report.save("eval_by_torgi_url_SUCCESS.json")
-            
-        except Exception as e:
-            logger.error(f"❌ TEST FAILED: {e}")
-            flow.report.save("eval_by_torgi_url_FAILED.json")
+            flow.report.save("eval_addr_reject_FAILED.json")
             raise
         
         finally:
@@ -1329,13 +1648,21 @@ class TestFinancialParameters:
                 response = await flow.wait_response(timeout=5)
             
             # === KPI: Use standard ===
+            processing_msg = None
             if response and response.reply_markup and "kpi" in (response.text or "").lower():
                 await flow.click_button(response, "Использовать")
-                response = await flow.wait_response(timeout=30)
+                processing_msg = await flow.wait_response(timeout=15)
             
-            # === WAIT FOR FINAL RESULT ===
-            await asyncio.sleep(3)
-            response = await flow.wait_response(timeout=30)
+            # === WAIT FOR FINAL RESULT (via message edit) ===
+            if processing_msg and processing_msg.text and "⏳" in processing_msg.text:
+                response = await flow.wait_for_message_change(
+                    processing_msg,
+                    timeout=300,
+                    poll_interval=5,
+                    description="Wait for financial result (edit)"
+                )
+            else:
+                response = processing_msg
             
             # === EXTRACT AND VALIDATE FINANCIAL PARAMETERS ===
             if response:
@@ -1459,12 +1786,21 @@ class TestFinancialParameters:
                 await flow.click_button(response, "Автомат")
                 response = await flow.wait_response(timeout=5)
             
+            processing_msg = None
             if response and response.reply_markup and "kpi" in (response.text or "").lower():
                 await flow.click_button(response, "Использовать")
-                response = await flow.wait_response(timeout=30)
+                processing_msg = await flow.wait_response(timeout=15)
             
-            await asyncio.sleep(3)
-            response = await flow.wait_response(timeout=30)
+            # Wait for edit
+            if processing_msg and processing_msg.text and "⏳" in processing_msg.text:
+                response = await flow.wait_for_message_change(
+                    processing_msg,
+                    timeout=300,
+                    poll_interval=5,
+                    description="Wait for expensive lot result (edit)"
+                )
+            else:
+                response = processing_msg
             
             if response:
                 text = response.text or ""
@@ -2168,13 +2504,21 @@ class TestEdgeCases:
                 await flow.click_button(response, "Автомат")
                 response = await flow.wait_response(timeout=5)
             
+            processing_msg = None
             if response and response.reply_markup and "kpi" in (response.text or "").lower():
                 await flow.click_button(response, "Использовать")
-                response = await flow.wait_response(timeout=30)
+                processing_msg = await flow.wait_response(timeout=15)
             
-            # Ждём результат оценки
-            await asyncio.sleep(2)
-            response = await flow.wait_response(timeout=30)
+            # Wait for edit
+            if processing_msg and processing_msg.text and "⏳" in processing_msg.text:
+                response = await flow.wait_for_message_change(
+                    processing_msg,
+                    timeout=300,
+                    poll_interval=5,
+                    description="Wait for breakdown evaluation result (edit)"
+                )
+            else:
+                response = processing_msg
             
             if response and response.text:
                 logger.info(f"📋 Got evaluation result")

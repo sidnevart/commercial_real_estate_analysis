@@ -1,71 +1,71 @@
 {
   "test_name": "fin_profitable",
-  "started_at": "2026-02-03T17:10:19.201875",
-  "finished_at": "2026-02-03T17:10:44.169842",
+  "started_at": "2026-03-04T19:52:46.908452",
+  "finished_at": "2026-03-04T19:53:12.022800",
   "success": true,
   "steps": [
     {
       "step_num": 1,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:10:19.338507",
+      "timestamp": "2026-03-04T19:52:47.018646",
       "description": "Send: /cancel",
       "data": {
         "text": "/cancel",
-        "message_id": 1549881
+        "message_id": 1577776
       },
       "success": true,
       "error": null,
-      "duration_ms": 135
+      "duration_ms": 109
     },
     {
       "step_num": 2,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:10:20.446066",
+      "timestamp": "2026-03-04T19:52:48.161143",
       "description": "Send: /evaluate",
       "data": {
         "text": "/evaluate",
-        "message_id": 1549882
+        "message_id": 1577777
       },
       "success": true,
       "error": null,
-      "duration_ms": 106
+      "duration_ms": 141
     },
     {
       "step_num": 3,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:10:22.208128",
+      "timestamp": "2026-03-04T19:52:50.018100",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549883,
-        "text": "🎯 **Оценка лота**\n\nВведите данные объекта для оценки:\n\n• Адрес объекта, или\n• Ссылку на CIAN, или\n• ID лота с torgi.gov.ru\n\n**Примеры:**\n• Москва, Ленинский пр-т 42\n• https://cian.ru/sale/commercial/123456\n\nДля отмены введите /cancel",
+        "message_id": 1577778,
+        "text": "🎯 **Оценка лота**\n\nВведите данные объекта для оценки:\n\n• Адрес объекта, или\n• Ссылку на CIAN, или\n• ID лота с torgi.gov.ru\n\n**Примеры:**\n• Москва, Ленинский пр-т 42\n• 21000005000000029048\n• https://torgi.gov.ru/new/public/lots/lot/...\n\nДля отмены введите /cancel",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 1761
+      "duration_ms": 1855
     },
     {
       "step_num": 4,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:10:22.308328",
+      "timestamp": "2026-03-04T19:52:50.292126",
       "description": "Send: Москва, Тверская 12",
       "data": {
         "text": "Москва, Тверская 12",
-        "message_id": 1549884
+        "message_id": 1577779
       },
       "success": true,
       "error": null,
-      "duration_ms": 100
+      "duration_ms": 273
     },
     {
       "step_num": 5,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:10:24.445246",
+      "timestamp": "2026-03-04T19:52:52.402976",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549887,
-        "text": "📍 **Найден адрес:**\nРоссия, Москва, Тверская улица, 12с17\n\nЭто верный адрес?",
+        "message_id": 1577782,
+        "text": "📍 **Найден адрес:**\nТверская, 12, Козицкий переулок, 50, Тверской район, Москва, Центральный федеральный округ, 125009, Россия\n\n⚠️ Яндекс-геокодер недоступен (лимит исчерпан). Используется OSM — точность может быть ниже.\n\nЭто верный адрес?",
         "has_buttons": true,
         "has_location": false,
         "buttons": [
@@ -81,12 +81,12 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 2136
+      "duration_ms": 2110
     },
     {
       "step_num": 6,
       "step_type": "click_button",
-      "timestamp": "2026-02-03T17:10:24.706986",
+      "timestamp": "2026-03-04T19:52:52.667358",
       "description": "Click button: Да, верно",
       "data": {
         "button_text": "✅ Да, верно",
@@ -94,15 +94,15 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 261
+      "duration_ms": 263
     },
     {
       "step_num": 7,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:10:26.469983",
+      "timestamp": "2026-03-04T19:52:54.510259",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549887,
+        "message_id": 1577782,
         "text": "✅ Адрес подтверждён!\n\n🏢 **Выберите сегмент недвижимости:**",
         "has_buttons": true,
         "has_location": false,
@@ -143,12 +143,12 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 1762
+      "duration_ms": 1842
     },
     {
       "step_num": 8,
       "step_type": "click_button",
-      "timestamp": "2026-02-03T17:10:26.668227",
+      "timestamp": "2026-03-04T19:52:54.730173",
       "description": "Click button: Офис",
       "data": {
         "button_text": "🏢 Офис",
@@ -156,71 +156,71 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 197
+      "duration_ms": 219
     },
     {
       "step_num": 9,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:10:28.453574",
+      "timestamp": "2026-03-04T19:52:56.510437",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549887,
+        "message_id": 1577782,
         "text": "✅ Сегмент: **Офис**\n\n📐 **Введите площадь объекта в м²:**\n\nПримеры: 150, 500.5, 1200",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 1784
+      "duration_ms": 1780
     },
     {
       "step_num": 10,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:10:28.613836",
+      "timestamp": "2026-03-04T19:52:56.632068",
       "description": "Send: 100",
       "data": {
         "text": "100",
-        "message_id": 1549888
+        "message_id": 1577783
       },
       "success": true,
       "error": null,
-      "duration_ms": 160
+      "duration_ms": 121
     },
     {
       "step_num": 11,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:10:30.589164",
+      "timestamp": "2026-03-04T19:52:58.403829",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549889,
+        "message_id": 1577784,
         "text": "✅ Площадь: **100 м²**\n\n💵 **Введите цену объекта в рублях:**\n\nПримеры: 15000000, 25 500 000, 8.5 млн",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 1974
+      "duration_ms": 1771
     },
     {
       "step_num": 12,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:10:30.895918",
+      "timestamp": "2026-03-04T19:52:58.515520",
       "description": "Send: 20000000",
       "data": {
         "text": "20000000",
-        "message_id": 1549890
+        "message_id": 1577785
       },
       "success": true,
       "error": null,
-      "duration_ms": 306
+      "duration_ms": 111
     },
     {
       "step_num": 13,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:10:32.659176",
+      "timestamp": "2026-03-04T19:53:00.298249",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549891,
+        "message_id": 1577786,
         "text": "✅ Цена: **20,000,000 ₽**\n\n💼 **Выберите тип сделки:**",
         "has_buttons": true,
         "has_location": false,
@@ -245,12 +245,12 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 1761
+      "duration_ms": 1782
     },
     {
       "step_num": 14,
       "step_type": "click_button",
-      "timestamp": "2026-02-03T17:10:32.861413",
+      "timestamp": "2026-03-04T19:53:00.538658",
       "description": "Click button: Покупка",
       "data": {
         "button_text": "💰 Покупка",
@@ -258,15 +258,15 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 201
+      "duration_ms": 239
     },
     {
       "step_num": 15,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:10:34.701726",
+      "timestamp": "2026-03-04T19:53:02.312065",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549891,
+        "message_id": 1577786,
         "text": "✅ Тип сделки: **Покупка**\n\n📊 **Выберите базу для сравнения:**\n\n🤖 **Автоматическая** — система подберёт аналоги\n⚙️ **Кастомная** — настроить параметры вручную",
         "has_buttons": true,
         "has_location": false,
@@ -291,12 +291,12 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 1838
+      "duration_ms": 1772
     },
     {
       "step_num": 16,
       "step_type": "click_button",
-      "timestamp": "2026-02-03T17:10:34.903613",
+      "timestamp": "2026-03-04T19:53:02.496121",
       "description": "Click button: Автомат",
       "data": {
         "button_text": "🤖 Автоматическая",
@@ -304,21 +304,21 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 201
+      "duration_ms": 183
     },
     {
       "step_num": 17,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:10:36.720784",
+      "timestamp": "2026-03-04T19:53:04.287109",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549891,
-        "text": "📈 **Пороговые значения KPI:**\n\n• Мин. доходность: 10%\n• Мин. капитализация: 10.0%\n• Макс. срок окупаемости: 15.0 лет\n\nИспользовать эти значения или изменить?",
+        "message_id": 1577786,
+        "text": "📈 **Пороговые значения KPI:**\n\n• Мин. доходность: 15.0%\n• Мин. капитализация: 8.0%\n• Макс. срок окупаемости: 15.0 лет\n\nИспользовать эти значения или изменить?",
         "has_buttons": true,
         "has_location": false,
         "buttons": [
           {
-            "text": "✅ Использовать (доход. 10%, капит. 10.0%)",
+            "text": "✅ Использовать (доход. 15.0%, капит. 8.0%)",
             "data": "eval_kpi_default"
           },
           {
@@ -337,58 +337,44 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 1816
+      "duration_ms": 1790
     },
     {
       "step_num": 18,
       "step_type": "click_button",
-      "timestamp": "2026-02-03T17:10:36.944194",
+      "timestamp": "2026-03-04T19:53:04.780265",
       "description": "Click button: Использовать",
       "data": {
-        "button_text": "✅ Использовать (доход. 10%, капит. 10.0%)",
+        "button_text": "✅ Использовать (доход. 15.0%, капит. 8.0%)",
         "callback_data": "eval_kpi_default"
       },
       "success": true,
       "error": null,
-      "duration_ms": 222
+      "duration_ms": 492
     },
     {
       "step_num": 19,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:10:39.062999",
+      "timestamp": "2026-03-04T19:53:06.916944",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549891,
-        "text": "🎯 **ОЦЕНКА ЛОТА**\n\n📍 **Адрес:** Россия, Москва, Тверская улица, 12с17\n🏗️ **Сегмент:** Офис\n📐 **Площадь:** 100 м²\n💵 **Цена:** 20,000,000 ₽\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📊 **СРАВНЕНИЕ С РЫНКОМ**\n\n• Ваша цена за м²: 200,000 ₽\n• Рыночная цена за м²: 480,000 ₽\n• Отклонение от рынка: 📉 **-58.3%** (ниже рынка!)\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **ИНВЕСТИЦИОННЫЕ ПОКАЗАТЕЛИ**\n\n• ГАП (годовой): 3,662,858 ₽\n• Доходность: ✅ **18.3%**\n• Срок окупаемости: ✅ 5.5 лет\n• Капитализация: ✅ 28,000,000 ₽ (**140.0%**)\n\n━━━━━━━━━━",
-        "has_buttons": true,
-        "has_location": false,
-        "buttons": [
-          {
-            "text": "📊 Показать расчёты",
-            "data": "eval_show_breakdown"
-          },
-          {
-            "text": "🔄 Новая оценка",
-            "data": "eval_new"
-          },
-          {
-            "text": "📈 Анализ рынка",
-            "data": "market_new"
-          }
-        ]
+        "message_id": 1577786,
+        "text": "⏳ **Оцениваю объект...**\n\n📍 Тверская, 12, Козицкий переулок, 50, Тверской район, Москва, Центральный федеральный округ, 125009, Россия\n🏢 Офис\n📐 100 м²\n💵 20,000,000 ₽",
+        "has_buttons": false,
+        "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 2117
+      "duration_ms": 2135
     },
     {
       "step_num": 20,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:10:44.166813",
+      "timestamp": "2026-03-04T19:53:12.020175",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549891,
-        "text": "🎯 **ОЦЕНКА ЛОТА**\n\n📍 **Адрес:** Россия, Москва, Тверская улица, 12с17\n🏗️ **Сегмент:** Офис\n📐 **Площадь:** 100 м²\n💵 **Цена:** 20,000,000 ₽\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📊 **СРАВНЕНИЕ С РЫНКОМ**\n\n• Ваша цена за м²: 200,000 ₽\n• Рыночная цена за м²: 480,000 ₽\n• Отклонение от рынка: 📉 **-58.3%** (ниже рынка!)\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **ИНВЕСТИЦИОННЫЕ ПОКАЗАТЕЛИ**\n\n• ГАП (годовой): 3,662,858 ₽\n• Доходность: ✅ **18.3%**\n• Срок окупаемости: ✅ 5.5 лет\n• Капитализация: ✅ 28,000,000 ₽ (**140.0%**)\n\n━━━━━━━━━━",
+        "message_id": 1577786,
+        "text": "🎯 **ОЦЕНКА ЛОТА**\n\n📍 **Адрес:** Тверская, 12, Козицкий переулок, 50, Тверской район, Москва, Центральный федеральный округ, 125009, Россия\n🏗️ **Сегмент:** Офис\n📐 **Площадь:** 100 м²\n💵 **Цена:** 20,000,000 ₽\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📊 **СРАВНЕНИЕ С РЫНКОМ**\n\n• Ваша цена за м²: 200,000 ₽\n• Рыночная цена за м²: 212,000 ₽\n• Отклонение от рынка: 📉 **-5.7%** (ниже рынка!)\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **ИНВЕСТИЦИОННЫЕ ПОКАЗАТЕЛИ**\n\n• ГАП (годовой): 3,399,886 ₽\n• Доходность: ✅ **17.0%**\n• Срок окупаемости",
         "has_buttons": true,
         "has_location": false,
         "buttons": [
@@ -408,7 +394,7 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 2101
+      "duration_ms": 2100
     }
   ],
   "errors": [],

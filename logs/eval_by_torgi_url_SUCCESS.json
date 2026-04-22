@@ -1,0 +1,84 @@
+{
+  "test_name": "eval_by_torgi_url",
+  "started_at": "2026-03-05T12:04:09.090866",
+  "finished_at": "2026-03-05T12:04:14.435534",
+  "success": true,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-03-05T12:04:09.197049",
+      "description": "Send: /cancel",
+      "data": {
+        "text": "/cancel",
+        "message_id": 1578282
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 105
+    },
+    {
+      "step_num": 2,
+      "step_type": "send_message",
+      "timestamp": "2026-03-05T12:04:10.350285",
+      "description": "Send: /evaluate",
+      "data": {
+        "text": "/evaluate",
+        "message_id": 1578283
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 152
+    },
+    {
+      "step_num": 3,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-05T12:04:12.122976",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1578284,
+        "text": "🎯 **Оценка лота**\n\nВведите данные объекта для оценки:\n\n• Адрес объекта, или\n• Ссылку на CIAN, или\n• ID лота с torgi.gov.ru\n\n**Примеры:**\n• Москва, Ленинский пр-т 42\n• 21000005000000029048\n• https://torgi.gov.ru/new/public/lots/lot/...\n\nДля отмены введите /cancel",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1772
+    },
+    {
+      "step_num": 4,
+      "step_type": "send_message",
+      "timestamp": "2026-03-05T12:04:12.264327",
+      "description": "Send: https://torgi.gov.ru/new/public/lots/lot/210000050",
+      "data": {
+        "text": "https://torgi.gov.ru/new/public/lots/lot/21000005000000029048",
+        "message_id": 1578285
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 141
+    },
+    {
+      "step_num": 5,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-05T12:04:14.435487",
+      "description": "Wait for bot response",
+      "data": {
+        "message_id": 1578286,
+        "text": "🔍 Загружаю данные лота с torgi.gov.ru...",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2170
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total_steps": 5,
+    "successful_steps": 5,
+    "failed_steps": 0,
+    "total_errors": 0
+  }
+}

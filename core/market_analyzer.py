@@ -9,8 +9,9 @@
 """
 
 import logging
+import math
 from dataclasses import dataclass, field
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Tuple
 from statistics import median, mean
 from enum import Enum
 
@@ -29,19 +30,47 @@ class Segment(Enum):
     INDUSTRIAL = "Производство"
     LAND = "Земля"
     OTHER = "Другое"
+
+    @property
+    def key(self) -> str:
+        mapping = {
+            Segment.OFFICE: "office",
+            Segment.RETAIL: "retail",
+            Segment.BUILDING: "building",
+            Segment.WAREHOUSE: "warehouse",
+            Segment.INDUSTRIAL: "industrial",
+            Segment.LAND: "land",
+            Segment.OTHER: "other",
+        }
+        return mapping[self]
+
+    @classmethod
+    def from_key(cls, value: str) -> "Segment":
+        mapping = {
+            "office": cls.OFFICE,
+            "retail": cls.RETAIL,
+            "building": cls.BUILDING,
+            "warehouse": cls.WAREHOUSE,
+            "industrial": cls.INDUSTRIAL,
+            "land": cls.LAND,
+            "other": cls.OTHER,
+        }
+        return mapping.get((value or "").strip().lower(), cls.OTHER)
     
     @classmethod
     def from_string(cls, value: str) -> "Segment":
         """Получить сегмент по строковому значению"""
         value_lower = value.lower().strip()
         mapping = {
-            'офис': cls.OFFICE,
             'office': cls.OFFICE,
+            'офис': cls.OFFICE,
             'стрит-ритейл': cls.RETAIL,
             'ритейл': cls.RETAIL,
             'retail': cls.RETAIL,
             'торговля': cls.RETAIL,
+            'street retail': cls.RETAIL,
             'осз': cls.BUILDING,
+            'осз / здание': cls.BUILDING,
             'здание': cls.BUILDING,
             'building': cls.BUILDING,
             'склад': cls.WAREHOUSE,
@@ -80,7 +109,9 @@ class MarketAnalysisInput:
     area: float  # м²
     deal_type: DealType
     district: str = ""
+    city: str = ""          # Город из геокодера (moscow, москва, etc.)
     radius_km: float = 5.0  # Радиус поиска аналогов
+    required_offer_types: Tuple[str, ...] = ("sale", "rent")
 
 
 @dataclass
@@ -109,6 +140,8 @@ class MarketAnalysisResult:
     analogs_count: int = 0
     analogs: List[Offer] = field(default_factory=list)
     all_analogs: List[Offer] = field(default_factory=list)  # Все аналоги (sale + rent) для расчёта доходности
+    raw_analogs_count: int = 0
+    outliers_filtered_count: int = 0
     
     # Ошибка
     error_message: str = ""
@@ -138,6 +171,105 @@ class MarketAnalyzer:
     
     def __init__(self):
         self.default_radius_km = CONFIG.get('area_search_radius', 5)
+
+    def _analog_price_per_sqm(
+        self,
+        input_data: MarketAnalysisInput,
+        analog: Offer,
+    ) -> float:
+        area = float(getattr(analog, "area", 0.0) or 0.0)
+        price = float(getattr(analog, "price", 0.0) or 0.0)
+        if area <= 0 or price <= 0:
+            return 0.0
+
+        if input_data.deal_type == DealType.RENT:
+            return (price * 12.0) / area
+        return price / area
+
+    @staticmethod
+    def _percentile(sorted_values: List[float], percentile_value: float) -> float:
+        if not sorted_values:
+            return 0.0
+        if len(sorted_values) == 1:
+            return sorted_values[0]
+
+        position = (len(sorted_values) - 1) * percentile_value
+        lower_index = math.floor(position)
+        upper_index = math.ceil(position)
+
+        if lower_index == upper_index:
+            return sorted_values[lower_index]
+
+        lower_value = sorted_values[lower_index]
+        upper_value = sorted_values[upper_index]
+        fraction = position - lower_index
+        return lower_value + (upper_value - lower_value) * fraction
+
+    def _filter_price_outliers(
+        self,
+        input_data: MarketAnalysisInput,
+        analogs: List[Offer],
+    ) -> tuple[List[Offer], int]:
+        if not CONFIG.get("market_outlier_filter_enabled", True):
+            return analogs, 0
+
+        priced_analogs: List[tuple[Offer, float]] = []
+        for analog in analogs:
+            price_per_sqm = self._analog_price_per_sqm(input_data, analog)
+            if price_per_sqm > 0:
+                priced_analogs.append((analog, price_per_sqm))
+
+        min_analogs = int(CONFIG.get("market_outlier_min_analogs", 5) or 5)
+        if len(priced_analogs) < min_analogs:
+            return analogs, 0
+
+        values = sorted(price_per_sqm for _, price_per_sqm in priced_analogs)
+        median_value = median(values)
+        q1 = self._percentile(values, 0.25)
+        q3 = self._percentile(values, 0.75)
+        iqr = max(q3 - q1, 0.0)
+
+        iqr_multiplier = float(CONFIG.get("market_outlier_iqr_multiplier", 1.5) or 1.5)
+        low_ratio = float(CONFIG.get("market_outlier_low_ratio", 0.35) or 0.35)
+        high_ratio = float(CONFIG.get("market_outlier_high_ratio", 2.5) or 2.5)
+        min_keep = int(CONFIG.get("market_outlier_min_keep", 3) or 3)
+
+        lower_iqr = q1 - iqr_multiplier * iqr
+        upper_iqr = q3 + iqr_multiplier * iqr
+        lower_ratio_bound = median_value * low_ratio
+        upper_ratio_bound = median_value * high_ratio
+
+        lower_bound = max(lower_iqr, lower_ratio_bound)
+        upper_bound = min(upper_iqr, upper_ratio_bound)
+        if lower_bound >= upper_bound:
+            lower_bound = lower_ratio_bound
+            upper_bound = upper_ratio_bound
+
+        filtered_analogs = [
+            analog for analog, price_per_sqm in priced_analogs
+            if lower_bound <= price_per_sqm <= upper_bound
+        ]
+
+        filtered_out = len(priced_analogs) - len(filtered_analogs)
+        if filtered_out <= 0:
+            return analogs, 0
+
+        if len(filtered_analogs) < min_keep:
+            logger.info(
+                "⚠️ Outlier filter discarded %s analogs, but only %s remain; using original set",
+                filtered_out,
+                len(filtered_analogs),
+            )
+            return analogs, 0
+
+        logger.info(
+            "🧹 Market outlier filter: kept=%s/%s, bounds=%.0f..%.0f ₽/м²",
+            len(filtered_analogs),
+            len(priced_analogs),
+            lower_bound,
+            upper_bound,
+        )
+        return filtered_analogs, filtered_out
     
     async def analyze(self, input_data: MarketAnalysisInput) -> MarketAnalysisResult:
         """
@@ -149,6 +281,13 @@ class MarketAnalyzer:
         Returns:
             MarketAnalysisResult с рыночными показателями
         """
+        # Сбрасываем счётчик геокодирований на новый запрос
+        try:
+            from parser.google_sheets import reset_geocode_counter
+            reset_geocode_counter()
+        except Exception:
+            pass
+        
         logger.info(f"🔍 Анализ рынка: {input_data.normalized_address}, "
                    f"{input_data.segment.value}, {input_data.area} м², "
                    f"{input_data.deal_type.value}")
@@ -158,13 +297,23 @@ class MarketAnalyzer:
             analogs = await self._find_analogs(input_data)
             
             if not analogs:
+                if input_data.segment.key in {"other"}:
+                    error_message = (
+                        f"Для сегмента «{input_data.segment.value}» аналоговый поиск "
+                        "ещё не настроен."
+                    )
+                else:
+                    error_message = (
+                        "Не найдено аналогов: поиск идёт по району/улице, "
+                        "в пределах радиуса и с фильтром по площади."
+                    )
                 return MarketAnalysisResult(
                     success=False,
                     address=input_data.normalized_address,
                     segment=input_data.segment.value,
                     area=input_data.area,
                     deal_type=input_data.deal_type.value,
-                    error_message="Не найдено аналогов в заданной зоне"
+                    error_message=error_message,
                 )
             
             # 2. Фильтрация по типу сделки
@@ -174,9 +323,21 @@ class MarketAnalyzer:
                 filtered_analogs = [a for a in analogs if getattr(a, 'type', 'sale') == 'sale']
             
             if not filtered_analogs:
-                # Используем все аналоги если по типу ничего нет
-                filtered_analogs = analogs
-                logger.warning(f"Нет аналогов типа {input_data.deal_type.value}, используем все")
+                logger.warning(
+                    "Нет аналогов типа сделки %s после фильтрации, mixed-fallback отключён",
+                    input_data.deal_type.value,
+                )
+                return MarketAnalysisResult(
+                    success=False,
+                    address=input_data.normalized_address,
+                    segment=input_data.segment.value,
+                    area=input_data.area,
+                    deal_type=input_data.deal_type.value,
+                    error_message=(
+                        f"Не найдено аналогов типа сделки «{input_data.deal_type.value}». "
+                        "Смешивать продажу и аренду в расчёте нельзя."
+                    ),
+                )
             
             # 3. Расчёт показателей
             result = self._calculate_metrics(input_data, filtered_analogs)
@@ -203,34 +364,69 @@ class MarketAnalyzer:
             )
     
     async def _find_analogs(self, input_data: MarketAnalysisInput) -> List[Offer]:
-        """Поиск аналогов для заданных параметров"""
+        """Поиск аналогов: Tier-1 CSV → Tier-2 Live CIAN (если включён)"""
         try:
-            # Используем существующий сервис поиска аналогов
             from bot.analog_search import AnalogSearchService
-            
-            # Поиск по адресу
-            analogs = await AnalogSearchService.find_analogs_for_address(
-                input_data.normalized_address,
-                radius_km=input_data.radius_km
+            district, street, city = AnalogSearchService._resolve_search_location(
+                input_data.address,
+                district=input_data.district or "",
+                street="",
+                city=input_data.city or "",
             )
-            
-            # Дополнительная фильтрация по площади (±50%)
-            min_area = input_data.area * 0.5
-            max_area = input_data.area * 1.5
-            
-            filtered = [
-                a for a in analogs 
-                if min_area <= a.area <= max_area
-            ]
-            
-            # Если после фильтрации мало аналогов, возвращаем все
-            if len(filtered) < 3 and len(analogs) >= 3:
-                logger.info(f"Мало аналогов после фильтрации по площади ({len(filtered)}), "
-                           f"используем все {len(analogs)}")
-                return analogs
-            
-            return filtered if filtered else analogs
-            
+
+            lot_coords = (
+                (input_data.longitude, input_data.latitude)
+                if input_data.latitude and input_data.longitude
+                else None
+            )
+
+            # Для CSV-поиска (Tier-1) используем оригинальный адрес и извлечённые район/улицу.
+            # Для Live CIAN (Tier-2) нужен normalized_address — он содержит город, район, улицу
+            # в формате Яндекса, из которого парсер CianParserV2 умеет извлекать район.
+            search_address = input_data.normalized_address or input_data.address
+            logger.info(f"🔍 Поиск аналогов: район='{district}', город='{city}', улица='{street}', адрес='{search_address[:60]}'")
+
+            analogs = await AnalogSearchService.find_analogs_for_address(
+                address=search_address,
+                radius_km=input_data.radius_km,
+                district=district,
+                street=street,
+                city=city,
+                segment_key=input_data.segment.key,
+                area=input_data.area,
+                lot_coords=lot_coords,
+                required_offer_types=input_data.required_offer_types,
+            )
+
+            min_ratio = float(CONFIG.get("analogs_area_min_ratio", 0.5))
+            max_ratio = float(CONFIG.get("analogs_area_max_ratio", 1.5))
+            hard_max_ratio = float(CONFIG.get("analogs_area_hard_max_ratio", 2.0))
+
+            min_area = input_data.area * min_ratio
+            max_area = input_data.area * max_ratio
+            hard_min_area = input_data.area / hard_max_ratio if hard_max_ratio > 0 else 0
+            hard_max_area = input_data.area * hard_max_ratio
+
+            filtered = [a for a in analogs if min_area <= a.area <= max_area]
+            if filtered:
+                return filtered
+
+            # Если строгий диапазон пуст, берём ближайшие по площади в "жёстком" коридоре.
+            fallback = [a for a in analogs if hard_min_area <= a.area <= hard_max_area]
+            if fallback:
+                fallback.sort(key=lambda a: abs(a.area - input_data.area))
+                limited = fallback[:3]
+                lower_ratio = (1 / hard_max_ratio) if hard_max_ratio > 0 else 0.0
+                logger.info(
+                    "⚠️ Строгий фильтр площади пуст, используем %s ближайших аналогов "
+                    "в коридоре %.2fx..%.2fx",
+                    len(limited), lower_ratio, hard_max_ratio,
+                )
+                return limited
+
+            logger.warning("⛔ После фильтрации по площади аналоги отсутствуют")
+            return []
+
         except Exception as e:
             logger.error(f"Ошибка поиска аналогов: {e}")
             return []
@@ -241,21 +437,15 @@ class MarketAnalyzer:
         analogs: List[Offer]
     ) -> MarketAnalysisResult:
         """Расчёт рыночных метрик"""
-        
+        raw_analogs_count = len(analogs)
+        analogs, outliers_filtered_count = self._filter_price_outliers(input_data, analogs)
+
         # Цены за м²
         prices_per_sqm = []
         for analog in analogs:
-            if analog.area > 0:
-                # Для аренды - годовая ставка за м²
-                if input_data.deal_type == DealType.RENT:
-                    # Предполагаем что цена в Offer - месячная
-                    yearly_price = analog.price * 12 if analog.price < 100000 else analog.price
-                    price_per_sqm = yearly_price / analog.area
-                else:
-                    price_per_sqm = analog.price / analog.area
-                
-                if price_per_sqm > 0:
-                    prices_per_sqm.append(price_per_sqm)
+            price_per_sqm = self._analog_price_per_sqm(input_data, analog)
+            if price_per_sqm > 0:
+                prices_per_sqm.append(price_per_sqm)
         
         if not prices_per_sqm:
             return MarketAnalysisResult(
@@ -297,7 +487,9 @@ class MarketAnalyzer:
             gap_yearly=gap_yearly,
             gap_monthly=gap_monthly,
             analogs_count=len(analogs),
-            analogs=analogs[:10],  # Топ-10 аналогов
+            analogs=analogs,  # Все аналоги
+            raw_analogs_count=raw_analogs_count,
+            outliers_filtered_count=outliers_filtered_count,
         )
     
     def _generate_comment(
@@ -330,8 +522,15 @@ class MarketAnalyzer:
             analogs_comment = "Средняя выборка, оценка приблизительная."
         else:
             analogs_comment = "Мало аналогов, оценка ориентировочная."
-        
-        return f"{spread_comment} {analogs_comment}"
+
+        outlier_comment = ""
+        if result.outliers_filtered_count > 0:
+            outlier_comment = (
+                f" Из расчёта исключено {result.outliers_filtered_count} "
+                "ценовых выбросов."
+            )
+
+        return f"{spread_comment} {analogs_comment}{outlier_comment}"
 
 
 # Глобальный экземпляр

@@ -16,11 +16,46 @@ DEFAULT_CONFIG = {
     "gpt_analysis_enabled": True,
     "advantage_price_threshold": -30,
     "market_yield_threshold": 10,
+    "live_search_timeout_sec": 420,
+    "live_search_cache_hours": 6,
+    "live_timeout_cache_wait_sec": 120,
+    "live_timeout_cache_poll_sec": 3,
+    "live_search_max_offers": 50,
+    "live_search_max_pages": 5,
+    "live_search_min_csv_threshold": 3,
+    "live_search_page1_links_enough": 20,
+    "live_search_mo_fallback_page1_only": True,
+    "cian_page_load_timeout_sec": 45,
+    "cian_search_links_wait_sec": 30,
+    "cian_search_links_sparse_wait_sec": 18,
+    "max_offers_to_geocode": 50,
+    "radius_drop_unknown_distance": True,
+    "strict_mo_locality_filter": True,
+    "analog_dedupe_area_tolerance_m2": 1.0,
+    "analog_dedupe_price_tolerance_ratio": 0.03,
+    "analog_regression_registry_path": "data/analog_regressions.jsonl",
+    "mo_sparse_radius_fallback_enabled": True,
+    "mo_sparse_radius_fallback_km": 20.0,
+    "mo_sparse_radius_fallback_limit": 3,
+    "analogs_area_min_ratio": 0.5,
+    "analogs_area_max_ratio": 1.5,
+    "analogs_area_hard_max_ratio": 2.0,
+    "analogs_area_fallback_limit": 3,
     # ВАЖНО: не храним реальные токены в коде/репозитории
     # Значение будет подхватываться из переменных окружения или config.yaml
     "telegram_bot_token": None,
     "telegram_notifications_enabled": True,
     "market_deviation_threshold": -15,
+    "market_outlier_filter_enabled": True,
+    "market_outlier_min_analogs": 5,
+    "market_outlier_min_keep": 3,
+    "market_outlier_low_ratio": 0.35,
+    "market_outlier_high_ratio": 2.5,
+    "market_outlier_iqr_multiplier": 1.5,
+    "analog_search_live_only": False,
+    "final_offer_validation_enabled": True,
+    "final_offer_validation_max_checks": 12,
+    "analog_source_debug_enabled": False,
     "min_capitalization_threshold": 500000,
     "yandex_geocoder_api_key": None,
     "gpt_prompt_template": """
@@ -111,6 +146,24 @@ def load_config() -> Dict[str, Any]:
     gpt_tunnel_key = os.getenv("GPT_TUNNEL_API_KEY")
     if gpt_tunnel_key:
         config["gpt_tunnel_api_key"] = gpt_tunnel_key
+
+    analog_source_debug = os.getenv("ANALOG_SOURCE_DEBUG_ENABLED")
+    if analog_source_debug is not None:
+        config["analog_source_debug_enabled"] = analog_source_debug.strip().lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
+
+    analog_live_only = os.getenv("ANALOG_SEARCH_LIVE_ONLY")
+    if analog_live_only is not None:
+        config["analog_search_live_only"] = analog_live_only.strip().lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
 
     return config
 

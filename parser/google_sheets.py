@@ -1,7 +1,10 @@
 from __future__ import annotations
 import logging
+import json
 from datetime import datetime  # ДОБАВЛЕНО: импорт datetime
-from typing import Any, List, Dict, Optional
+from pathlib import Path
+from typing import Any, List, Dict, Optional, Tuple
+import re
 from googleapiclient.discovery import build
 from google.oauth2 import service_account
 from core.models import Lot, Offer
@@ -11,7 +14,285 @@ from parser.gpt_classifier import get_size_category
 # В начале файла parser/google_sheets.py добавляем:
 from uuid import UUID
 
+# Персистентный кэш координат (файл + память)
+_COORDS_CACHE_FILE = Path(__file__).parent.parent / "bot_data" / "geocode_cache.json"
+_offer_coords_cache: Dict[str, Optional[Tuple[float, float]]] = {}
+
+# Лимит геокодирований на один запрос пользователя
+_GEOCODE_LIMIT_PER_REQUEST = 100
+_geocode_request_counter: int = 0
+
 logger = logging.getLogger(__name__)
+LEGACY_CSV_DEFAULT_SEGMENT_KEY = "office"
+
+
+_BROAD_CITY_FALLBACK_BLOCKLIST = {
+    "москва",
+    "санкт-петербург",
+    "спб",
+    "московская область",
+    "московская_область",
+}
+
+
+def _normalize_segment_key(value: str) -> str:
+    aliases = {
+        "офис": "office",
+        "office": "office",
+        "стрит-ритейл": "retail",
+        "ритейл": "retail",
+        "retail": "retail",
+        "торговля": "retail",
+        "street retail": "retail",
+        "осз": "building",
+        "осз / здание": "building",
+        "здание": "building",
+        "building": "building",
+        "склад": "warehouse",
+        "warehouse": "warehouse",
+        "производство": "industrial",
+        "industrial": "industrial",
+        "земля": "land",
+        "land": "land",
+        "другое": "other",
+        "other": "other",
+    }
+    normalized = (value or "").strip().lower()
+    return aliases.get(normalized, normalized)
+
+
+def _segment_matches_offer(requested_segment_key: str, offer_segment_key: str) -> bool:
+    requested = _normalize_segment_key(requested_segment_key or "")
+    offer_segment = _normalize_segment_key(offer_segment_key or "")
+    if not offer_segment:
+        return requested == LEGACY_CSV_DEFAULT_SEGMENT_KEY
+    return requested == offer_segment
+
+
+def _normalize_locality_name(value: str) -> str:
+    normalized = (value or "").strip().lower().replace("ё", "е")
+    normalized = re.sub(r"\b(г|город)\.\s*", "", normalized)
+    normalized = re.sub(r"\bгородской округ\s+", "", normalized)
+    normalized = re.sub(r"\bмуниципальный округ\s+", "", normalized)
+    normalized = re.sub(r"\bрайон\b", "", normalized)
+    normalized = re.sub(r"\s+", " ", normalized)
+    return normalized.strip(" ,.-")
+
+
+def _should_use_municipality_fallback(address: str, city: str) -> bool:
+    address_lower = (address or "").lower()
+    city_norm = _normalize_locality_name(city)
+    if not city_norm or city_norm in _BROAD_CITY_FALLBACK_BLOCKLIST:
+        return False
+    return any(marker in address_lower for marker in ("московская область", "московская обл", "м.о."))
+
+
+def _row_matches_municipality(row_address: str, row_district: str, city: str) -> bool:
+    city_norm = _normalize_locality_name(city)
+    if not city_norm:
+        return False
+
+    haystacks = [
+        _normalize_locality_name(row_district),
+        _normalize_locality_name(row_address),
+    ]
+    pattern = rf"(^|[\s,.-]){re.escape(city_norm)}($|[\s,.-])"
+    for haystack in haystacks:
+        if not haystack:
+            continue
+        if haystack == city_norm:
+            return True
+        if city_norm in haystack.split():
+            return True
+        if re.search(pattern, haystack):
+            return True
+    return False
+
+
+def _parse_localized_float(value: str) -> float:
+    raw = re.sub(r"[^\d,.\-]", "", str(value or ""))
+    if not raw:
+        return 0.0
+
+    if "," in raw and "." in raw:
+        if raw.rfind(".") > raw.rfind(","):
+            normalized = raw.replace(",", "")
+        else:
+            normalized = raw.replace(".", "").replace(",", ".")
+        return float(normalized)
+
+    if "," in raw:
+        if raw.count(",") > 1:
+            return float(raw.replace(",", ""))
+        head, tail = raw.split(",", 1)
+        if tail.isdigit() and len(tail) == 3 and head.replace("-", "").isdigit():
+            return float((head + tail) or "0")
+        return float(raw.replace(",", "."))
+
+    if "." in raw and raw.count(".") > 1:
+        parts = raw.split(".")
+        if all(part.isdigit() for part in parts if part):
+            return float("".join(parts))
+
+    return float(raw)
+
+
+def reset_geocode_counter():
+    """Сбросить счётчик геокодирований. Вызывать в начале каждого /market, /evaluate, /analogs"""
+    global _geocode_request_counter
+    _geocode_request_counter = 0
+    logger.debug("🔄 Счётчик геокодирований сброшен")
+
+
+def get_geocode_counter() -> int:
+    """Получить текущее значение счётчика"""
+    return _geocode_request_counter
+
+
+def _load_coords_cache():
+    """Загружает кэш координат из файла при старте"""
+    global _offer_coords_cache
+    try:
+        if _COORDS_CACHE_FILE.exists():
+            with open(_COORDS_CACHE_FILE, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+                _offer_coords_cache = {k: tuple(v) if v else None for k, v in data.items()}
+                logger.info(f"📂 Загружено {len(_offer_coords_cache)} адресов из кэша координат")
+    except Exception as e:
+        logger.warning(f"Не удалось загрузить кэш координат: {e}")
+
+
+def _save_coords_cache():
+    """Сохраняет кэш координат в файл"""
+    try:
+        _COORDS_CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with open(_COORDS_CACHE_FILE, 'w', encoding='utf-8') as f:
+            # Конвертируем tuple в list для JSON
+            data = {k: list(v) if v else None for k, v in _offer_coords_cache.items()}
+            json.dump(data, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        logger.warning(f"Не удалось сохранить кэш координат: {e}")
+
+
+# Загружаем кэш при импорте модуля
+_load_coords_cache()
+
+
+def _geocode_address(address: str, save_cache: bool = True) -> Optional[Tuple[float, float]]:
+    """
+    Геокодирование адреса с кешированием, OSM fallback и лимитом.
+    Возвращает (lon, lat) или None если геокодирование неудачно или лимит исчерпан.
+    
+    Args:
+        save_cache: Сохранять кэш в файл после нового геокодирования
+    """
+    global _geocode_request_counter
+    
+    if not address or not address.strip():
+        return None
+    
+    cache_key = address.strip().lower()
+    
+    # Кэш НЕ считается в лимит
+    if cache_key in _offer_coords_cache:
+        logger.debug(f"📍 Координаты из кэша: {address[:40]}...")
+        return _offer_coords_cache[cache_key]
+    
+    # Проверяем лимит ПЕРЕД геокодированием
+    if _geocode_request_counter >= _GEOCODE_LIMIT_PER_REQUEST:
+        logger.warning(f"⛔ Достигнут лимит геокодирований ({_GEOCODE_LIMIT_PER_REQUEST}), пропускаем: {address[:40]}...")
+        return None
+    
+    # Увеличиваем счётчик
+    _geocode_request_counter += 1
+    logger.debug(f"📊 Геокодирование #{_geocode_request_counter}/{_GEOCODE_LIMIT_PER_REQUEST}")
+    
+    coords = None
+    
+    # 1. Пробуем Yandex
+    try:
+        from parser.main_v2 import yandex_geocode_address
+        coords = yandex_geocode_address(address)
+        if coords:
+            logger.info(f"🌐 Yandex: {address[:40]}... -> {coords}")
+    except Exception as e:
+        logger.debug(f"Yandex ошибка: {e}")
+    
+    # 2. Fallback на OSM (geopy)
+    if not coords:
+        try:
+            from geopy.geocoders import Nominatim
+            geolocator = Nominatim(user_agent="commercial_real_estate_mvp/1.0", timeout=10)
+            location = geolocator.geocode(address, language='ru', addressdetails=True)
+            if location:
+                coords = (location.longitude, location.latitude)
+                logger.info(f"🌍 OSM fallback: {address[:40]}... -> {coords}")
+        except Exception as e:
+            logger.debug(f"OSM ошибка: {e}")
+    
+    _offer_coords_cache[cache_key] = coords
+    if save_cache:
+        _save_coords_cache()
+    
+    if not coords:
+        logger.warning(f"❌ Не удалось геокодировать: {address[:50]}...")
+    
+    return coords
+
+
+def _calculate_distance_km(coords1: Tuple[float, float], coords2: Tuple[float, float]) -> float:
+    """
+    Вычисляет расстояние между двумя точками в км.
+    Координаты в формате (lon, lat).
+    """
+    try:
+        from parser.main_v2 import calculate_distance_vincenty
+        return calculate_distance_vincenty(coords1, coords2)
+    except Exception as e:
+        logger.debug(f"Ошибка расчёта расстояния: {e}")
+        return 999.0  # Очень большое расстояние при ошибке
+
+
+def _filter_offers_by_distance(
+    offers: List[Offer],
+    target_coords: Optional[Tuple[float, float]],
+    radius_km: float,
+    max_results: int = 5
+) -> List[Offer]:
+    """
+    Фильтрует офферы по расстоянию.
+    
+    ОПТИМИЗИРОВАНО: НЕ геокодирует аналоги!
+    Использует поле distance_to_lot из CSV/sheets (расстояние посчитано при парсинге).
+    
+    Args:
+        target_coords: Координаты целевого адреса (не используются - для совместимости)
+        radius_km: Радиус поиска в км
+        max_results: Максимум результатов. По умолчанию 5.
+    """
+    if radius_km <= 0:
+        return offers[:max_results] if max_results > 0 else offers
+    
+    # Сортируем по distance_to_lot (если есть)
+    offers_with_distance = [o for o in offers if hasattr(o, 'distance_to_lot') and o.distance_to_lot is not None]
+    offers_without_distance = [o for o in offers if o not in offers_with_distance]
+    
+    # Сортируем по расстоянию
+    offers_with_distance.sort(key=lambda o: o.distance_to_lot)
+    
+    # Фильтруем по радиусу
+    filtered = [o for o in offers_with_distance if o.distance_to_lot <= radius_km]
+    
+    # Добавляем офферы без расстояния в конец (они уже отфильтрованы по городу)
+    filtered.extend(offers_without_distance)
+    
+    # Применяем лимит
+    if max_results > 0 and len(filtered) > max_results:
+        logger.info(f"🛑 Применён лимит {max_results} аналогов (было {len(filtered)})")
+        filtered = filtered[:max_results]
+    
+    logger.info(f"✅ Отфильтровано {len(filtered)} аналогов в радиусе {radius_km} км (без геокодирования!)")
+    return filtered
 
 SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
 
@@ -166,6 +447,10 @@ def _get_offers_from_sheet(sheet_name: str, lot_uuid: str, radius_km: float, off
                 offer.price_per_sqm = _safe_parse_float(row[price_per_sqm_idx] if len(row) > price_per_sqm_idx else '0')
                 if len(row) > district_idx:
                     offer.district = row[district_idx]
+                segment_idx = headers.index('Сегмент') if 'Сегмент' in headers else None
+                offer.segment_key = _normalize_segment_key(
+                    row[segment_idx] if segment_idx is not None and len(row) > segment_idx else ''
+                )
                 
                 offers.append(offer)
                 
@@ -206,133 +491,422 @@ def find_analogs_in_sheets_optimized(lot_uuid: str, radius_km: float = 3.0) -> L
         return []
 
 
-def _get_offers_by_address_from_sheet(sheet_name: str, address: str, radius_km: float, offer_type: str) -> List[Offer]:
+def _get_offers_by_address_from_sheet(
+    sheet_name: str,
+    address: str,
+    radius_km: float,
+    offer_type: str,
+    district: str = "",
+    street: str = "",
+    city: str = "",
+    segment_key: str = LEGACY_CSV_DEFAULT_SEGMENT_KEY,
+) -> List[Offer]:
     """
     Поиск аналогов в таблице по адресу.
-    Сначала пробует Google Sheets API, потом fallback на локальный CSV.
+    Приоритет: локальный CSV → Google Sheets API.
+    
+    Args:
+        district: Район из геокодирования (аналог district[0] в URL CIAN).
+        street:   Улица из адреса (аналог street[0] в URL CIAN).
     """
-    import os
     from pathlib import Path
     
-    # Fallback на локальный CSV файл
+    # Приоритет — локальный CSV файл
     csv_path = Path(__file__).parent.parent / f"{sheet_name}.csv"
     
     if csv_path.exists():
-        return _get_offers_from_local_csv(csv_path, address, radius_km, offer_type)
+        return _get_offers_from_local_csv(
+            csv_path,
+            address,
+            radius_km,
+            offer_type,
+            district=district,
+            street=street,
+            city=city,
+            segment_key=segment_key,
+        )
     
-    # Пробуем Google Sheets API
+    # Fallback на Google Sheets API
     try:
-        return _get_offers_by_address_from_google_sheet(sheet_name, address, radius_km, offer_type)
+        return _get_offers_by_address_from_google_sheet(
+            sheet_name,
+            address,
+            radius_km,
+            offer_type,
+            segment_key=segment_key,
+        )
     except Exception as e:
         logger.warning(f"Google Sheets API failed: {e}, trying local CSV")
         return []
 
 
-def _get_offers_from_local_csv(csv_path, address: str, radius_km: float, offer_type: str) -> List[Offer]:
-    """Загрузка аналогов из локального CSV файла"""
+def _extract_street_from_address(address: str) -> str:
+    """
+    Извлекает название улицы из полного адреса (порт из старого проекта).
+    
+    Примеры:
+        "Москва, Тверская улица, 12" → "тверская"
+        "Москва, район Арбат, ул. Арбат, 10" → "арбат"
+        "г. Москва, Ленинский проспект, 45" → "ленинский"
+    """
+    import re
+    if not address:
+        return ""
+
+    def _looks_like_locality(value: str) -> bool:
+        normalized = (value or "").strip().lower()
+        locality_prefixes = (
+            "городской округ ",
+            "го ",
+            "г о ",
+            "г.о. ",
+            "г. о. ",
+            "муниципальный округ ",
+            "дер. ",
+            "деревня ",
+            "д. ",
+            "д ",
+            "село ",
+            "с. ",
+            "с ",
+            "пос. ",
+            "пос ",
+            "поселок ",
+            "посёлок ",
+            "пгт ",
+            "рп ",
+            "рабочий поселок ",
+            "рабочий посёлок ",
+            "микрорайон ",
+            "мкр ",
+            "мкр. ",
+            "квартал ",
+            "территория ",
+            "тер. ",
+            "промышленная зона ",
+            "промзона ",
+            "индустриальный парк ",
+            "логистический парк ",
+        )
+        return any(normalized.startswith(prefix) for prefix in locality_prefixes)
+    
+    address_lower = address.lower()
+    
+    # Паттерны из старого проекта (extract_street_name)
+    patterns = [
+        r'улица\s+([^,]+)',
+        r'ул\.?\s+([^,]+)',
+        r'проспект\s+([^,]+)',
+        r'пр-т\.?\s+([^,]+)',
+        r'пр-кт\.?\s+([^,]+)',
+        r'бульвар\s+([^,]+)',
+        r'проезд\s+([^,]+)',
+        r'б-р\.?\s+([^,]+)',
+        r'набережная\s+([^,]+)',
+        r'наб\.?\s+([^,]+)',
+        r'переулок\s+([^,]+)',
+        r'пер\.?\s+([^,]+)',
+        r'шоссе\s+([^,]+)',
+        r'ш\.?\s+([^,]+)',
+        r'([^,\s]+)\s+улица',
+        r'([^,\s]+)\s+проспект',
+        r'([^,\s]+)\s+бульвар',
+        r'([^,\s]+)\s+переулок',
+        r'([^,\s]+)\s+набережная',
+        r'([^,\s]+)\s+шоссе',
+        r'([^,\s]+)\s+проезд',
+    ]
+    
+    for pattern in patterns:
+        match = re.search(pattern, address_lower)
+        if match:
+            street = match.group(1).strip()
+            # Убираем номер дома
+            street = re.sub(r'\s+д\.?\s*\d+.*', '', street).strip()
+            street = re.sub(r'\s+\d+[\w/сС]*\s*$', '', street).strip()
+            # Убираем типы улиц из результата (если попали)
+            street = re.sub(
+                r'\s*(?:улица|ул\.|проспект|пр-т|пр-кт|переулок|пер\.|бульвар|б-р|набережная|наб\.|площадь|пл\.|шоссе|ш\.|проезд|пр-д)\.?\s*$',
+                '', street, flags=re.IGNORECASE
+            ).strip()
+            if len(street) > 2 and not _looks_like_locality(street):
+                return street
+    
+    # Fallback: разбиваем по запятым, берём первую подходящую часть
+    cleaned = re.sub(
+        r'^(?:г\.?\s*)?(?:москва|санкт-петербург|спб|россия)[,\s]+',
+        '', address_lower, flags=re.IGNORECASE
+    )
+    parts = [p.strip() for p in cleaned.split(',')]
+    for part in parts:
+        if re.search(
+            r'район|округ|область|деревня|село|д\.|пос\.|пос[её]лок|с\.|пгт|рп|'
+            r'микрорайон|мкр|квартал|территория|тер\.|промышленная зона|промзона|'
+            r'индустриальный парк|логистический парк',
+            part,
+        ):
+            continue
+        if re.match(r'^\d+', part):
+            continue
+        if len(part) > 3:
+            street = re.sub(r'\s+\d+[\w/]*\s*$', '', part).strip()
+            street = re.sub(
+                r'\s*(?:улица|ул\.|проспект|пр-т|переулок|пер\.|бульвар|б-р|набережная|наб\.|шоссе|ш\.|проезд|пр-д)\.?\s*$',
+                '', street, flags=re.IGNORECASE
+            ).strip()
+            street = re.sub(
+                r'^(?:улица|ул\.|проспект|пр-т|переулок|пер\.|бульвар|б-р|набережная|наб\.|шоссе|ш\.|проезд|пр-д)\.?\s+',
+                '', street, flags=re.IGNORECASE
+            ).strip()
+            if len(street) > 2 and not _looks_like_locality(street):
+                return street
+    return ""
+
+
+def _extract_district_from_address(address: str) -> str:
+    """
+    Извлекает район из адреса регексами (порт из старого проекта extract_district_and_city).
+    
+    Примеры:
+        "Москва, район Арбат, ул. Арбат, 10" → "арбат"
+        "Москва, район Выхино-Жулебино, Жулебинский бул., 18" → "выхино-жулебино"
+        "вн.тер.г. муниципальный округ Тверской, Тверская ул., 12" → "тверской"
+    """
+    import re
+    if not address:
+        return ""
+    
+    address_lower = address.lower()
+    
+    # Паттерны из старого проекта (по приоритету)
+    patterns = [
+        # Муниципальные округа
+        r'вн\.тер\.г\.\s*муниципальный округ\s+([^,]+)',
+        r'муниципальный округ\s+([^,]+)',
+        # Стандартный формат: "район Название"
+        r'район\s+([^,]+?)(?=\s*,|\s+ул|\s+пер|\s+б-р|\s+пр-кт|\s+пр-т|\s+проспект|\s+шоссе|\s+наб|\s+набережная|\s+дом|$)',
+        # Альтернативный формат: "Название район"
+        r'([А-Яа-яёЁ\-\s]+?)\s+район(?=\s*,|\s+ул|\s+пер)',
+        # Формат после округа: "ЦАО, Басманный, улица"
+        r'(?:цао|сао|свао|вао|ювао|юао|юзао|зао|сзао|зелао|нао|тао)[,\s]+([А-Яа-яёЁ\-\s]+?)(?=\s*,|\s+ул|\s+пер|\s+б-р|\s+пр-кт|\s+пр-т|\s+проспект|\s+шоссе|\s+наб)',
+    ]
+    
+    for pattern in patterns:
+        match = re.search(pattern, address_lower)
+        if match:
+            district = match.group(1).strip()
+            # Очистка от мусора (из старого проекта)
+            for suffix in ['дом', 'ул ', 'улица', 'пер ', 'переулок', 'б-р', 'бульвар',
+                           'пр-кт', 'пр-т', 'проспект', 'проезд', 'шоссе', 'наб',
+                           'набережная', 'микрорайон', 'мкр']:
+                district = re.sub(rf'\s+{suffix}\s+.*', '', district).strip()
+            # Проверяем что это не улица
+            if district and not district.startswith(('ул', 'улица', 'пер', 'переулок', 'пр-', 'проспект', 'б-р', 'бульвар')):
+                return district
+    
+    return ""
+
+
+def _get_offers_from_local_csv(
+    csv_path,
+    address: str,
+    radius_km: float,
+    offer_type: str,
+    district: str = "",
+    street: str = "",
+    city: str = "",
+    segment_key: str = LEGACY_CSV_DEFAULT_SEGMENT_KEY,
+    lot_coords=None,
+) -> List[Offer]:
+    """
+    Загрузка аналогов из локального CSV файла.
+    
+    Иерархия фильтрации (СТРОГАЯ, без city-wide fallback):
+    1. По району (district) → совпадение с колонкой «Район» в CSV
+    2. По улице (street) → совпадение улицы в адресе оффера
+    3. Если ни район, ни улица не дали результат → 0 аналогов (⛔ НЕ расширяем на город)
+    
+    Район определяется из нескольких источников (приоритет):
+    A) district из параметра (Yandex reverse geocode)
+    B) Парсинг района из адреса регексами (_extract_district_from_address)
+    C) Парсинг района из адресов CSV-офферов (совпадение улицы → берём район оффера)
+    """
     import csv
     
     logger.info(f"📂 Загружаем аналоги из локального CSV: {csv_path}")
-    logger.info(f"   Ищем по адресу: '{address}', радиус: {radius_km} км")
+    logger.info(f"   Адрес: '{address}', район: '{district}', улица: '{street}', радиус: {radius_km} км")
     
-    offers = []
     address_lower = address.lower()
+    district_lower = district.lower().strip() if district else ""
+    street_lower = street.lower().strip() if street else ""
+    city_normalized = _normalize_locality_name(city)
+    use_city_fallback = _should_use_municipality_fallback(address, city)
     
-    # Извлекаем город из адреса (ищем "Москва", "Санкт-Петербург" и т.д.)
-    city_keywords = ['москва', 'санкт-петербург', 'петербург', 'спб']
-    target_city = None
-    for city in city_keywords:
-        if city in address_lower:
-            target_city = city
-            break
+    # Если улица не передана — извлекаем из адреса
+    if not street_lower:
+        street_lower = _extract_street_from_address(address)
+        if street_lower:
+            logger.info(f"   Извлечена улица из адреса: '{street_lower}'")
     
-    if not target_city:
-        # Пробуем первое значимое слово
-        for part in address_lower.split(','):
-            part = part.strip()
-            if len(part) > 3 and part not in ['россия', 'рф', 'russia']:
-                target_city = part
-                break
+    # Если район не передан — извлекаем из адреса регексами (порт из старого проекта)
+    if not district_lower:
+        district_lower = _extract_district_from_address(address)
+        if district_lower:
+            logger.info(f"   Извлечён район из адреса (regex): '{district_lower}'")
     
-    logger.info(f"   Целевой город: '{target_city}'")
+    # Нормализация района: убираем слово "район"
+    district_normalized = re.sub(r'\bрайон\b', '', district_lower).strip() if district_lower else ""
     
-    matched_count = 0
-    skipped_city = 0
-    skipped_distance = 0
+    use_district_filter = bool(district_normalized)
+    use_street_filter = bool(street_lower)
+    
+    logger.info(
+        f"   Фильтры: район='{district_normalized}', улица='{street_lower}', "
+        f"муниципалитет='{city_normalized if use_city_fallback else ''}'"
+    )
+    
+    if not use_district_filter and not use_street_filter:
+        logger.warning(f"⛔ Не удалось определить ни район, ни улицу для '{address}'. Возвращаем 0 аналогов.")
+        return []
+    
+    stats = {
+        'total': 0,
+        'district_match': 0,
+        'street_match': 0,
+        'city_match': 0,
+        'no_price': 0,
+    }
+    
+    def _parse_offer_row(row, i) -> Optional[Offer]:
+        """Парсит строку CSV в Offer. Возвращает None если данные невалидны."""
+        row_address = row.get('Адрес', '')
+        area = _parse_localized_float(row.get('Площадь, м²', '0'))
+        price = _parse_localized_float(row.get('Общая стоимость, ₽', '0'))
+        
+        if area <= 0 or price <= 0:
+            return None
+        
+        offer = Offer(
+            id=row.get('ID объявления', f"csv_{i}"),
+            title=f"Аналог {offer_type}",
+            address=row_address,
+            area=area,
+            price=price,
+            url=row.get('Ссылка', ''),
+            type=offer_type,
+            lot_uuid=row.get('UUID лота', ''),
+        )
+        # НЕ используем distance_to_lot из CSV — оно от другого лота
+        offer.distance_to_lot = 0.0
+        
+        offer.price_per_sqm = _parse_localized_float(row.get('Цена за м²', '0'))
+        offer.district = row.get('Район', '')
+        offer.segment_key = _normalize_segment_key(row.get('Сегмент', ''))
+        offer.source = "csv"
+        if not _segment_matches_offer(segment_key, offer.segment_key):
+            return None
+        return offer
     
     try:
         with open(csv_path, 'r', encoding='utf-8') as f:
             reader = csv.DictReader(f)
-            
-            for i, row in enumerate(reader):
-                try:
-                    row_address = row.get('Адрес', '')
-                    row_address_lower = row_address.lower()
-                    
-                    # Проверяем совпадение города
-                    if target_city and target_city not in row_address_lower:
-                        skipped_city += 1
-                        continue
-                    
-                    # Парсим данные
-                    area_str = row.get('Площадь, м²', '0').replace('м²', '').replace(',', '.').strip()
-                    area = float(''.join(c for c in area_str if c.isdigit() or c == '.') or '0')
-                    
-                    price_str = row.get('Общая стоимость, ₽', '0').replace('₽', '').replace(' ', '').replace(',', '.').strip()
-                    price = float(''.join(c for c in price_str if c.isdigit() or c == '.') or '0')
-                    
-                    if area <= 0 or price <= 0:
-                        continue
-                    
-                    # Фильтруем по расстоянию
-                    distance = 0.0
-                    dist_str = row.get('Расстояние, км', '0')
-                    if dist_str:
-                        try:
-                            distance = float(dist_str.replace('км', '').replace(',', '.').strip() or '0')
-                        except:
-                            distance = 0.0
-                    
-                    if radius_km > 0 and distance > radius_km:
-                        skipped_distance += 1
-                        continue
-                    
-                    matched_count += 1
-                    
-                    offer = Offer(
-                        id=row.get('ID объявления', f"csv_{i}"),
-                        title=f"Аналог {offer_type}",
-                        address=row_address,
-                        area=area,
-                        price=price,
-                        url=row.get('Ссылка', ''),
-                        type=offer_type,
-                        lot_uuid=row.get('UUID лота', ''),  # Берём из CSV или пустая строка
-                    )
-                    
-                    offer.distance_to_lot = distance
-                    
-                    price_per_sqm_str = row.get('Цена за м²', '0').replace('₽', '').replace(' ', '').replace(',', '.').strip()
-                    offer.price_per_sqm = float(''.join(c for c in price_per_sqm_str if c.isdigit() or c == '.') or '0')
-                    
-                    offer.district = row.get('Район', '')
-                    
-                    offers.append(offer)
-                    
-                except Exception as e:
-                    logger.debug(f"Ошибка парсинга строки {i}: {e}")
-                    continue
+            rows_list = list(reader)
         
-        logger.info(f"✅ Загружено {len(offers)} аналогов из CSV "
-                   f"(matched: {matched_count}, skipped_city: {skipped_city}, skipped_dist: {skipped_distance})")
-        return offers
+        stats['total'] = len(rows_list)
+        
+        # ── Фильтрация по району и/или улице ──────────────────────────────────
+        district_matched: List[Offer] = []
+        street_matched: List[Offer] = []
+        city_matched: List[Offer] = []
+        
+        for i, row in enumerate(rows_list):
+            try:
+                row_district = row.get('Район', '').lower().strip()
+                row_address_lower = row.get('Адрес', '').lower()
+                
+                offer = _parse_offer_row(row, i)
+                if offer is None:
+                    stats['no_price'] += 1
+                    continue
+                
+                # Проверяем совпадение района
+                if use_district_filter and row_district:
+                    r_clean = re.sub(r'\bрайон\b', '', row_district).strip()
+                    if (district_normalized == r_clean or
+                            district_normalized in r_clean or
+                            r_clean in district_normalized):
+                        district_matched.append(offer)
+                        stats['district_match'] += 1
+                        continue
+                
+                # Проверяем совпадение улицы
+                if use_street_filter and street_lower in row_address_lower:
+                    street_matched.append(offer)
+                    stats['street_match'] += 1
+                    continue
+
+                if use_city_fallback and _row_matches_municipality(
+                    row.get('Адрес', ''),
+                    row.get('Район', ''),
+                    city,
+                ):
+                    city_matched.append(offer)
+                    stats['city_match'] += 1
+
+            except Exception as e:
+                logger.debug(f"Ошибка парсинга строки {i}: {e}")
+                continue
+        
+        # ── Выбираем финальный пул: район → улица → ПУСТО ────────────────────
+        if district_matched:
+            # Приоритизируем по улице внутри района
+            if use_street_filter:
+                street_priority = [o for o in district_matched if street_lower in o.address.lower()]
+                rest = [o for o in district_matched if street_lower not in o.address.lower()]
+                pool = street_priority + rest
+                if street_priority:
+                    logger.info(f"🏘️ В районе '{district_normalized}': "
+                               f"{len(street_priority)} на улице '{street_lower}', {len(rest)} остальных")
+            else:
+                pool = district_matched
+            logger.info(f"📍 Найдено {len(pool)} аналогов по району '{district_normalized}'")
+        elif street_matched:
+            pool = street_matched
+            logger.info(f"🏘️ Район не найден в CSV, найдено {len(pool)} аналогов по улице '{street_lower}'")
+        elif city_matched:
+            pool = city_matched
+            logger.info(
+                f"🏙️ Район и улица не найдены в CSV, найдено {len(pool)} аналогов "
+                f"по МО-муниципалитету '{city_normalized}'"
+            )
+        else:
+            # ⛔ НЕ расширяем до города! Лучше 0 результатов, чем мусор с другого конца города.
+            pool = []
+            logger.warning(
+                f"⛔ Район '{district_normalized}' и улица '{street_lower}' "
+                f"не найдены в CSV ({stats['total']} строк). Возвращаем 0 аналогов."
+            )
+
+        logger.info(
+            f"✅ CSV итог: всего={stats['total']}, район={stats['district_match']}, "
+            f"улица={stats['street_match']}, муниципалитет={stats['city_match']}, "
+            f"без_цены={stats['no_price']}, "
+            f"итого={len(pool)}"
+        )
+        return pool
         
     except Exception as e:
         logger.error(f"❌ Ошибка чтения CSV: {e}")
         return []
 
 
-def _get_offers_by_address_from_google_sheet(sheet_name: str, address: str, radius_km: float, offer_type: str) -> List[Offer]:
+def _get_offers_by_address_from_google_sheet(
+    sheet_name: str,
+    address: str,
+    radius_km: float,
+    offer_type: str,
+    segment_key: str = LEGACY_CSV_DEFAULT_SEGMENT_KEY,
+) -> List[Offer]:
     """Поиск аналогов в Google Sheets по адресу"""
     try:
         result = _svc.spreadsheets().values().get(
@@ -355,8 +929,9 @@ def _get_offers_by_address_from_google_sheet(sheet_name: str, address: str, radi
             url_idx = headers.index('Ссылка') if 'Ссылка' in headers else 7
             id_idx = headers.index('ID объявления') if 'ID объявления' in headers else 9
             district_idx = headers.index('Район') if 'Район' in headers else 2
+            segment_idx = headers.index('Сегмент') if 'Сегмент' in headers else None
         except:
-            address_idx, area_idx, price_idx, url_idx, id_idx, district_idx = 1, 3, 5, 7, 9, 2
+            address_idx, area_idx, price_idx, url_idx, id_idx, district_idx, segment_idx = 1, 3, 5, 7, 9, 2, None
         
         address_lower = address.lower()
         address_parts = address_lower.split(',')
@@ -394,9 +969,15 @@ def _get_offers_by_address_from_google_sheet(sheet_name: str, address: str, radi
                     price=price,
                     url=row[url_idx] if len(row) > url_idx else '',
                     type=offer_type,
+                    lot_uuid='',  # Пустой UUID для поиска по адресу
                 )
                 
                 offer.district = row[district_idx] if len(row) > district_idx else ''
+                offer.segment_key = _normalize_segment_key(
+                    row[segment_idx] if segment_idx is not None and len(row) > segment_idx else ''
+                )
+                if not _segment_matches_offer(segment_key, offer.segment_key):
+                    continue
                 
                 offers.append(offer)
                 
@@ -410,18 +991,57 @@ def _get_offers_by_address_from_google_sheet(sheet_name: str, address: str, radi
         return []
 
 
-def find_analogs_by_address_in_sheets(address: str, radius_km: float = 3.0) -> List[Offer]:
-    logger.info(f"🔍 Поиск аналогов по адресу '{address}' в радиусе {radius_km} км")
+def find_analogs_by_address_in_sheets(
+    address: str,
+    radius_km: float = 3.0,
+    limit_per_type: int = 5,
+    district: str = "",
+    street: str = "",
+    city: str = "",
+    segment_key: str = LEGACY_CSV_DEFAULT_SEGMENT_KEY,
+) -> List[Offer]:
+    """
+    Поиск аналогов по адресу с фильтрацией по району/улице.
+    
+    Иерархия (аналог старого CIAN-запроса):
+      → district[0]  (если известен район из геокодинга)
+      → street[0]    (если известна улица)
+      → municipality/city fallback для МО (узкий fallback только на муниципалитет)
+      → 0 результатов
+    
+    Args:
+        address:        Целевой адрес
+        radius_km:      Радиус (используется только для сортировки, не для жёсткого cut-off)
+        limit_per_type: Максимум аналогов на тип (sale/rent). По умолчанию 5.
+        district:       Район из GeocodingResult.district (передаётся из геокодера)
+        street:         Улица (можно не передавать — извлечётся из address автоматически)
+        city:           Город/муниципалитет из GeocodingResult.city
+    """
+    effective_radius = radius_km if radius_km > 0 else CONFIG.get('area_search_radius', 5.0)
+    logger.info(
+        f"🔍 Поиск аналогов: '{address[:50]}' | "
+        f"район='{district}' улица='{street}' город='{city}' "
+        f"сегмент='{segment_key}' радиус={effective_radius}км лимит={limit_per_type}/тип"
+    )
     
     try:
-        analogs = []
-        
+        result_offers = []
         for sheet_name, offer_type in [("cian_sale_all", "sale"), ("cian_rent_all", "rent")]:
-            sheet_offers = _get_offers_by_address_from_sheet(sheet_name, address, radius_km, offer_type)
-            analogs.extend(sheet_offers)
+            sheet_offers = _get_offers_by_address_from_sheet(
+                sheet_name, address, effective_radius, offer_type,
+                district=district, street=street, city=city, segment_key=segment_key
+            )
+            logger.info(f"📦 {offer_type}: загружено {len(sheet_offers)} офферов")
+            
+            # Применяем лимит (top N по порядку — первые уже приоритизированы по улице)
+            filtered = sheet_offers[:limit_per_type] if limit_per_type > 0 else sheet_offers
+            if len(sheet_offers) > limit_per_type:
+                logger.info(f"🛑 Применён лимит {limit_per_type} аналогов для {offer_type} (было {len(sheet_offers)})")
+            
+            result_offers.extend(filtered)
         
-        logger.info(f"✅ Найдено {len(analogs)} аналогов по адресу")
-        return analogs
+        logger.info(f"✅ Итого: {len(result_offers)} аналогов")
+        return result_offers
         
     except Exception as e:
         logger.error(f"❌ Ошибка поиска аналогов по адресу: {e}")

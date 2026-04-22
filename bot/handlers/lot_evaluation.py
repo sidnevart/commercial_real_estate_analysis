@@ -13,6 +13,7 @@
 9. Вывод вердикта
 """
 
+import asyncio
 import logging
 import re
 from typing import Dict, Any, Optional, Tuple
@@ -24,6 +25,7 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeybo
 
 from core.geocoder import geocode_address
 from core.market_analyzer import Segment, DealType
+from bot.handlers.shared import heavy_semaphore, get_waiting_message
 from core.lot_evaluator import (
     LotEvaluationInput,
     LotEvaluationResult,
@@ -38,7 +40,11 @@ logger = logging.getLogger(__name__)
 
 # Регулярки для распознавания ввода
 TORGI_URL_PATTERN = re.compile(r'torgi\.gov\.ru/new/public/lots/lot/([A-Za-z0-9_]+)', re.IGNORECASE)
-TORGI_ID_PATTERN = re.compile(r'^(\d{17,25})(?:_\d+)?$')  # ID типа 21000005000000029048 или 21000005000000029048_1
+TORGI_ID_PATTERN = re.compile(r'^(\d{17,25}(?:_\d+)?)$')  # ID типа 21000005000000029048 или 21000005000000029048_1
+CIAN_OFFER_URL_PATTERN = re.compile(
+    r'(https?://(?:[\w-]+\.)?cian\.ru/(?:sale|rent)/commercial/\d+/?(?:\?[^ ]*)?)',
+    re.IGNORECASE,
+)
 
 
 def parse_torgi_input(text: str) -> Optional[str]:
@@ -66,6 +72,21 @@ def parse_torgi_input(text: str) -> Optional[str]:
         return text
     
     return None
+
+
+def parse_cian_offer_input(text: str) -> Optional[str]:
+    """
+    Возвращает нормализованный URL объявления CIAN или None.
+    Поддерживаются ссылки вида:
+      https://www.cian.ru/sale/commercial/123456789/
+      https://www.cian.ru/rent/commercial/123456789/?...
+    """
+    text = (text or "").strip()
+    match = CIAN_OFFER_URL_PATTERN.search(text)
+    if not match:
+        return None
+    url = match.group(1).split("?")[0].rstrip("/")
+    return url
 
 evaluation_router = Router(name="lot_evaluation")
 
@@ -105,9 +126,6 @@ def get_segment_keyboard() -> InlineKeyboardMarkup:
         [
             InlineKeyboardButton(text="🏭 Производство", callback_data="eval_seg_industrial"),
             InlineKeyboardButton(text="🌍 Земля", callback_data="eval_seg_land")
-        ],
-        [
-            InlineKeyboardButton(text="❓ Другое", callback_data="eval_seg_other")
         ],
         [
             InlineKeyboardButton(text="❌ Отмена", callback_data="eval_cancel")
@@ -228,7 +246,7 @@ async def cmd_evaluate(message: types.Message, state: FSMContext):
     await state.set_state(LotEvaluationStates.waiting_for_address)
 
 
-@evaluation_router.callback_query(F.data == "start_evaluation")
+@evaluation_router.callback_query(F.data.in_({"start_evaluation", "market_start_evaluation"}))
 async def start_evaluation_from_callback(callback: types.CallbackQuery, state: FSMContext):
     """Начало оценки через callback (из результата анализа рынка)"""
     await callback.answer()
@@ -269,11 +287,9 @@ async def handle_address_input(message: types.Message, state: FSMContext):
         return
     
     # Проверка на ссылку CIAN
-    if 'cian.ru' in text_input.lower():
-        await message.answer(
-            "⚠️ Парсинг ссылок CIAN пока не поддерживается.\n"
-            "Введите адрес объекта или ID лота с torgi.gov.ru."
-        )
+    cian_url = parse_cian_offer_input(text_input)
+    if cian_url:
+        await _handle_cian_link_input(message, state, cian_url)
         return
     
     if len(text_input) < 5:
@@ -302,7 +318,8 @@ async def handle_address_input(message: types.Message, state: FSMContext):
         latitude=result.latitude,
         longitude=result.longitude,
         district=result.district,
-        city=result.city
+        city=result.city,
+        geocoder_warning=result.quality_warning  # Предупреждение о качестве
     )
     
     # Отправляем геометку
@@ -313,9 +330,12 @@ async def handle_address_input(message: types.Message, state: FSMContext):
         longitude=result.longitude
     )
     
+    # Формируем сообщение с возможным предупреждением
+    warning_text = f"\n\n{result.quality_warning}" if result.quality_warning else ""
+    
     await message.answer(
         f"📍 <b>Найден адрес:</b>\n"
-        f"{result.normalized_address}\n\n"
+        f"{result.normalized_address}{warning_text}\n\n"
         f"Это верный адрес?",
         reply_markup=get_confirm_address_keyboard()
     )
@@ -360,6 +380,7 @@ async def _handle_lot_id_input(message: types.Message, state: FSMContext, lot_id
             longitude=geo_result.longitude,
             district=geo_result.district,
             city=geo_result.city,
+            geocoder_warning=geo_result.quality_warning,
             # Автозаполняемые поля
             prefilled_area=lot.area,
             prefilled_price=lot.price,
@@ -376,13 +397,15 @@ async def _handle_lot_id_input(message: types.Message, state: FSMContext, lot_id
         )
         
         # Показываем данные лота
+        warning_text = f"\n{geo_result.quality_warning}\n" if geo_result.quality_warning else ""
         text = (
             f"✅ <b>Лот найден!</b>\n\n"
             f"📍 <b>Адрес:</b> {geo_result.normalized_address}\n"
             f"📐 <b>Площадь:</b> {lot.area:,.1f} м²\n"
             f"💰 <b>Цена:</b> {lot.price:,.0f} ₽\n"
             f"💵 <b>Цена за м²:</b> {lot.price / lot.area:,.0f} ₽\n\n"
-            f"🔗 <a href=\"{lot.auction_url}\">Открыть на torgi.gov.ru</a>\n\n"
+            f"🔗 <a href=\"{lot.auction_url}\">Открыть на torgi.gov.ru</a>\n"
+            f"{warning_text}\n"
             f"Данные верны?"
         )
         
@@ -394,6 +417,103 @@ async def _handle_lot_id_input(message: types.Message, state: FSMContext, lot_id
         await processing_msg.edit_text(
             "❌ <b>Ошибка загрузки лота</b>\n\n"
             f"Попробуйте позже или введите адрес вручную."
+        )
+
+
+def _load_cian_offer_from_url_sync(cian_url: str):
+    """Синхронная загрузка объявления CIAN (выполняется в thread)."""
+    from parser.chrome_singleton import get_chrome
+    from parser.cian_parser_v2 import CianParserV2
+
+    offer_type = "rent" if "/rent/" in cian_url.lower() else "sale"
+    chrome = get_chrome()
+    driver = chrome.get_driver()
+    parser = CianParserV2(driver=driver)
+    offer = parser.parse_single_offer_with_driver(
+        driver=driver,
+        offer_url=cian_url,
+        lot_uuid="cian_direct_input",
+        offer_type=offer_type,
+        lot_area=0.0,
+    )
+    return offer
+
+
+async def _handle_cian_link_input(message: types.Message, state: FSMContext, cian_url: str):
+    """Обработка ссылки CIAN: парсим карточку, геокодируем, заполняем state."""
+    processing_msg = await message.answer("🔍 Загружаю объявление CIAN...")
+
+    try:
+        offer = await asyncio.to_thread(_load_cian_offer_from_url_sync, cian_url)
+        if not offer:
+            await processing_msg.edit_text(
+                "❌ <b>Не удалось разобрать объявление CIAN</b>\n\n"
+                "Проверьте ссылку или введите адрес вручную."
+            )
+            return
+
+        geo_result = await geocode_address(offer.address)
+        if not geo_result.success:
+            await processing_msg.edit_text(
+                "⚠️ <b>Объявление CIAN прочитано, но адрес не геокодируется</b>\n\n"
+                f"📍 Адрес из CIAN: {offer.address}\n\n"
+                "Введите адрес вручную для продолжения."
+            )
+            return
+
+        update_payload: Dict[str, Any] = {
+            "original_address": offer.address,
+            "normalized_address": geo_result.normalized_address,
+            "latitude": geo_result.latitude,
+            "longitude": geo_result.longitude,
+            "district": geo_result.district,
+            "city": geo_result.city,
+            "geocoder_warning": geo_result.quality_warning,
+            "cian_offer_url": cian_url,
+            "prefilled_deal_type": "Аренда" if getattr(offer, "type", "") == "rent" else "Покупка",
+        }
+        if getattr(offer, "area", 0) > 0:
+            update_payload["prefilled_area"] = float(offer.area)
+        if getattr(offer, "price", 0) > 0:
+            update_payload["prefilled_price"] = float(offer.price)
+
+        await state.update_data(**update_payload)
+        await processing_msg.delete()
+
+        await message.answer_location(
+            latitude=geo_result.latitude,
+            longitude=geo_result.longitude,
+        )
+
+        area_txt = f"{offer.area:,.1f} м²" if getattr(offer, "area", 0) > 0 else "не определена"
+        is_rent_offer = getattr(offer, "type", "") == "rent"
+        price_txt = (
+            f"{offer.price:,.0f} ₽/мес" if getattr(offer, "price", 0) > 0 and is_rent_offer
+            else f"{offer.price:,.0f} ₽" if getattr(offer, "price", 0) > 0
+            else "не определена"
+        )
+        deal_txt = "Аренда" if getattr(offer, "type", "") == "rent" else "Покупка"
+        warning_text = f"\n{geo_result.quality_warning}\n" if geo_result.quality_warning else ""
+
+        await message.answer(
+            "✅ <b>Объявление CIAN прочитано</b>\n\n"
+            f"📍 <b>Адрес:</b> {geo_result.normalized_address}\n"
+            f"📐 <b>Площадь:</b> {area_txt}\n"
+            f"💰 <b>{'Ставка' if is_rent_offer else 'Цена'}:</b> {price_txt}\n"
+            f"🏷️ <b>Тип:</b> {deal_txt}\n"
+            f"🔗 <a href=\"{cian_url}\">Открыть объявление CIAN</a>\n"
+            f"{warning_text}\n"
+            "Данные верны?",
+            reply_markup=get_confirm_lot_keyboard(),
+            disable_web_page_preview=True,
+        )
+        await state.set_state(LotEvaluationStates.confirming_location)
+
+    except Exception as e:
+        logger.error(f"Ошибка при обработке CIAN ссылки '{cian_url}': {e}", exc_info=True)
+        await processing_msg.edit_text(
+            "❌ <b>Ошибка разбора CIAN-ссылки</b>\n\n"
+            "Попробуйте позже или введите адрес вручную."
         )
 
 
@@ -465,20 +585,21 @@ async def handle_segment_selection(callback: types.CallbackQuery, state: FSMCont
         "eval_seg_warehouse": Segment.WAREHOUSE,
         "eval_seg_industrial": Segment.INDUSTRIAL,
         "eval_seg_land": Segment.LAND,
-        "eval_seg_other": Segment.OTHER,
     }
     
     segment = segment_map.get(callback.data, Segment.OTHER)
-    await state.update_data(segment=segment.value)
+    await state.update_data(segment=segment.value, segment_key=segment.key)
     
     data = await state.get_data()
     
     # Если данные уже предзаполнены (из лота) — пропускаем ввод площади и цены
     if data.get('area') and data.get('price'):
+        prefilled_is_rent = data.get('prefilled_deal_type') == "Аренда"
         await callback.message.edit_text(
             f"✅ Сегмент: <b>{segment.value}</b>\n"
             f"📐 Площадь: <b>{data['area']:,.1f} м²</b>\n"
-            f"💰 Цена: <b>{data['price']:,.0f} ₽</b>\n\n"
+            f"💰 {'Ставка аренды' if prefilled_is_rent else 'Цена'}: "
+            f"<b>{data['price']:,.0f} {'₽/мес' if prefilled_is_rent else '₽'}</b>\n\n"
             f"🏷️ <b>Выберите тип сделки:</b>",
             reply_markup=get_deal_type_keyboard()
         )
@@ -511,7 +632,9 @@ async def handle_area_input(message: types.Message, state: FSMContext):
     
     await message.answer(
         f"✅ Площадь: <b>{area:,.0f} м²</b>\n\n"
-        f"💵 <b>Введите цену объекта в рублях:</b>\n\n"
+        f"💵 <b>Введите цену в рублях:</b>\n\n"
+        f"• Для покупки — полная цена объекта\n"
+        f"• Для аренды — ставка за месяц за весь объект\n\n"
         f"Примеры: 15000000, 25 500 000, 8.5 млн"
     )
     
@@ -556,7 +679,8 @@ async def handle_price_input(message: types.Message, state: FSMContext):
     
     await message.answer(
         f"✅ Цена: <b>{price:,.0f} ₽</b>\n\n"
-        f"💼 <b>Выберите тип сделки:</b>",
+        f"💼 <b>Выберите тип сделки:</b>\n"
+        f"<i>Если выберете аренду, сумма будет трактоваться как ₽/мес за весь объект.</i>",
         reply_markup=get_deal_type_keyboard()
     )
     
@@ -569,7 +693,9 @@ async def handle_back_to_price(callback: types.CallbackQuery, state: FSMContext)
     await callback.answer()
     
     await callback.message.edit_text(
-        "💵 <b>Введите цену объекта в рублях:</b>\n\n"
+        "💵 <b>Введите цену в рублях:</b>\n\n"
+        "• Для покупки — полная цена объекта\n"
+        "• Для аренды — ставка за месяц за весь объект\n\n"
         "Примеры: 15000000, 25 500 000, 8.5 млн"
     )
     
@@ -584,8 +710,15 @@ async def handle_deal_type_selection(callback: types.CallbackQuery, state: FSMCo
     deal_type = DealType.RENT if callback.data == "eval_deal_rent" else DealType.SALE
     await state.update_data(deal_type=deal_type.value)
     
+    rent_hint = (
+        "💡 Введённая сумма будет интерпретирована как ставка аренды за весь объект в месяц.\n\n"
+        if deal_type == DealType.RENT else
+        ""
+    )
+
     await callback.message.edit_text(
         f"✅ Тип сделки: <b>{deal_type.value}</b>\n\n"
+        f"{rent_hint}"
         f"📊 <b>Выберите базу для сравнения:</b>\n\n"
         f"🤖 <b>Автоматическая</b> — система подберёт аналоги\n"
         f"⚙️ <b>Кастомная</b> — настроить параметры вручную",
@@ -750,49 +883,75 @@ async def run_evaluation(callback: types.CallbackQuery, state: FSMContext):
     await state.set_state(LotEvaluationStates.processing)
     
     try:
-        # Собираем KPI
-        kpi_data = data.get('kpi', {})
-        kpi = KPIThresholds(
-            min_yield_percent=kpi_data.get('min_yield_percent', 10),
-            min_capitalization_percent=kpi_data.get('min_capitalization_percent', 10),
-        )
-        
-        # Создаём input
-        input_data = LotEvaluationInput(
-            address=data.get('original_address', ''),
-            normalized_address=data.get('normalized_address', ''),
-            latitude=data.get('latitude', 0),
-            longitude=data.get('longitude', 0),
-            segment=Segment.from_string(data.get('segment', 'Другое')),
-            area=data.get('area', 0),
-            price=data.get('price', 0),
-            deal_type=DealType.from_string(data.get('deal_type', 'Покупка')),
-            district=data.get('district', ''),
-            kpi_thresholds=kpi,
-        )
-        
-        result = await evaluate_lot(input_data)
-        
-        if result.success:
-            response = format_evaluation_result(result)
-            
-            # Кэшируем результат и KPI для показа расчётов
-            _evaluation_cache[user_id] = {
-                'result': result,
-                'kpi': kpi,
-                'formatted_response': response
-            }
-            
-            await callback.message.edit_text(
-                response,
-                reply_markup=get_result_keyboard()
+        # Показываем предупреждение если семафор занят
+        if heavy_semaphore.locked():
+            try:
+                await callback.message.edit_text(get_waiting_message())
+            except Exception:
+                pass
+
+        async with heavy_semaphore:
+            # Собираем KPI
+            kpi_data = data.get('kpi', {})
+            kpi = KPIThresholds(
+                min_yield_percent=kpi_data.get('min_yield_percent', 10),
+                min_capitalization_percent=kpi_data.get('min_capitalization_percent', 10),
             )
-        else:
-            await callback.message.edit_text(
-                f"❌ <b>Оценка не удалась</b>\n\n"
-                f"{result.error_message}",
-                reply_markup=get_result_keyboard(show_breakdown=False)
+            
+            # Создаём input
+            input_data = LotEvaluationInput(
+                address=data.get('original_address', ''),
+                normalized_address=data.get('normalized_address', ''),
+                latitude=data.get('latitude', 0),
+                longitude=data.get('longitude', 0),
+                segment=Segment.from_key(data.get('segment_key', '')) if data.get('segment_key') else Segment.from_string(data.get('segment', 'Другое')),
+                area=data.get('area', 0),
+                price=data.get('price', 0),
+                deal_type=DealType.from_string(data.get('deal_type', 'Покупка')),
+                district=data.get('district', ''),
+                city=data.get('city', ''),
+                kpi_thresholds=kpi,
             )
+
+            # Промежуточное сообщение через 15 сек
+            async def _send_progress():
+                await asyncio.sleep(15)
+                try:
+                    await callback.message.edit_text(
+                        f"⏳ <b>Ищем аналоги на CIAN...</b>\n\n"
+                        f"📍 {data.get('normalized_address', '')}\n"
+                        f"Это может занять до 5-7 минут."
+                    )
+                except Exception:
+                    pass
+
+            progress_task = asyncio.create_task(_send_progress())
+
+            try:
+                result = await evaluate_lot(input_data)
+            finally:
+                progress_task.cancel()
+
+            if result.success:
+                response = format_evaluation_result(result)
+                
+                # Кэшируем результат и KPI для показа расчётов
+                _evaluation_cache[user_id] = {
+                    'result': result,
+                    'kpi': kpi,
+                    'formatted_response': response
+                }
+                
+                await callback.message.edit_text(
+                    response,
+                    reply_markup=get_result_keyboard()
+                )
+            else:
+                await callback.message.edit_text(
+                    f"❌ <b>Оценка не удалась</b>\n\n"
+                    f"{result.error_message}",
+                    reply_markup=get_result_keyboard(show_breakdown=False)
+                )
     
     except Exception as e:
         logger.error(f"Evaluation error: {e}")
@@ -816,46 +975,69 @@ async def run_evaluation_from_message(message: types.Message, state: FSMContext,
     await state.set_state(LotEvaluationStates.processing)
     
     try:
-        kpi_data = data.get('kpi', {})
-        kpi = KPIThresholds(
-            min_yield_percent=kpi_data.get('min_yield_percent', 10),
-            min_capitalization_percent=kpi_data.get('min_capitalization_percent', 10),
-        )
-        
-        input_data = LotEvaluationInput(
-            address=data.get('original_address', ''),
-            normalized_address=data.get('normalized_address', ''),
-            latitude=data.get('latitude', 0),
-            longitude=data.get('longitude', 0),
-            segment=Segment.from_string(data.get('segment', 'Другое')),
-            area=data.get('area', 0),
-            price=data.get('price', 0),
-            deal_type=DealType.from_string(data.get('deal_type', 'Покупка')),
-            district=data.get('district', ''),
-            kpi_thresholds=kpi,
-        )
-        
-        result = await evaluate_lot(input_data)
-        
-        if result.success:
-            response = format_evaluation_result(result)
-            
-            # Кэшируем результат для показа расчётов
-            _evaluation_cache[user_id] = {
-                'result': result,
-                'kpi': kpi,
-                'formatted_response': response
-            }
-            
-            await processing_msg.edit_text(
-                response,
-                reply_markup=get_result_keyboard()
+        if heavy_semaphore.locked():
+            try:
+                await processing_msg.edit_text(get_waiting_message())
+            except Exception:
+                pass
+
+        async with heavy_semaphore:
+            kpi_data = data.get('kpi', {})
+            kpi = KPIThresholds(
+                min_yield_percent=kpi_data.get('min_yield_percent', 10),
+                min_capitalization_percent=kpi_data.get('min_capitalization_percent', 10),
             )
-        else:
-            await processing_msg.edit_text(
-                f"❌ <b>Оценка не удалась</b>\n\n{result.error_message}",
-                reply_markup=get_result_keyboard(show_breakdown=False)
+            
+            input_data = LotEvaluationInput(
+                address=data.get('original_address', ''),
+                normalized_address=data.get('normalized_address', ''),
+                latitude=data.get('latitude', 0),
+                longitude=data.get('longitude', 0),
+                segment=Segment.from_key(data.get('segment_key', '')) if data.get('segment_key') else Segment.from_string(data.get('segment', 'Другое')),
+                area=data.get('area', 0),
+                price=data.get('price', 0),
+                deal_type=DealType.from_string(data.get('deal_type', 'Покупка')),
+                district=data.get('district', ''),
+                city=data.get('city', ''),
+                kpi_thresholds=kpi,
             )
+
+            async def _send_progress():
+                await asyncio.sleep(15)
+                try:
+                    await processing_msg.edit_text(
+                        f"⏳ <b>Ищем аналоги на CIAN...</b>\n\n"
+                        f"📍 {data.get('normalized_address', '')}\n"
+                        f"Это может занять до 5-7 минут."
+                    )
+                except Exception:
+                    pass
+
+            progress_task = asyncio.create_task(_send_progress())
+            try:
+                result = await evaluate_lot(input_data)
+            finally:
+                progress_task.cancel()
+
+            if result.success:
+                response = format_evaluation_result(result)
+                
+                # Кэшируем результат для показа расчётов
+                _evaluation_cache[user_id] = {
+                    'result': result,
+                    'kpi': kpi,
+                    'formatted_response': response
+                }
+                
+                await processing_msg.edit_text(
+                    response,
+                    reply_markup=get_result_keyboard()
+                )
+            else:
+                await processing_msg.edit_text(
+                    f"❌ <b>Оценка не удалась</b>\n\n{result.error_message}",
+                    reply_markup=get_result_keyboard(show_breakdown=False)
+                )
     
     except Exception as e:
         logger.error(f"Evaluation error: {e}")
@@ -960,16 +1142,22 @@ def format_evaluation_result(result: LotEvaluationResult) -> str:
         verdict_emoji = "❌"
         verdict_color = "НЕ ВЫГОДНО"
     
+    price_label = "Ставка" if result.deal_type == "Аренда" else "Цена"
+    price_unit = "₽/мес" if result.deal_type == "Аренда" else "₽"
+    price_per_sqm_label = "Ваша ставка за м²" if result.deal_type == "Аренда" else "Ваша цена за м²"
+    market_price_per_sqm_label = "Рыночная ставка за м²" if result.deal_type == "Аренда" else "Рыночная цена за м²"
+    price_per_sqm_unit = "₽/м²/мес" if result.deal_type == "Аренда" else "₽"
+
     text = (
         f"🎯 <b>ОЦЕНКА ЛОТА</b>\n\n"
         f"📍 <b>Адрес:</b> {result.address}\n"
         f"🏗️ <b>Сегмент:</b> {result.segment}\n"
         f"📐 <b>Площадь:</b> {result.area:,.0f} м²\n"
-        f"💵 <b>Цена:</b> {result.price:,.0f} ₽\n\n"
+        f"💵 <b>{price_label}:</b> {result.price:,.0f} {price_unit}\n\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n\n"
         f"📊 <b>СРАВНЕНИЕ С РЫНКОМ</b>\n\n"
-        f"• Ваша цена за м²: {result.price_per_sqm:,.0f} ₽\n"
-        f"• Рыночная цена за м²: {result.market_price_per_sqm:,.0f} ₽\n"
+        f"• {price_per_sqm_label}: {result.price_per_sqm:,.0f} {price_per_sqm_unit}\n"
+        f"• {market_price_per_sqm_label}: {result.market_price_per_sqm:,.0f} {price_per_sqm_unit}\n"
     )
     
     # Отклонение с эмодзи
@@ -980,6 +1168,9 @@ def format_evaluation_result(result: LotEvaluationResult) -> str:
     
     text += "\n━━━━━━━━━━━━━━━━━━━━━━\n\n"
     
+    if result.deal_type == "Аренда" and result.gap_yearly > 0:
+        text += f"• Рыночная ставка за объект: {result.gap_yearly / 12.0:,.0f} ₽/мес\n"
+
     # Инвестиционные показатели (для покупки)
     if result.deal_type == "Покупка":
         text += "💰 <b>ИНВЕСТИЦИОННЫЕ ПОКАЗАТЕЛИ</b>\n\n"

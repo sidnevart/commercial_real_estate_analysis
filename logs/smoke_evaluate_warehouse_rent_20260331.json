@@ -1,0 +1,389 @@
+{
+  "test_name": "eval_warehouse_rent_live_20260331",
+  "started_at": "2026-03-31T01:02:22.619545",
+  "finished_at": "2026-03-31T01:02:49.412338",
+  "success": true,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-03-31T01:02:22.728079",
+      "description": "Clear previous state",
+      "data": {
+        "text": "/cancel",
+        "message_id": 1603238
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 108
+    },
+    {
+      "step_num": 2,
+      "step_type": "send_message",
+      "timestamp": "2026-03-31T01:02:23.850729",
+      "description": "Start evaluation",
+      "data": {
+        "text": "/evaluate",
+        "message_id": 1603239
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 121
+    },
+    {
+      "step_num": 3,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-31T01:02:26.208488",
+      "description": "Wait for /evaluate prompt",
+      "data": {
+        "message_id": 1603240,
+        "text": "🎯 **Оценка лота**\n\nВведите данные объекта для оценки:\n\n• Адрес объекта, или\n• Ссылку на CIAN, или\n• ID лота с torgi.gov.ru\n\n**Примеры:**\n• Москва, Ленинский пр-т 42\n• 21000005000000029048\n• https://torgi.gov.ru/new/public/lots/lot/...\n\nДля отмены введите /cancel",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2356
+    },
+    {
+      "step_num": 4,
+      "step_type": "send_message",
+      "timestamp": "2026-03-31T01:02:26.318021",
+      "description": "Enter warehouse address",
+      "data": {
+        "text": "Россия, Московская область, городской округ Балашиха, деревня Пуршево",
+        "message_id": 1603241
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 109
+    },
+    {
+      "step_num": 5,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-31T01:02:28.427174",
+      "description": "Wait geocoding",
+      "data": {
+        "message_id": 1603244,
+        "text": "📍 **Найден адрес:**\nРоссия, Московская область, городской округ Балашиха, деревня Пуршево\n\nЭто верный адрес?",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "✅ Да, верно",
+            "data": "eval_address_confirm"
+          },
+          {
+            "text": "❌ Нет",
+            "data": "eval_address_reject"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2108
+    },
+    {
+      "step_num": 6,
+      "step_type": "click_button",
+      "timestamp": "2026-03-31T01:02:28.596519",
+      "description": "Confirm address",
+      "data": {
+        "button_text": "✅ Да, верно",
+        "callback_data": "eval_address_confirm"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 169
+    },
+    {
+      "step_num": 7,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-31T01:02:30.723784",
+      "description": "Wait segment prompt",
+      "data": {
+        "message_id": 1603244,
+        "text": "✅ Адрес подтверждён!\n\n🏢 **Выберите сегмент недвижимости:**",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "🏢 Офис",
+            "data": "eval_seg_office"
+          },
+          {
+            "text": "🏪 Стрит-ритейл",
+            "data": "eval_seg_retail"
+          },
+          {
+            "text": "🏛️ ОСЗ / здание",
+            "data": "eval_seg_building"
+          },
+          {
+            "text": "📦 Склад",
+            "data": "eval_seg_warehouse"
+          },
+          {
+            "text": "🏭 Производство",
+            "data": "eval_seg_industrial"
+          },
+          {
+            "text": "🌍 Земля",
+            "data": "eval_seg_land"
+          },
+          {
+            "text": "❌ Отмена",
+            "data": "eval_cancel"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2125
+    },
+    {
+      "step_num": 8,
+      "step_type": "click_button",
+      "timestamp": "2026-03-31T01:02:30.899953",
+      "description": "Select warehouse segment",
+      "data": {
+        "button_text": "📦 Склад",
+        "callback_data": "eval_seg_warehouse"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 175
+    },
+    {
+      "step_num": 9,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-31T01:02:32.998986",
+      "description": "Wait area prompt",
+      "data": {
+        "message_id": 1603244,
+        "text": "✅ Сегмент: **Склад**\n\n📐 **Введите площадь объекта в м²:**\n\nПримеры: 150, 500.5, 1200",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2097
+    },
+    {
+      "step_num": 10,
+      "step_type": "send_message",
+      "timestamp": "2026-03-31T01:02:33.130237",
+      "description": "Enter area 1200",
+      "data": {
+        "text": "1200",
+        "message_id": 1603245
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 131
+    },
+    {
+      "step_num": 11,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-31T01:02:35.227757",
+      "description": "Wait price prompt",
+      "data": {
+        "message_id": 1603246,
+        "text": "✅ Площадь: **1,200 м²**\n\n💵 **Введите цену в рублях:**\n\n• Для покупки — полная цена объекта\n• Для аренды — ставка за месяц за весь объект\n\nПримеры: 15000000, 25 500 000, 8.5 млн",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2097
+    },
+    {
+      "step_num": 12,
+      "step_type": "send_message",
+      "timestamp": "2026-03-31T01:02:35.346283",
+      "description": "Enter monthly rent 900000",
+      "data": {
+        "text": "900000",
+        "message_id": 1603247
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 118
+    },
+    {
+      "step_num": 13,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-31T01:02:37.445537",
+      "description": "Wait deal type",
+      "data": {
+        "message_id": 1603248,
+        "text": "✅ Цена: **900,000 ₽**\n\n💼 **Выберите тип сделки:**\n__Если выберете аренду, сумма будет трактоваться как ₽/мес за весь объект.__",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "🏷️ Аренда",
+            "data": "eval_deal_rent"
+          },
+          {
+            "text": "💰 Покупка",
+            "data": "eval_deal_sale"
+          },
+          {
+            "text": "⬅️ Назад",
+            "data": "eval_back_price"
+          },
+          {
+            "text": "❌ Отмена",
+            "data": "eval_cancel"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2098
+    },
+    {
+      "step_num": 14,
+      "step_type": "click_button",
+      "timestamp": "2026-03-31T01:02:37.635620",
+      "description": "Select rent deal type",
+      "data": {
+        "button_text": "🏷️ Аренда",
+        "callback_data": "eval_deal_rent"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 189
+    },
+    {
+      "step_num": 15,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-31T01:02:39.751346",
+      "description": "Wait comparison mode",
+      "data": {
+        "message_id": 1603248,
+        "text": "✅ Тип сделки: **Аренда**\n\n💡 Введённая сумма будет интерпретирована как ставка аренды за весь объект в месяц.\n\n📊 **Выберите базу для сравнения:**\n\n🤖 **Автоматическая** — система подберёт аналоги\n⚙️ **Кастомная** — настроить параметры вручную",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "🤖 Автоматическая",
+            "data": "eval_compare_auto"
+          },
+          {
+            "text": "⚙️ Кастомная",
+            "data": "eval_compare_custom"
+          },
+          {
+            "text": "⬅️ Назад",
+            "data": "eval_back_deal"
+          },
+          {
+            "text": "❌ Отмена",
+            "data": "eval_cancel"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2115
+    },
+    {
+      "step_num": 16,
+      "step_type": "click_button",
+      "timestamp": "2026-03-31T01:02:39.941413",
+      "description": "Select auto comparison",
+      "data": {
+        "button_text": "🤖 Автоматическая",
+        "callback_data": "eval_compare_auto"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 189
+    },
+    {
+      "step_num": 17,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-31T01:02:42.044119",
+      "description": "Wait KPI mode",
+      "data": {
+        "message_id": 1603248,
+        "text": "📈 **Пороговые значения KPI:**\n\n• Мин. доходность: 15.0%\n• Мин. капитализация: 8.0%\n• Макс. срок окупаемости: 15.0 лет\n\nИспользовать эти значения или изменить?",
+        "has_buttons": true,
+        "has_location": false,
+        "buttons": [
+          {
+            "text": "✅ Использовать (доход. 15.0%, капит. 8.0%)",
+            "data": "eval_kpi_default"
+          },
+          {
+            "text": "⚙️ Изменить пороги",
+            "data": "eval_kpi_custom"
+          },
+          {
+            "text": "⬅️ Назад",
+            "data": "eval_back_compare"
+          },
+          {
+            "text": "❌ Отмена",
+            "data": "eval_cancel"
+          }
+        ]
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2101
+    },
+    {
+      "step_num": 18,
+      "step_type": "click_button",
+      "timestamp": "2026-03-31T01:02:42.209462",
+      "description": "Use default KPI",
+      "data": {
+        "button_text": "✅ Использовать (доход. 15.0%, капит. 8.0%)",
+        "callback_data": "eval_kpi_default"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 165
+    },
+    {
+      "step_num": 19,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-31T01:02:44.314202",
+      "description": "Wait processing message",
+      "data": {
+        "message_id": 1603248,
+        "text": "⏳ **Оцениваю объект...**\n\n📍 Россия, Московская область, городской округ Балашиха, деревня Пуршево\n🏢 Склад\n📐 1,200 м²\n💵 900,000 ₽",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2104
+    },
+    {
+      "step_num": 20,
+      "step_type": "receive_message",
+      "timestamp": "2026-03-31T01:02:49.412289",
+      "description": "Wait final warehouse rent result",
+      "data": {
+        "message_id": 1603248,
+        "text": "🎯 **ОЦЕНКА ЛОТА**\n\n📍 **Адрес:** Россия, Московская область, городской округ Балашиха, деревня Пуршево\n🏗️ **Сегмент:** Склад\n📐 **Площадь:** 1,200 м²\n💵 **Ставка:** 900,000 ₽/мес\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📊 **СРАВНЕНИЕ С РЫНКОМ**\n\n• Ваша ставка за м²: 750 ₽/м²/мес\n• Рыночная ставка за м²: 750 ₽/м²/мес\n• Отклонение от рынка: 📈 +0.0%\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n• Рыночная ставка за объект: 900,000 ₽/мес\n🧠 **ВЕРДИКТ:** ✅ **ВЫГОДНО**\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💡 **ОБОСНОВАНИЕ**\n\n✅ Ставка vs рынок: +0.0% ≤ 0.",
+        "has_buttons": true,
+        "wait_seconds": 5.0
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 5097
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total_steps": 20,
+    "successful_steps": 20,
+    "failed_steps": 0,
+    "total_errors": 0
+  }
+}

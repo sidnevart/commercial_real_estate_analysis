@@ -1,0 +1,61 @@
+{
+  "success": true,
+  "address": "Россия, Московская область, городской округ Подольск, деревня Бяконтово",
+  "area": "1492",
+  "segment_button": "Склад",
+  "deal_button": "Покупка",
+  "result_timeout_sec": 900,
+  "expect_evaluate": false,
+  "finished_at": "2026-04-18T18:58:54.634980",
+  "steps": [
+    {
+      "name": "market_intro",
+      "ok": true,
+      "details": "received intro",
+      "message_id": 1621603,
+      "text_preview": "📊 **Анализ рынка недвижимости**  Введите адрес объекта для анализа.  **Примеры:** • Москва, ул. Тверская, 12 • Подольск, Ленина 15 • МО, Химки, Юбилейный пр-т 1  💡 __Совет: указывайте полный адрес для точного геокодирова",
+      "at": "2026-04-18T18:56:04.057339"
+    },
+    {
+      "name": "address_confirm",
+      "ok": true,
+      "details": "received address confirm",
+      "message_id": 1621607,
+      "text_preview": "📍 **Найден адрес:** Россия, Московская область, городской округ Подольск, деревня Бяконтово  Это верный адрес?",
+      "at": "2026-04-18T18:56:04.057339"
+    },
+    {
+      "name": "segment_prompt",
+      "ok": true,
+      "details": "segment prompt shown",
+      "message_id": 1621607,
+      "text_preview": "✅ Адрес подтверждён!  🏢 **Выберите сегмент недвижимости:**",
+      "at": "2026-04-18T18:56:04.057339"
+    },
+    {
+      "name": "area_prompt",
+      "ok": true,
+      "details": "area prompt shown",
+      "message_id": 1621607,
+      "text_preview": "✅ Сегмент: **Склад**  📐 **Введите площадь объекта в м²:**  Примеры: 150, 500.5, 1200",
+      "at": "2026-04-18T18:56:04.057339"
+    },
+    {
+      "name": "deal_prompt",
+      "ok": true,
+      "details": "deal prompt shown",
+      "message_id": 1621609,
+      "text_preview": "✅ Площадь: **1,492 м²**  💼 **Выберите тип сделки:**",
+      "at": "2026-04-18T18:56:04.057339"
+    },
+    {
+      "name": "market_result",
+      "ok": true,
+      "details": "market result shown",
+      "message_id": 1621609,
+      "text_preview": "📊 **АНАЛИЗ РЫНКА**  📍 **Адрес:** Россия, Московская область, городской округ Подольск, деревня Бяконтово 🏗️ **Сегмент:** Склад 📐 **Площадь:** 1,492 м² 💼 **Тип сделки:** Покупка  ━━━━━━━━━━━━━━━━━━━━━━  💰 **РЫНОЧНЫЕ ПОКАЗ",
+      "at": "2026-04-18T18:56:04.057339"
+    }
+  ],
+  "final_text": "📊 **АНАЛИЗ РЫНКА**\n\n📍 **Адрес:** Россия, Московская область, городской округ Подольск, деревня Бяконтово\n🏗️ **Сегмент:** Склад\n📐 **Площадь:** 1,492 м²\n💼 **Тип сделки:** Покупка\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**\n\n• Медианная цена за м²: **107,500** ₽/м²\n• Диапазон: 54,906 — 135,000 ₽/м²\n• Оценка стоимости объекта: **160,390,000** ₽\n• Найдено аналогов: **6**\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📝 **СИТУАЦИЯ НА РЫНКЕ**\n\nРынок неоднородный, большой разброс цен. Средняя выборка, оценка приблизительная.\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n🔗 **ТОП АНАЛОГИ** (6 шт.)\n\n1. Московская область, Подольск городской о...\n   1,494 м², 90,000 ₽/м²\n   📏 0.1 км\n   [Открыть](https://podolsk.cian.ru/sale/commercial/328367427)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=sale&engine_version=2&offer_type=offices&minarea=746&maxarea=2238&office_type%5B0%5D=3&region=4593&center=55.477465%2C37.635682&zoom=15)\n2. Московская область, Домодедово городской...\n   864 м², 135,000 ₽/м²\n   📏 3.6 км\n   [Открыть](https://domodedovo.cian.ru/sale/commercial/322275671)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=sale&engine_version=2&offer_type=offices&minarea=746&maxarea=2238&office_type%5B0%5D=3&region=4593&center=55.477465%2C37.635682&zoom=15)\n3. Московская область, Домодедово городской...\n   1,440 м², 135,000 ₽/м²\n   📏 3.6 км\n   [Открыть](https://domodedovo.cian.ru/sale/commercial/322275669)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=sale&engine_version=2&offer_type=offices&minarea=746&maxarea=2238&office_type%5B0%5D=3&region=4593&center=55.477465%2C37.635682&zoom=15)\n4. Московская область, Подольск, Комсомольс...\n   1,129 м², 54,906 ₽/м²\n   📏 7.7 км\n   [Открыть](https://podolsk.cian.ru/sale/commercial/326039182)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=sale&engine_version=2&offer_type=offices&minarea=746&maxarea=2238&office_type%5B0%5D=3&region=4593&center=55.477465%2C37.635682&zoom=15)\n5. Московская область, Ленинский городской ...\n   1,490 м², 90,000 ₽/м²\n   📏 8.6 км\n   [Открыть](https://vidnoye.cian.ru/sale/commercial/326524637)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=sale&engine_version=2&offer_type=offices&minarea=746&maxarea=2238&office_type%5B0%5D=3&region=4593&center=55.477465%2C37.635682&zoom=15)\n6. Московская область, Ленинский городской ...\n   2,200 м², 125,000 ₽/м²\n   📏 8.3 км\n   [Открыть](https://vidnoye.cian.ru/sale/commercial/327285301)\n   • Источник: CIAN live\n   • [Выдача CIAN (карта)](https://www.cian.ru/map/?deal_type=sale&engine_version=2&offer_type=offices&minarea=746&maxarea=2238&office_type%5B0%5D=3&region=4593&center=55.477465%2C37.635682&zoom=15)"
+}

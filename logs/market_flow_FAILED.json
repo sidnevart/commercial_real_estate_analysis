@@ -1,0 +1,97 @@
+{
+  "test_name": "market_office_sale",
+  "started_at": "2026-02-26T18:09:14.634193",
+  "finished_at": "2026-02-26T18:09:20.628012",
+  "success": true,
+  "steps": [
+    {
+      "step_num": 1,
+      "step_type": "send_message",
+      "timestamp": "2026-02-26T18:09:14.744473",
+      "description": "Clear previous state",
+      "data": {
+        "text": "/cancel",
+        "message_id": 1573818
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 109
+    },
+    {
+      "step_num": 2,
+      "step_type": "send_message",
+      "timestamp": "2026-02-26T18:09:16.216328",
+      "description": "Start market analysis",
+      "data": {
+        "text": "/market",
+        "message_id": 1573819
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 470
+    },
+    {
+      "step_num": 3,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-26T18:09:18.090517",
+      "description": "Wait for address prompt",
+      "data": {
+        "message_id": 1573820,
+        "text": "📊 **Анализ рынка недвижимости**\n\nВведите адрес объекта для анализа.\n\n**Примеры:**\n• Москва, ул. Тверская, 12\n• Подольск, Ленина 15\n• МО, Химки, Юбилейный пр-т 1\n\n💡 __Совет: указывайте полный адрес для точного геокодирования.__\n\nДля отмены введите /cancel",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 1872
+    },
+    {
+      "step_num": 4,
+      "step_type": "assertion",
+      "timestamp": "2026-02-26T18:09:18.090653",
+      "description": "Assert 'адрес' in response address prompt",
+      "data": {
+        "expected": "адрес",
+        "actual_preview": "📊 **Анализ рынка недвижимости**\n\nВведите адрес объекта для анализа.\n\n**Примеры:**\n• Москва, ул. Тверская, 12\n• Подольск, Ленина 15\n• МО, Химки, Юбилейный пр-т 1\n\n💡 __Совет: указывайте полный адрес для"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": null
+    },
+    {
+      "step_num": 5,
+      "step_type": "send_message",
+      "timestamp": "2026-02-26T18:09:18.211734",
+      "description": "Enter address",
+      "data": {
+        "text": "Москва, Тверская 12",
+        "message_id": 1573821
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 120
+    },
+    {
+      "step_num": 6,
+      "step_type": "receive_message",
+      "timestamp": "2026-02-26T18:09:20.627687",
+      "description": "Wait for geocoding result",
+      "data": {
+        "message_id": 1573822,
+        "text": "❌ **Адрес не найден**\n\nВозможные причины:\n• Опечатка в названии улицы\n• Отсутствует номер дома\n• Некорректный формат\n\nПопробуйте ввести адрес заново.",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2415
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total_steps": 6,
+    "successful_steps": 6,
+    "failed_steps": 0,
+    "total_errors": 0
+  }
+}

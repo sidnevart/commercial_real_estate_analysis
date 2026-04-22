@@ -18,6 +18,7 @@ from bot.handlers.admin import (
     AdminStates,
     cmd_admin,
     is_admin,
+    is_super_admin,
     get_admin_ids,
     handle_admin_close,
     handle_back_to_main,
@@ -29,13 +30,34 @@ from bot.handlers.admin import (
     handle_yield_input,
     handle_edit_capitalization,
     handle_capitalization_input,
-    handle_parser_menu,
+    handle_parser,
     handle_toggle_parser,
     handle_run_parser,
-    handle_reload_flags,
+    handle_torgi_parser,
+    handle_toggle_torgi_parser,
+    handle_group_mode,
+    handle_toggle_group_mode,
+    handle_notifications,
+    handle_toggle_notifications,
+    handle_manage_admins,
+    handle_list_admins,
+    handle_add_admin_start,
+    handle_add_admin_input,
+    handle_remove_admin_start,
+    handle_remove_admin_input,
     get_admin_main_keyboard,
     get_settings_keyboard,
     get_parser_keyboard,
+    get_torgi_parser_keyboard,
+    get_group_mode_keyboard,
+    get_notifications_keyboard,
+    get_admin_management_keyboard,
+    add_admin,
+    remove_admin,
+    load_admins_from_file,
+    save_admins_to_file,
+    SUPER_ADMIN_ID,
+    ADMIN_FILE,
 )
 
 
@@ -120,7 +142,7 @@ class TestAdminCommand:
                     mock_message.answer.assert_called_once()
                     
                     call_args = mock_message.answer.call_args
-                    assert "Панель администратора" in call_args[0][0]
+                    assert "Панель управления" in call_args[0][0]
     
     @pytest.mark.asyncio
     async def test_admin_command_unauthorized(self, mock_message, mock_fsm_context):
@@ -430,7 +452,7 @@ class TestParserManagement:
                 mock_flags.parser_enabled = True
                 
                 # Act
-                await handle_parser_menu(mock_callback_query)
+                await handle_parser(mock_callback_query)
                 
                 # Assert
                 mock_callback_query.answer.assert_called_once()
@@ -444,11 +466,13 @@ class TestParserManagement:
         
         with patch('bot.handlers.admin.is_admin', return_value=True):
             with patch('bot.handlers.admin.toggle_parser', return_value=False):
-                # Act
-                await handle_toggle_parser(mock_callback_query)
-                
-                # Assert
-                mock_callback_query.answer.assert_called_once()
+                with patch('bot.handlers.admin.feature_flags') as mock_flags:
+                    mock_flags.local_mode = False  # Не локальный режим
+                    # Act
+                    await handle_toggle_parser(mock_callback_query)
+                    
+                    # Assert - может вызываться несколько раз (callback.answer + show_alert)
+                    assert mock_callback_query.answer.call_count >= 1
     
     @pytest.mark.asyncio
     async def test_toggle_parser_unauthorized(self, mock_callback_query):
@@ -462,30 +486,6 @@ class TestParserManagement:
             
             # Assert
             mock_callback_query.answer.assert_called()
-
-
-class TestFeatureFlagsReload:
-    """Тесты перезагрузки флагов"""
-    
-    @pytest.mark.asyncio
-    async def test_reload_flags(self, mock_callback_query):
-        """Перезагрузка флагов"""
-        # Arrange
-        mock_callback_query.data = "admin_reload_flags"
-        
-        with patch('bot.handlers.admin.is_admin', return_value=True):
-            with patch('bot.handlers.admin.feature_flags') as mock_flags:
-                mock_flags.get_all.return_value = {
-                    'parser_enabled': True,
-                    'gpt_enabled': False
-                }
-                
-                # Act
-                await handle_reload_flags(mock_callback_query)
-                
-                # Assert
-                mock_flags.reload.assert_called_once()
-                mock_callback_query.message.edit_text.assert_called_once()
 
 
 class TestKeyboards:
@@ -582,3 +582,520 @@ class TestSecurityChecks:
             
             # Assert
             mock_fsm_context.clear.assert_called_once()
+
+# =====================
+# ДОПОЛНИТЕЛЬНЫЕ ТЕСТЫ ДЛЯ ПОВЫШЕНИЯ ПОКРЫТИЯ
+# =====================
+
+
+class TestSuperAdmin:
+    """Тесты проверки супер-админа"""
+    
+    def test_is_super_admin_true(self):
+        """Главный админ определяется корректно"""
+        assert is_super_admin(SUPER_ADMIN_ID) is True
+    
+    def test_is_super_admin_false(self):
+        """Обычный пользователь не является супер-админом"""
+        assert is_super_admin(123456789) is False
+
+
+class TestAdminFileOperations:
+    """Тесты работы с файлом админов"""
+    
+    def test_load_admins_from_file_not_exists(self):
+        """Загрузка из несуществующего файла"""
+        with patch('os.path.exists', return_value=False):
+            result = load_admins_from_file()
+            assert result == set()
+    
+    def test_load_admins_from_file_success(self):
+        """Успешная загрузка из файла"""
+        import json
+        mock_data = {'admin_ids': [111, 222, 333]}
+        
+        with patch('os.path.exists', return_value=True):
+            with patch('builtins.open', MagicMock(return_value=MagicMock(
+                __enter__=lambda s: MagicMock(read=lambda: json.dumps(mock_data)),
+                __exit__=lambda *a: None
+            ))):
+                with patch('json.load', return_value=mock_data):
+                    result = load_admins_from_file()
+                    assert 111 in result
+                    assert 222 in result
+                    assert 333 in result
+    
+    def test_load_admins_from_file_exception(self):
+        """Обработка ошибки при загрузке"""
+        with patch('os.path.exists', return_value=True):
+            with patch('builtins.open', side_effect=Exception("File error")):
+                result = load_admins_from_file()
+                assert result == set()
+    
+    def test_save_admins_to_file_success(self):
+        """Успешное сохранение в файл"""
+        admin_ids = {111, 222}
+        
+        mock_file = MagicMock()
+        with patch('os.makedirs'):
+            with patch('builtins.open', return_value=mock_file):
+                mock_file.__enter__ = MagicMock(return_value=mock_file)
+                mock_file.__exit__ = MagicMock(return_value=False)
+                
+                # Should not raise
+                save_admins_to_file(admin_ids)
+    
+    def test_save_admins_to_file_exception(self):
+        """Обработка ошибки при сохранении"""
+        admin_ids = {111}
+        
+        with patch('os.makedirs', side_effect=Exception("Dir error")):
+            # Should not raise, just log error
+            save_admins_to_file(admin_ids)
+
+
+class TestAddRemoveAdmin:
+    """Тесты добавления/удаления админов"""
+    
+    def test_add_admin_success(self):
+        """Успешное добавление админа"""
+        with patch('bot.handlers.admin.get_admin_ids', return_value=set()):
+            with patch('bot.handlers.admin.save_admins_to_file'):
+                result = add_admin(12345)
+                assert result is True
+    
+    def test_add_admin_already_exists(self):
+        """Попытка добавить существующего админа"""
+        with patch('bot.handlers.admin.get_admin_ids', return_value={12345}):
+            with patch('bot.handlers.admin.save_admins_to_file'):
+                result = add_admin(12345)
+                assert result is False
+    
+    def test_remove_admin_success(self):
+        """Успешное удаление админа"""
+        with patch('bot.handlers.admin.get_admin_ids', return_value={12345}):
+            with patch('bot.handlers.admin.save_admins_to_file'):
+                result = remove_admin(12345)
+                assert result is True
+    
+    def test_remove_admin_not_exists(self):
+        """Попытка удалить несуществующего админа"""
+        with patch('bot.handlers.admin.get_admin_ids', return_value=set()):
+            with patch('bot.handlers.admin.save_admins_to_file'):
+                result = remove_admin(12345)
+                assert result is False
+
+
+class TestTorgiParserHandlers:
+    """Тесты хэндлеров парсера торгов"""
+    
+    @pytest.mark.asyncio
+    async def test_torgi_parser_menu_authorized(self, mock_callback_query):
+        """Меню парсера торгов для авторизованного пользователя"""
+        mock_callback_query.data = "admin_torgi_parser"
+        mock_callback_query.from_user.id = SUPER_ADMIN_ID
+        
+        with patch('bot.handlers.admin.is_admin', return_value=True):
+            with patch('bot.handlers.admin.feature_flags') as mock_flags:
+                mock_flags.torgi_parser_enabled = True
+                mock_flags.local_mode = False
+                
+                await handle_torgi_parser(mock_callback_query)
+                
+                mock_callback_query.answer.assert_called()
+                mock_callback_query.message.edit_text.assert_called_once()
+    
+    @pytest.mark.asyncio
+    async def test_torgi_parser_menu_local_mode(self, mock_callback_query):
+        """Меню парсера торгов в локальном режиме"""
+        mock_callback_query.data = "admin_torgi_parser"
+        mock_callback_query.from_user.id = SUPER_ADMIN_ID
+        
+        with patch('bot.handlers.admin.is_admin', return_value=True):
+            with patch('bot.handlers.admin.feature_flags') as mock_flags:
+                mock_flags.torgi_parser_enabled = False
+                mock_flags.local_mode = True
+                
+                await handle_torgi_parser(mock_callback_query)
+                
+                call_args = mock_callback_query.message.edit_text.call_args
+                assert "Локальный режим" in call_args[0][0]
+    
+    @pytest.mark.asyncio
+    async def test_toggle_torgi_parser_authorized(self, mock_callback_query):
+        """Переключение парсера торгов"""
+        mock_callback_query.data = "admin_toggle_torgi_parser"
+        mock_callback_query.from_user.id = SUPER_ADMIN_ID
+        
+        with patch('bot.handlers.admin.is_admin', return_value=True):
+            with patch('bot.handlers.admin.feature_flags') as mock_flags:
+                mock_flags.torgi_parser_enabled = False
+                mock_flags.local_mode = False
+                
+                await handle_toggle_torgi_parser(mock_callback_query)
+                
+                mock_flags.set_flag.assert_called_with('torgi_parser_enabled', True)
+    
+    @pytest.mark.asyncio
+    async def test_toggle_torgi_parser_local_mode(self, mock_callback_query):
+        """Попытка переключить парсер в локальном режиме"""
+        mock_callback_query.data = "admin_toggle_torgi_parser"
+        mock_callback_query.from_user.id = SUPER_ADMIN_ID
+        
+        with patch('bot.handlers.admin.is_admin', return_value=True):
+            with patch('bot.handlers.admin.feature_flags') as mock_flags:
+                mock_flags.local_mode = True
+                
+                await handle_toggle_torgi_parser(mock_callback_query)
+                
+                # Должен показать предупреждение
+                assert any(
+                    "локальном режиме" in str(call).lower()
+                    for call in mock_callback_query.answer.call_args_list
+                )
+
+
+class TestGroupModeHandlers:
+    """Тесты хэндлеров режима групп"""
+    
+    @pytest.mark.asyncio
+    async def test_group_mode_menu_authorized(self, mock_callback_query):
+        """Меню режима групп для авторизованного пользователя"""
+        mock_callback_query.data = "admin_group_mode"
+        mock_callback_query.from_user.id = SUPER_ADMIN_ID
+        
+        with patch('bot.handlers.admin.is_admin', return_value=True):
+            with patch('bot.handlers.admin.feature_flags') as mock_flags:
+                mock_flags.group_mode_enabled = True
+                
+                await handle_group_mode(mock_callback_query)
+                
+                mock_callback_query.message.edit_text.assert_called_once()
+                call_args = mock_callback_query.message.edit_text.call_args
+                assert "группах" in call_args[0][0].lower()
+    
+    @pytest.mark.asyncio
+    async def test_toggle_group_mode_authorized(self, mock_callback_query):
+        """Переключение режима групп"""
+        mock_callback_query.data = "admin_toggle_group_mode"
+        mock_callback_query.from_user.id = SUPER_ADMIN_ID
+        
+        with patch('bot.handlers.admin.is_admin', return_value=True):
+            with patch('bot.handlers.admin.feature_flags') as mock_flags:
+                mock_flags.group_mode_enabled = False
+                
+                await handle_toggle_group_mode(mock_callback_query)
+                
+                mock_flags.set_flag.assert_called_with('group_mode_enabled', True)
+
+
+class TestNotificationsHandlers:
+    """Тесты хэндлеров уведомлений"""
+    
+    @pytest.mark.asyncio
+    async def test_notifications_menu_authorized(self, mock_callback_query):
+        """Меню уведомлений для авторизованного пользователя"""
+        mock_callback_query.data = "admin_notifications"
+        mock_callback_query.from_user.id = SUPER_ADMIN_ID
+        
+        with patch('bot.handlers.admin.is_admin', return_value=True):
+            with patch('bot.handlers.admin.feature_flags') as mock_flags:
+                mock_flags.notifications_enabled = True
+                
+                await handle_notifications(mock_callback_query)
+                
+                mock_callback_query.message.edit_text.assert_called_once()
+    
+    @pytest.mark.asyncio
+    async def test_toggle_notifications_authorized(self, mock_callback_query):
+        """Переключение уведомлений"""
+        mock_callback_query.data = "admin_toggle_notifications"
+        mock_callback_query.from_user.id = SUPER_ADMIN_ID
+        
+        with patch('bot.handlers.admin.is_admin', return_value=True):
+            with patch('bot.handlers.admin.feature_flags') as mock_flags:
+                mock_flags.notifications_enabled = False
+                
+                await handle_toggle_notifications(mock_callback_query)
+                
+                mock_flags.set_flag.assert_called_with('notifications_enabled', True)
+
+
+class TestAdminManagement:
+    """Тесты управления админами"""
+    
+    @pytest.mark.asyncio
+    async def test_manage_admins_super_admin(self, mock_callback_query):
+        """Меню управления админами для супер-админа"""
+        mock_callback_query.data = "admin_manage_admins"
+        mock_callback_query.from_user.id = SUPER_ADMIN_ID
+        
+        with patch('bot.handlers.admin.get_admin_ids', return_value={SUPER_ADMIN_ID, 123}):
+            await handle_manage_admins(mock_callback_query)
+            
+            mock_callback_query.message.edit_text.assert_called_once()
+    
+    @pytest.mark.asyncio
+    async def test_manage_admins_not_super_admin(self, mock_callback_query):
+        """Попытка управления админами не супер-админом"""
+        mock_callback_query.data = "admin_manage_admins"
+        mock_callback_query.from_user.id = 999999
+        
+        await handle_manage_admins(mock_callback_query)
+        
+        # Должен показать ошибку доступа
+        assert mock_callback_query.answer.called
+    
+    @pytest.mark.asyncio
+    async def test_list_admins_super_admin(self, mock_callback_query):
+        """Список админов для супер-админа"""
+        mock_callback_query.data = "admin_list_admins"
+        mock_callback_query.from_user.id = SUPER_ADMIN_ID
+        
+        with patch('bot.handlers.admin.get_admin_ids', return_value={SUPER_ADMIN_ID, 111, 222}):
+            await handle_list_admins(mock_callback_query)
+            
+            mock_callback_query.message.edit_text.assert_called_once()
+            call_args = mock_callback_query.message.edit_text.call_args
+            assert "111" in call_args[0][0] or "222" in call_args[0][0]
+    
+    @pytest.mark.asyncio
+    async def test_add_admin_start_super_admin(self, mock_callback_query, mock_fsm_context):
+        """Начало добавления админа"""
+        mock_callback_query.data = "admin_add_admin"
+        mock_callback_query.from_user.id = SUPER_ADMIN_ID
+        
+        await handle_add_admin_start(mock_callback_query, mock_fsm_context)
+        
+        mock_callback_query.message.edit_text.assert_called_once()
+        mock_fsm_context.set_state.assert_called_with(AdminStates.adding_admin)
+    
+    @pytest.mark.asyncio
+    async def test_add_admin_input_success(self, mock_message, mock_fsm_context):
+        """Успешное добавление админа"""
+        mock_message.text = "12345"
+        
+        with patch('bot.handlers.admin.add_admin', return_value=True):
+            await handle_add_admin_input(mock_message, mock_fsm_context)
+            
+            mock_message.answer.assert_called()
+            mock_fsm_context.clear.assert_called_once()
+    
+    @pytest.mark.asyncio
+    async def test_add_admin_input_already_exists(self, mock_message, mock_fsm_context):
+        """Попытка добавить существующего админа"""
+        mock_message.text = "12345"
+        
+        with patch('bot.handlers.admin.add_admin', return_value=False):
+            await handle_add_admin_input(mock_message, mock_fsm_context)
+            
+            call_args = mock_message.answer.call_args
+            assert "уже" in call_args[0][0].lower()
+    
+    @pytest.mark.asyncio
+    async def test_add_admin_input_cancel(self, mock_message, mock_fsm_context):
+        """Отмена добавления админа"""
+        mock_message.text = "/cancel"
+        
+        await handle_add_admin_input(mock_message, mock_fsm_context)
+        
+        mock_fsm_context.clear.assert_called_once()
+    
+    @pytest.mark.asyncio
+    async def test_add_admin_input_invalid(self, mock_message, mock_fsm_context):
+        """Неверный формат ID"""
+        mock_message.text = "not_a_number"
+        
+        await handle_add_admin_input(mock_message, mock_fsm_context)
+        
+        call_args = mock_message.answer.call_args
+        assert "числовой" in call_args[0][0].lower()
+    
+    @pytest.mark.asyncio
+    async def test_remove_admin_start_super_admin(self, mock_callback_query, mock_fsm_context):
+        """Начало удаления админа"""
+        mock_callback_query.data = "admin_remove_admin"
+        mock_callback_query.from_user.id = SUPER_ADMIN_ID
+        
+        with patch('bot.handlers.admin.get_admin_ids', return_value={SUPER_ADMIN_ID, 111}):
+            await handle_remove_admin_start(mock_callback_query, mock_fsm_context)
+            
+            mock_callback_query.message.edit_text.assert_called_once()
+            mock_fsm_context.set_state.assert_called_with(AdminStates.removing_admin)
+    
+    @pytest.mark.asyncio
+    async def test_remove_admin_input_success(self, mock_message, mock_fsm_context):
+        """Успешное удаление админа"""
+        mock_message.text = "12345"
+        
+        with patch('bot.handlers.admin.remove_admin', return_value=True):
+            await handle_remove_admin_input(mock_message, mock_fsm_context)
+            
+            mock_message.answer.assert_called()
+            mock_fsm_context.clear.assert_called_once()
+    
+    @pytest.mark.asyncio
+    async def test_remove_admin_input_not_exists(self, mock_message, mock_fsm_context):
+        """Попытка удалить несуществующего админа"""
+        mock_message.text = "12345"
+        
+        with patch('bot.handlers.admin.remove_admin', return_value=False):
+            await handle_remove_admin_input(mock_message, mock_fsm_context)
+            
+            call_args = mock_message.answer.call_args
+            assert "не является" in call_args[0][0].lower()
+    
+    @pytest.mark.asyncio
+    async def test_remove_admin_input_super_admin_protected(self, mock_message, mock_fsm_context):
+        """Нельзя удалить супер-админа"""
+        mock_message.text = str(SUPER_ADMIN_ID)
+        
+        await handle_remove_admin_input(mock_message, mock_fsm_context)
+        
+        call_args = mock_message.answer.call_args
+        assert "нельзя" in call_args[0][0].lower()
+    
+    @pytest.mark.asyncio
+    async def test_remove_admin_input_cancel(self, mock_message, mock_fsm_context):
+        """Отмена удаления админа"""
+        mock_message.text = "/cancel"
+        
+        await handle_remove_admin_input(mock_message, mock_fsm_context)
+        
+        mock_fsm_context.clear.assert_called_once()
+    
+    @pytest.mark.asyncio
+    async def test_remove_admin_input_invalid(self, mock_message, mock_fsm_context):
+        """Неверный формат ID при удалении"""
+        mock_message.text = "not_a_number"
+        
+        await handle_remove_admin_input(mock_message, mock_fsm_context)
+        
+        call_args = mock_message.answer.call_args
+        assert "числовой" in call_args[0][0].lower()
+
+
+class TestAdditionalKeyboards:
+    """Тесты дополнительных клавиатур"""
+    
+    def test_torgi_parser_keyboard_enabled(self):
+        """Клавиатура парсера торгов (включён)"""
+        with patch('bot.handlers.admin.feature_flags') as mock_flags:
+            mock_flags.torgi_parser_enabled = True
+            
+            keyboard = get_torgi_parser_keyboard()
+            
+            assert keyboard is not None
+            button_texts = [btn.text for row in keyboard.inline_keyboard for btn in row]
+            assert any("Выключить" in text for text in button_texts)
+    
+    def test_torgi_parser_keyboard_disabled(self):
+        """Клавиатура парсера торгов (выключен)"""
+        with patch('bot.handlers.admin.feature_flags') as mock_flags:
+            mock_flags.torgi_parser_enabled = False
+            
+            keyboard = get_torgi_parser_keyboard()
+            
+            button_texts = [btn.text for row in keyboard.inline_keyboard for btn in row]
+            assert any("Включить" in text for text in button_texts)
+    
+    def test_group_mode_keyboard_enabled(self):
+        """Клавиатура режима групп (включён)"""
+        with patch('bot.handlers.admin.feature_flags') as mock_flags:
+            mock_flags.group_mode_enabled = True
+            
+            keyboard = get_group_mode_keyboard()
+            
+            button_texts = [btn.text for row in keyboard.inline_keyboard for btn in row]
+            assert any("Выключить" in text for text in button_texts)
+    
+    def test_group_mode_keyboard_disabled(self):
+        """Клавиатура режима групп (выключен)"""
+        with patch('bot.handlers.admin.feature_flags') as mock_flags:
+            mock_flags.group_mode_enabled = False
+            
+            keyboard = get_group_mode_keyboard()
+            
+            button_texts = [btn.text for row in keyboard.inline_keyboard for btn in row]
+            assert any("Включить" in text for text in button_texts)
+    
+    def test_notifications_keyboard_enabled(self):
+        """Клавиатура уведомлений (включены)"""
+        with patch('bot.handlers.admin.feature_flags') as mock_flags:
+            mock_flags.notifications_enabled = True
+            
+            keyboard = get_notifications_keyboard()
+            
+            button_texts = [btn.text for row in keyboard.inline_keyboard for btn in row]
+            assert any("Выключить" in text for text in button_texts)
+    
+    def test_notifications_keyboard_disabled(self):
+        """Клавиатура уведомлений (выключены)"""
+        with patch('bot.handlers.admin.feature_flags') as mock_flags:
+            mock_flags.notifications_enabled = False
+            
+            keyboard = get_notifications_keyboard()
+            
+            button_texts = [btn.text for row in keyboard.inline_keyboard for btn in row]
+            assert any("Включить" in text for text in button_texts)
+    
+    def test_admin_management_keyboard(self):
+        """Клавиатура управления админами"""
+        keyboard = get_admin_management_keyboard()
+        
+        assert keyboard is not None
+        assert len(keyboard.inline_keyboard) >= 3
+        
+        button_texts = [btn.text for row in keyboard.inline_keyboard for btn in row]
+        assert any("Список" in text for text in button_texts)
+        assert any("Добавить" in text for text in button_texts)
+        assert any("Удалить" in text for text in button_texts)
+    
+    def test_admin_main_keyboard_for_super_admin(self):
+        """Главная клавиатура для супер-админа включает управление админами"""
+        with patch('bot.handlers.admin.feature_flags') as mock_flags:
+            mock_flags.parser_enabled = True
+            mock_flags.torgi_parser_enabled = True
+            mock_flags.notifications_enabled = True
+            mock_flags.group_mode_enabled = True
+            
+            keyboard = get_admin_main_keyboard(user_id=SUPER_ADMIN_ID)
+            
+            button_texts = [btn.text for row in keyboard.inline_keyboard for btn in row]
+            assert any("админ" in text.lower() for text in button_texts)
+    
+    def test_admin_main_keyboard_for_regular_admin(self):
+        """Главная клавиатура для обычного админа не включает управление админами"""
+        with patch('bot.handlers.admin.feature_flags') as mock_flags:
+            mock_flags.parser_enabled = True
+            mock_flags.torgi_parser_enabled = True
+            mock_flags.notifications_enabled = True
+            mock_flags.group_mode_enabled = True
+            
+            keyboard = get_admin_main_keyboard(user_id=999999)
+            
+            button_texts = [btn.text for row in keyboard.inline_keyboard for btn in row]
+            # Для обычного админа не должно быть кнопки управления админами
+            assert not any("Управление админами" in text for text in button_texts)
+
+
+class TestRunParserHandler:
+    """Тесты ручного запуска парсера"""
+    
+    @pytest.mark.asyncio
+    async def test_run_parser_local_mode(self, mock_callback_query):
+        """Запуск парсера в локальном режиме должен быть недоступен"""
+        mock_callback_query.data = "admin_run_parser"
+        mock_callback_query.from_user.id = SUPER_ADMIN_ID
+        
+        with patch('bot.handlers.admin.is_admin', return_value=True):
+            with patch('bot.handlers.admin.feature_flags') as mock_flags:
+                mock_flags.local_mode = True
+                
+                await handle_run_parser(mock_callback_query)
+                
+                # Должно показать предупреждение о локальном режиме
+                assert any(
+                    "локальном" in str(call).lower()
+                    for call in mock_callback_query.answer.call_args_list
+                )

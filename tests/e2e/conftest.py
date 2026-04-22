@@ -47,7 +47,7 @@ def e2e_config():
         'api_id': CONFIG.get('telegram_api_id'),
         'api_hash': CONFIG.get('telegram_api_hash'),
         'bot_token': CONFIG.get('test_bot_token'),
-        'bot_username': '@test_profile_cian_realestate_bot',
+        'bot_username': '@nedvizhka_analys_with_ai_bot',
         'admin_id': CONFIG.get('admin_user_ids', [764315256])[0] if CONFIG.get('admin_user_ids') else None,
     }
 

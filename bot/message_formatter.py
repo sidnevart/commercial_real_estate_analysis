@@ -4,6 +4,7 @@
 import logging
 from typing import List, Optional
 from core.models import Lot, Offer
+from core.config import CONFIG
 from datetime import datetime
 from pathlib import Path
 import json
@@ -13,6 +14,32 @@ import json
 logger = logging.getLogger(__name__)
 
 class MessageFormatter:
+    @staticmethod
+    def _source_label(offer: Offer) -> str:
+        source = (getattr(offer, "source", "") or "").strip().lower()
+        if source == "live":
+            return "CIAN live"
+        if source == "csv":
+            return "локальная CSV/таблица"
+        if source == "offers_cache":
+            return "SQLite-кэш"
+        return source or "неизвестно"
+
+    @staticmethod
+    def _analog_trace_markdown(offer: Offer) -> str:
+        parts = [f"   • *Источник:* {MessageFormatter._source_label(offer)}"]
+        search_map_url = getattr(offer, "search_map_url", "") or ""
+        search_url = getattr(offer, "search_url", "") or ""
+        if search_map_url:
+            parts.append(f"   • *Выдача CIAN:* [Карта]({search_map_url})")
+        elif search_url:
+            parts.append(f"   • *Выдача CIAN:* [Список]({search_url})")
+        return "\n".join(parts)
+
+    @staticmethod
+    def analog_debug_enabled() -> bool:
+        return bool(CONFIG.get("analog_source_debug_enabled", False))
+
     @staticmethod
     def _safe_float(value, default=0.0):
         """Безопасное преобразование значения в float"""
@@ -25,6 +52,27 @@ class MessageFormatter:
             return float(value)
         except (ValueError, TypeError):
             return default
+
+    @staticmethod
+    def _canonical_rent_metrics(offer: Offer) -> tuple[float, float]:
+        """Возвращает rent total и ₽/м²/мес в каноническом виде для UI."""
+        area = MessageFormatter._safe_float(getattr(offer, "area", 0), 0)
+        price = MessageFormatter._safe_float(getattr(offer, "price", 0), 0)
+        price_per_sqm = MessageFormatter._safe_float(
+            getattr(offer, "price_per_sqm", 0),
+            0,
+        )
+
+        if price >= 1000 and area > 0:
+            return price, price / area
+
+        if price_per_sqm > 15000:
+            price_per_sqm /= 12.0
+
+        if price_per_sqm > 0 and area > 0:
+            return price_per_sqm * area, price_per_sqm
+
+        return price, price_per_sqm
     
     @staticmethod
     def format_lot_analysis(lot: Lot, daily_lot_number: Optional[int] = None) -> str:
@@ -217,9 +265,16 @@ class MessageFormatter:
                 if hasattr(offer, 'distance_to_lot') and offer.distance_to_lot:
                     message += f"   • *Расстояние:* {offer.distance_to_lot:.1f} км\n"
                 
+                # Район если есть
+                if hasattr(offer, 'district') and offer.district:
+                    message += f"   • *Район:* {offer.district}\n"
+                
                 # Ссылка если есть
                 if hasattr(offer, 'url') and offer.url:
                     message += f"   🔗 [Ссылка]({offer.url})\n"
+
+                if MessageFormatter.analog_debug_enabled():
+                    message += MessageFormatter._analog_trace_markdown(offer) + "\n"
                 
                 message += "\n"
         
@@ -227,23 +282,18 @@ class MessageFormatter:
         if rent_offers:
             message += "🔷 *Аренда:*\n"
             for i, offer in enumerate(rent_offers[:3], 1):  # Максимум 3 объявления
-                # ИСПРАВЛЕНО: Правильный расчет цены за м²
-                if hasattr(offer, 'price_per_sqm') and offer.price_per_sqm > 0:
-                    price_per_sqm = offer.price_per_sqm
-                else:
-                    price_per_sqm = offer.price / offer.area if offer.area > 0 else 0
+                total_rent, price_per_sqm = MessageFormatter._canonical_rent_metrics(offer)
                 
                 message += f"{i}. 📍 {offer.address}\n"
                 message += f"   • {offer.area:,.0f} м²\n"
                 
-                # ИСПРАВЛЕНО: Проверяем что цены больше 0
                 if price_per_sqm > 0:
                     message += f"   • {price_per_sqm:,.0f} ₽/м²/мес\n"
                 else:
                     message += f"   • Цена не указана\n"
                     
-                if offer.price > 0:
-                    message += f"   • *Общая аренда:* {offer.price:,.0f} ₽/мес\n"
+                if total_rent > 0:
+                    message += f"   • *Общая аренда:* {total_rent:,.0f} ₽/мес\n"
                 else:
                     message += f"   • *Общая аренда:* Не указана\n"
                 
@@ -251,9 +301,16 @@ class MessageFormatter:
                 if hasattr(offer, 'distance_to_lot') and offer.distance_to_lot:
                     message += f"   • *Расстояние:* {offer.distance_to_lot:.1f} км\n"
                 
+                # Район если есть
+                if hasattr(offer, 'district') and offer.district:
+                    message += f"   • *Район:* {offer.district}\n"
+                
                 # Ссылка если есть
                 if hasattr(offer, 'url') and offer.url:
                     message += f"   🔗 [Ссылка]({offer.url})\n"
+
+                if MessageFormatter.analog_debug_enabled():
+                    message += MessageFormatter._analog_trace_markdown(offer) + "\n"
                 
                 message += "\n"
         

@@ -2,9 +2,18 @@
 
 > Telegram-бот для анализа коммерческой недвижимости на торгах с автоматической оценкой и поиском аналогов.
 
+## ⚡ Важные принципы
+
+1. **Старый проект — эталон:** `/Users/artemsidnev/Documents/Projects/ГОША ПРОЕКТ/commercial_real_estate_analysis_olddd/` — всегда сверяйся с ним при написании кода для парсинга, Chrome, драйверов
+2. **Chrome БЕЗ прокси** — прокси используются только для torgi_async (aiohttp), НЕ для Selenium/Chrome
+3. **Один Chrome на всё приложение** — `parser/chrome_singleton.py` (ChromeSingleton), lazy init
+4. **SQLite кэш аналогов** — `parser/offers_cache.py` (OffersCache), TTL 24h, БД: `data/offers_cache.db`
+5. **5 пользователей, ~15 запросов/день** — не нужны pool'ы, очереди, сложная инфра
+6. **Сервер:** 45.11.93.22, `/opt/commercial_real_estate/`, сервис `cre-bot.service`
+
 ## 📊 Статус проекта
 
-**Последнее обновление:** 2025-01-29
+**Последнее обновление:** 2026-03-05
 
 | Компонент | Статус | Примечания |
 |-----------|--------|------------|
@@ -12,8 +21,8 @@
 | `/evaluate` | ✅ Работает | Оценка лота с KPI |
 | `/analogs` | ✅ Работает | Быстрый поиск аналогов |
 | `/download` | ✅ Работает | Скачивание аналогов в Excel |
+| Live CIAN Search | ✅ Работает | Multi-page + Tab-based, 80 офферов/район |
 | Финансовые расчёты | ✅ Исправлено | Yield, GAP, Payback, Капитализация |
-| E2E тесты | ✅ Проходят | 6 тестов, Telethon |
 
 ## 🏗️ Архитектура
 
@@ -39,7 +48,10 @@ commercial_real_estate_analysis/
 │   └── database.py         # SQLite обёртка
 │
 ├── parser/                 # CIAN парсер
-│   ├── cian_parser_v2.py   # Selenium парсер
+│   ├── chrome_singleton.py # Один Chrome на всё приложение (без прокси)
+│   ├── cian_parser_v2.py   # Selenium парсер (принимает внешний driver)
+│   ├── live_analog_search.py # Live поиск на CIAN через ChromeSingleton
+│   ├── offers_cache.py     # SQLite кэш аналогов (TTL 24ч)
 │   ├── google_sheets.py    # Google Sheets + CSV fallback
 │   └── scheduler_v2.py     # Планировщик задач
 │
@@ -61,10 +73,14 @@ commercial_real_estate_analysis/
 |------|----------|
 | `bot/telegram_bot.py` | Класс `RealEstateBot` — инициализация, setup handlers |
 | `bot/handlers/lot_evaluation.py` | FSM для `/evaluate` — 12 состояний |
+| `bot/handlers/shared.py` | Semaphore(2) для тяжёлых операций |
+| `bot/analog_search.py` | Двухуровневый поиск: CSV → Live CIAN |
 | `core/market_analyzer.py` | `all_analogs` содержит sale+rent для расчёта yield |
 | `core/lot_evaluator.py` | Финансовые расчёты: yield, GAP, payback, капитализация |
-| `parser/google_sheets.py` | CSV fallback, обязательно `lot_uuid` в Offer |
-| `tests/e2e/test_real_flow.py` | E2E тесты с FlowTester |
+| `parser/chrome_singleton.py` | ChromeSingleton — один Chrome, lazy init, без прокси |
+| `parser/live_analog_search.py` | Live поиск: OffersCache(24h) → Chrome → CIAN |
+| `parser/offers_cache.py` | SQLite кэш с search_key MD5, TTL 24ч |
+| `parser/cian_parser_v2.py` | Парсер CIAN (driver= внешний от singleton) |
 
 ## 🚀 Команды
 

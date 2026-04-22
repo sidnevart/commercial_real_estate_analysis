@@ -1,70 +1,70 @@
 {
   "test_name": "edge_addr_reject",
-  "started_at": "2026-02-03T17:11:44.284182",
-  "finished_at": "2026-02-03T17:11:51.625545",
+  "started_at": "2026-02-26T18:04:48.738003",
+  "finished_at": "2026-02-26T18:04:57.024193",
   "success": true,
   "steps": [
     {
       "step_num": 1,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:11:44.418522",
+      "timestamp": "2026-02-26T18:04:48.848678",
       "description": "Send: /cancel",
       "data": {
         "text": "/cancel",
-        "message_id": 1549924
+        "message_id": 1573713
       },
       "success": true,
       "error": null,
-      "duration_ms": 133
+      "duration_ms": 110
     },
     {
       "step_num": 2,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:11:45.588586",
+      "timestamp": "2026-02-26T18:04:50.155477",
       "description": "Send: /market",
       "data": {
         "text": "/market",
-        "message_id": 1549925
+        "message_id": 1573715
       },
       "success": true,
       "error": null,
-      "duration_ms": 168
+      "duration_ms": 306
     },
     {
       "step_num": 3,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:11:47.366524",
+      "timestamp": "2026-02-26T18:04:51.926209",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549926,
+        "message_id": 1573716,
         "text": "📊 **Анализ рынка недвижимости**\n\nВведите адрес объекта для анализа.\n\n**Примеры:**\n• Москва, ул. Тверская, 12\n• Подольск, Ленина 15\n• МО, Химки, Юбилейный пр-т 1\n\n💡 __Совет: указывайте полный адрес для точного геокодирования.__\n\nДля отмены введите /cancel",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 1776
+      "duration_ms": 1770
     },
     {
       "step_num": 4,
       "step_type": "send_message",
-      "timestamp": "2026-02-03T17:11:47.488789",
+      "timestamp": "2026-02-26T18:04:52.047261",
       "description": "Send: Москва, Тверская 12",
       "data": {
         "text": "Москва, Тверская 12",
-        "message_id": 1549927
+        "message_id": 1573717
       },
       "success": true,
       "error": null,
-      "duration_ms": 122
+      "duration_ms": 121
     },
     {
       "step_num": 5,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:11:49.584972",
+      "timestamp": "2026-02-26T18:04:54.258420",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549930,
+        "message_id": 1573720,
         "text": "📍 **Найден адрес:**\nРоссия, Москва, Тверская улица, 12с17\n\nЭто верный адрес?",
         "has_buttons": true,
         "has_location": false,
@@ -81,12 +81,12 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 2095
+      "duration_ms": 2210
     },
     {
       "step_num": 6,
       "step_type": "click_button",
-      "timestamp": "2026-02-03T17:11:49.843989",
+      "timestamp": "2026-02-26T18:04:54.943261",
       "description": "Click button: Нет",
       "data": {
         "button_text": "❌ Нет, ввести заново",
@@ -94,22 +94,22 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 258
+      "duration_ms": 684
     },
     {
       "step_num": 7,
       "step_type": "receive_message",
-      "timestamp": "2026-02-03T17:11:51.624934",
+      "timestamp": "2026-02-26T18:04:57.023877",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1549930,
+        "message_id": 1573720,
         "text": "📍 Введите адрес заново:",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 1780
+      "duration_ms": 2079
     }
   ],
   "errors": [],
