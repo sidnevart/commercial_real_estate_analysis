@@ -35,3 +35,6 @@ checkpoint_*.pkl
 # Logs
 *.log
 logs/docs-site/node_modules/
+
+# Verification reports (generated locally by verify_address_corpus.py)
+data/address_verification*.jsonl
