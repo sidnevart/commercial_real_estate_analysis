@@ -34,6 +34,7 @@ class FeatureFlags:
         'private_chat_mode': False,       # Режим приватного чата (тестирование)
         'test_mode': False,               # Тестовый режим (использовать тестовый токен)
         'group_mode_enabled': False,      # Работа бота в группах (по умолчанию ВЫКЛЮЧЕНО)
+        'mo_address_normalization_v2': False,  # v2 нормализация МО (СНТ/ДНП/хутор, унификация парсеров)
     }
     
     def __init__(self):
@@ -160,6 +161,10 @@ class FeatureFlags:
     @property
     def group_mode_enabled(self) -> bool:
         return self.is_enabled('group_mode_enabled')
+
+    @property
+    def mo_address_normalization_v2(self) -> bool:
+        return self.is_enabled('mo_address_normalization_v2')
 
 
 # Глобальный экземпляр

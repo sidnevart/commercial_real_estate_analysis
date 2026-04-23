@@ -606,7 +606,60 @@ class CianParserV2:
         log.warning(f"❌ Район '{district}' не найден")
         return None
     
+    def _apply_cian_city_aliases(self, city: str) -> str:
+        """Нормализует название МО-города по CIAN-алиасам (балашихинский→балашиха и т.п.)."""
+        if not city:
+            return city
+        city_norm = city.lower().strip().replace("ё", "е")
+        aliases = {
+            "балашихинский": "балашиха",
+            "люберецкий": "люберцы",
+            "красногорский": "красногорск",
+            "одинцовский": "одинцово",
+            "королевский": "королёв",
+            "королев": "королёв",
+            "мытищинский": "мытищи",
+            "химкинский": "химки",
+            "подольский": "подольск",
+            "домодедовский": "домодедово",
+            "щелковский": "щёлково",
+            "щёлковский": "щёлково",
+            "егорьевский": "егорьевск",
+            "серпуховский": "серпухов",
+            "коломенский": "коломна",
+            "жуковский": "жуковский",
+            "орехово-зуевский": "орехово-зуево",
+            "ногинский": "ногинск",
+            "клинский": "клин",
+            "воскресенский": "воскресенск",
+            "дмитровский": "дмитров",
+            "пушкинский": "пушкино",
+            "реутовский": "реутов",
+            "долгопрудненский": "долгопрудный",
+            "ленинский": "видное",
+            "чеховский": "чехов",
+            "зарайский": "зарайск",
+            "шаховской": "шаховская",
+            "истринский": "истра",
+        }
+        return aliases.get(city_norm, city.lower().strip())
+
+    def _extract_district_and_city_v2(self, address: str) -> Tuple[str, str]:
+        """v2-ветвь: делегирует в GeocoderService.parse_structured + CIAN-алиасы."""
+        from core.geocoder import GeocoderService
+        parsed = GeocoderService().parse_structured(address)
+        city = self._apply_cian_city_aliases(parsed.city) if parsed.city else ""
+        district = parsed.locality or parsed.district or ""
+        # Если city=московская_область (нет г.о.) — нормализуем
+        if city == "московская_область":
+            city = ""
+        return district.lower().strip(), city
+
     def extract_district_and_city(self, address: str) -> Tuple[str, str]:
+        from core.feature_flags import feature_flags
+        if feature_flags.mo_address_normalization_v2:
+            return self._extract_district_and_city_v2(address)
+
         if not address:
             return "", ""
 

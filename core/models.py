@@ -99,3 +99,21 @@ class Offer:
     source: str = ""
     search_url: str = ""
     search_map_url: str = ""
+
+
+@dataclass
+class ParsedAddress:
+    """Структурированный разбор адреса (regex-only, без сетевых вызовов).
+
+    Используется v2-ветвью нормализации МО (mo_address_normalization_v2=True).
+    """
+    raw: str
+    region: str = ""        # "москва" | "московская область" | ""
+    city: str = ""          # "москва" | "балашиха" | ""
+    district: str = ""      # "тверской" | "балашиха" | "" (fallback = city для МО)
+    locality: str = ""      # "деревня пуршево" | "снт маяк" | "" (конкретный населённый пункт)
+    street: str = ""
+    house: str = ""
+    coords: Optional[tuple[float, float]] = None
+    is_moscow: bool = False
+    is_mo: bool = False
