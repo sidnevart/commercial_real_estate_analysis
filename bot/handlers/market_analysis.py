@@ -459,7 +459,31 @@ def format_market_analysis_result(result) -> str:
     if result.analogs:
         text += "\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n"
         text += f"🔗 <b>ТОП АНАЛОГИ</b> ({len(result.analogs)} шт.)\n\n"
-        
+
+        # Уникальные источники поиска (всегда видны — помогает понять откуда аналоги)
+        seen_search_urls: dict = {}
+        for _a in result.analogs:
+            _smu = getattr(_a, "search_map_url", "") or ""
+            _su = getattr(_a, "search_url", "") or ""
+            _url = _smu or _su
+            if _url and _url not in seen_search_urls:
+                try:
+                    from urllib.parse import urlparse, parse_qs
+                    _p = urlparse(_url)
+                    _host = _p.netloc.replace("www.cian.ru", "CIAN МО").replace(".cian.ru", "")
+                    _qs = parse_qs(_p.query)
+                    _dt = _qs.get("deal_type", [""])[0]
+                    _dt_label = {"rent": "аренда", "sale": "продажа"}.get(_dt, _dt)
+                    _label = f"{_host} ({_dt_label})" if _dt_label else _host
+                except Exception:
+                    _label = "CIAN"
+                seen_search_urls[_url] = _label
+        if seen_search_urls:
+            _links = " · ".join(
+                f'<a href="{u}">{lbl}</a>' for u, lbl in seen_search_urls.items()
+            )
+            text += f"🔍 Источники поиска: {_links}\n\n"
+
         for i, analog in enumerate(result.analogs[:10], 1):
             price_per_sqm = analog.price / analog.area if analog.area > 0 else 0
             addr_short = analog.address[:40] + "..." if len(analog.address) > 40 else analog.address
