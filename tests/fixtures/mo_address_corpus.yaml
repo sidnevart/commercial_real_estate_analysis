@@ -277,7 +277,7 @@ entries:
     area_range: [40, 200]
     deal_type: rent
     expected:
-      city: "королев"
+      city: "королёв"
       district: "деревня костино"
       region_id: 4593
     reference_urls:
@@ -384,7 +384,7 @@ entries:
     deal_type: rent
     expected:
       city: "чехов"
-      district: "поселок любучаны"
+      district: "посёлок любучаны"
       region_id: 4593
     reference_urls:
       - kind: map
