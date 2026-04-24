@@ -1048,34 +1048,24 @@ class CianParserV2:
     def find_location_id_by_coords(self, lat: float, lon: float) -> Optional[int]:
         """Возвращает CIAN location[0] ID для координат через geocoded-for-search API.
 
-        Используется для сужения поиска до микрорайона в МО-городах.
+        Использует Selenium-драйвер (post_json) чтобы обойти anti-bot защиту CIAN.
         Возвращает None при любой ошибке — вызывающий код корректно откатывается.
         """
         cache_key = f"{lat:.4f}:{lon:.4f}"
         if cache_key in self._location_id_cache:
             return self._location_id_cache[cache_key]
 
-        timeout = float(os.getenv("CIAN_STREET_HTTP_TIMEOUT_SEC", "12"))
+        if self.driver is None:
+            self._location_id_cache[cache_key] = None
+            return None
+
         street_markers = {"улица", "переулок", "проспект", "проезд", "шоссе", "бульвар", "площадь", "набережная"}
         try:
-            import requests as _requests_lib
-            session = _requests_lib.Session()
-            session.headers.update({
-                "User-Agent": (
-                    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-                    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-                ),
-                "Accept": "application/json, text/plain, */*",
-                "Referer": "https://www.cian.ru/",
-                "Origin": "https://www.cian.ru",
-            })
-            resp = session.post(
+            api_result = self.post_json(
                 CIAN_GEOCODE_FOR_SEARCH,
-                data={"lat": lat, "lng": lon, "kind": "location"},
-                timeout=timeout,
+                {"lat": lat, "lng": lon, "kind": "street"},
             )
-            resp.raise_for_status()
-            details = resp.json().get("details", [])
+            details = api_result.get("details", [])
             for item in reversed(details):
                 if not isinstance(item, dict) or "id" not in item:
                     continue
