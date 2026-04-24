@@ -99,6 +99,9 @@ class TestComplexAddressMarketFlow:
 
         logger.info("▶ [%s] address='%s'", entry["id"], address)
 
+        # Небольшая пауза между тестами — даём семафору бота освободиться
+        await asyncio.sleep(3)
+
         # ── 1. Запускаем /market ─────────────────────────────────────────────
         await tester.send("/market", description="start /market")
         msg = await tester.wait_response(timeout=10, description="wait initial prompt")
@@ -147,14 +150,31 @@ class TestComplexAddressMarketFlow:
                         break
 
         # ── 7. Ждём результат анализа ─────────────────────────────────────────
-        final_msg = await tester.wait_response(timeout=90, description="wait analysis result")
+        # Бот может сначала вернуть "⏳ сейчас обрабатывается другой запрос" —
+        # пропускаем такие сообщения и ждём настоящий ответ.
+        _BUSY_KEYWORDS = ("обрабатыва", "⏳", "подождите")
+        _RESULT_KEYWORDS = ("аналог", "предложен", "рынок", "не найден", "цена", "м²", "₽")
+        final_msg = None
+        remaining = 90
+        while remaining > 0:
+            msg_candidate = await tester.wait_response(
+                timeout=min(30, remaining), description="wait analysis result"
+            )
+            remaining -= 30
+            if not msg_candidate:
+                break
+            candidate_text = (msg_candidate.text or "").lower()
+            if any(kw in candidate_text for kw in _BUSY_KEYWORDS):
+                logger.info("[%s] Got busy message, waiting for real result…", entry["id"])
+                await asyncio.sleep(5)
+                continue
+            final_msg = msg_candidate
+            break
+
         assert final_msg, f"[{entry['id']}] No final response from /market"
 
         final_text = (final_msg.text or "").lower()
-        # Бот ответил что-то осмысленное
-        has_result = any(kw in final_text for kw in [
-            "аналог", "предложен", "рынок", "не найден", "цена", "м²", "₽"
-        ])
+        has_result = any(kw in final_text for kw in _RESULT_KEYWORDS)
         assert has_result, (
             f"[{entry['id']}] Final response doesn't look like market analysis: "
             f"{final_text[:200]}"
