@@ -45,16 +45,26 @@ jobs:
           echo "$TELEGRAM_E2E_SESSION_B64" | base64 -d > bot_data/telegram_e2e_session.session
 
       - name: Create minimal config.yaml
+        env:
+          PROD_ENV_FILE: ${{ secrets.PROD_ENV_FILE }}
         run: |
-          cat > config.yaml << 'EOF'
-          telegram_bot_token: "${{ secrets.TEST_BOT_TOKEN }}"
-          telegram_api_id: "${{ secrets.TELEGRAM_API_ID }}"
-          telegram_api_hash: "${{ secrets.TELEGRAM_API_HASH }}"
+          # Extract credentials from PROD_ENV_FILE (individual secrets not configured)
+          printf '%s\n' "$PROD_ENV_FILE" > /tmp/_prod_env.tmp
+          _get() { grep "^${1}=" /tmp/_prod_env.tmp | head -1 | cut -d= -f2- | tr -d '"' | tr -d "'"; }
+          BOT_TOKEN=$(_get TELEGRAM_BOT_TOKEN)
+          API_ID=$(_get TELEGRAM_API_ID)
+          API_HASH=$(_get TELEGRAM_API_HASH)
+          rm -f /tmp/_prod_env.tmp
+          cat > config.yaml << EOF
+          telegram_bot_token: "$BOT_TOKEN"
+          telegram_api_id: "$API_ID"
+          telegram_api_hash: "$API_HASH"
           local_mode: true
           test_mode: true
           debug_mode: true
           mo_address_normalization_v2: true
           EOF
+          echo "config.yaml written (token=$([ -n "$BOT_TOKEN" ] && echo SET || echo MISSING), api_id=$([ -n "$API_ID" ] && echo SET || echo MISSING))"
 
       - name: Start bot (background)
         env:
@@ -72,9 +82,6 @@ jobs:
           CORPUS_LIMIT: ${{ github.event.inputs.limit }}
           CORPUS_GROUP: ${{ github.event.inputs.group }}
           CORPUS_IDS: ${{ github.event.inputs.ids }}
-          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
-          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
-          BOT_USERNAME: ${{ secrets.BOT_USERNAME }}
         run: |
           python -m pytest tests/e2e/test_complex_addresses.py -m e2e -v -s \
             --tb=short --timeout=120 \
