@@ -32,10 +32,10 @@ CORPUS_PATH = Path(__file__).parent.parent / "fixtures" / "mo_address_corpus.yam
 # Карта: сегмент → русское название для выбора в боте
 _SEGMENT_LABELS = {
     "office": "Офис",
-    "retail": "Торговое",
+    "retail": "ритейл",      # бот: "🏪 Стрит-ритейл"
     "warehouse": "Склад",
     "industrial": "Производство",
-    "building": "Здание",
+    "building": "Здание",   # бот: "🏛️ ОСЗ / здание"
     "land": "Земля",
 }
 
