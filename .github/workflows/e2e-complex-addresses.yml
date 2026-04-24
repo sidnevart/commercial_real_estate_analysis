@@ -35,7 +35,7 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
-          pip install telethon pytest-asyncio pyyaml
+          pip install telethon pytest-asyncio pyyaml pytest-timeout
 
       - name: Restore Telegram session
         env:
@@ -61,6 +61,7 @@ jobs:
           LOCAL_MODE: "true"
           TEST_MODE: "true"
         run: |
+          mkdir -p logs
           python run_bot_local.py > logs/bot_e2e.log 2>&1 &
           echo $! > bot.pid
           echo "⏳ Waiting for bot to start..."
