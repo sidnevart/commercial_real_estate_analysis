@@ -57,6 +57,15 @@ LEGACY_CSV_DEFAULT_SEGMENT_KEY = "office"
 SPARSE_MO_SEGMENT_KEYS = {"retail", "warehouse", "industrial", "land"}
 STRICT_MO_LOCALITY_SEGMENT_KEYS = {"office", "retail", "building", "land"}
 
+# Плотно застроенные города МО рядом с Москвой: для них 20 км слишком широко.
+MO_DENSE_CITIES = {
+    "балашиха", "люберцы", "красногорск", "одинцово", "королёв", "королев",
+    "мытищи", "химки", "подольск", "домодедово", "щёлково", "щелково",
+    "реутов", "долгопрудный", "видное", "железнодорожный", "лыткарино",
+    "котельники", "дзержинский", "лобня", "красково",
+}
+MO_DENSE_CITIES_RADIUS_KM = float(CONFIG.get("mo_dense_cities_radius_km", 5.0))
+
 
 class AnalogSearchService:
     _LOCALITY_PREFIXES = (
@@ -1191,7 +1200,11 @@ class AnalogSearchService:
         if not AnalogSearchService._should_use_sparse_mo_radius_fallback(city, segment_key):
             return []
 
-        fallback_radius_km = max(radius_km, MO_SPARSE_RADIUS_FALLBACK_KM)
+        city_norm = AnalogSearchService._normalize_locality(city)
+        if city_norm in MO_DENSE_CITIES:
+            fallback_radius_km = max(radius_km, MO_DENSE_CITIES_RADIUS_KM)
+        else:
+            fallback_radius_km = max(radius_km, MO_SPARSE_RADIUS_FALLBACK_KM)
         existing: List[Offer] = list(current_offers or [])
         existing_ids = {
             AnalogSearchService._offer_identity_key(offer)

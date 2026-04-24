@@ -118,7 +118,7 @@ def test_search_one_type_skips_pagination_for_mo_region_when_page1_is_enough():
             self.last_url = ""
             self.mo_cities = {"химки": {"region_id": 1758}}
 
-        def create_search_url(self, district, city, offer_type, area, street, page=1, skip_area_filter=False, segment_key="office"):
+        def create_search_url(self, district, city, offer_type, area, street, page=1, skip_area_filter=False, segment_key="office", lot_coords=None):
             self.calls.append(
                 {
                     "district": district,
@@ -183,7 +183,7 @@ def test_search_one_type_does_not_skip_pagination_for_warehouse_mo_region():
             self.last_url = ""
             self.mo_cities = {"балашиха": {"region_id": 1752}}
 
-        def create_search_url(self, district, city, offer_type, area, street, page=1, skip_area_filter=False, segment_key="office"):
+        def create_search_url(self, district, city, offer_type, area, street, page=1, skip_area_filter=False, segment_key="office", lot_coords=None):
             self.calls.append(
                 {
                     "district": district,

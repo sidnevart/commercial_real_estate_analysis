@@ -741,7 +741,7 @@ class TestAreaFiltering:
         ), patch("bot.analog_search.MO_SPARSE_RADIUS_FALLBACK_LIMIT", 2):
             recovered = AnalogSearchService._recover_sparse_mo_radius_candidates(
                 offers,
-                city="Химки",
+                city="Серпухов",
                 segment_key="retail",
                 radius_km=10.0,
                 target_area=150.0,
@@ -773,7 +773,7 @@ class TestAreaFiltering:
             recovered = AnalogSearchService._recover_sparse_mo_radius_candidates(
                 offers,
                 current_offers=[offers[0]],
-                city="Балашиха",
+                city="Коломна",
                 segment_key="warehouse",
                 radius_km=10.0,
                 target_area=1000.0,
@@ -1709,14 +1709,14 @@ class TestTier2LiveSearch:
         from bot.analog_search import AnalogSearchService
 
         csv_sale_a = self._make_offer(101, "sale", price=37_000_000)
-        csv_sale_a.address = "Московская область, Химки, ул. Горшина, 1"
+        csv_sale_a.address = "Московская область, Серпухов, ул. Горшина, 1"
         csv_sale_a.area = 145.0
         csv_sale_a.price_per_sqm = 255_172.0
         csv_sale_a.segment_key = "retail"
         csv_sale_a.distance_to_lot = 12.0
 
         csv_sale_b = self._make_offer(102, "sale", price=34_000_000)
-        csv_sale_b.address = "Московская область, Химки, ул. Панфилова, 4"
+        csv_sale_b.address = "Московская область, Серпухов, ул. Панфилова, 4"
         csv_sale_b.area = 150.0
         csv_sale_b.price_per_sqm = 226_666.0
         csv_sale_b.segment_key = "retail"
@@ -1737,9 +1737,9 @@ class TestTier2LiveSearch:
              patch.object(AnalogSearchService, "_compute_distances", side_effect=_return_same_offers):
 
             result = await AnalogSearchService.find_analogs_for_address(
-                address="Московская область, Химки, Юбилейный проспект, 1",
-                district="Химки",
-                city="Химки",
+                address="Московская область, Серпухов, Юбилейный проспект, 1",
+                district="Серпухов",
+                city="Серпухов",
                 street="Юбилейный проспект",
                 area=150.0,
                 radius_km=10.0,

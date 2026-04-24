@@ -436,7 +436,8 @@ def _search_one_type(
 
     # ── Шаг 1: Загружаем первую страницу ──────────────────────────────
     search_url = parser.create_search_url(
-        district, city, offer_type, area, street, page=1, segment_key=segment_key
+        district, city, offer_type, area, street, page=1, segment_key=segment_key,
+        lot_coords=lot_coords,
     )
     if not search_url:
         logger.warning(f"❌ Не удалось создать URL для {offer_type}")

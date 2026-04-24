@@ -38,7 +38,13 @@ class MessageFormatter:
 
     @staticmethod
     def analog_debug_enabled() -> bool:
-        return bool(CONFIG.get("analog_source_debug_enabled", False))
+        if CONFIG.get("analog_source_debug_enabled", False):
+            return True
+        try:
+            from core.feature_flags import feature_flags
+            return feature_flags.debug_mode
+        except Exception:
+            return False
 
     @staticmethod
     def _safe_float(value, default=0.0):

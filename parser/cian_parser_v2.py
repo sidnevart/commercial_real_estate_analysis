@@ -132,6 +132,7 @@ class CianParserV2:
         self.mo_cities = {}
         self._address_filter_cache = {}
         self._street_id_cache = {}  # Cache for find_street_id results
+        self._location_id_cache: dict = {}  # Cache for find_location_id_by_coords
         self.street_registry: Optional[CianStreetRegistry] = None
         self._external_driver = driver is not None or skip_driver_init
 
@@ -1044,6 +1045,55 @@ class CianParserV2:
             return int(last["id"]), str(last.get("fullName", ""))
         return None
 
+    def find_location_id_by_coords(self, lat: float, lon: float) -> Optional[int]:
+        """Возвращает CIAN location[0] ID для координат через geocoded-for-search API.
+
+        Используется для сужения поиска до микрорайона в МО-городах.
+        Возвращает None при любой ошибке — вызывающий код корректно откатывается.
+        """
+        cache_key = f"{lat:.4f}:{lon:.4f}"
+        if cache_key in self._location_id_cache:
+            return self._location_id_cache[cache_key]
+
+        timeout = float(os.getenv("CIAN_STREET_HTTP_TIMEOUT_SEC", "12"))
+        street_markers = {"улица", "переулок", "проспект", "проезд", "шоссе", "бульвар", "площадь", "набережная"}
+        try:
+            import requests as _requests_lib
+            session = _requests_lib.Session()
+            session.headers.update({
+                "User-Agent": (
+                    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+                ),
+                "Accept": "application/json, text/plain, */*",
+                "Referer": "https://www.cian.ru/",
+                "Origin": "https://www.cian.ru",
+            })
+            resp = session.post(
+                CIAN_GEOCODE_FOR_SEARCH,
+                data={"lat": lat, "lng": lon, "kind": "location"},
+                timeout=timeout,
+            )
+            resp.raise_for_status()
+            details = resp.json().get("details", [])
+            for item in reversed(details):
+                if not isinstance(item, dict) or "id" not in item:
+                    continue
+                full_name = str(item.get("fullName", "")).lower()
+                if not any(m in full_name for m in street_markers):
+                    location_id = int(item["id"])
+                    log.info(
+                        "📍 CIAN location[0]=%d (%s) для (%.4f,%.4f)",
+                        location_id, item.get("fullName", ""), lat, lon,
+                    )
+                    self._location_id_cache[cache_key] = location_id
+                    return location_id
+        except Exception as exc:
+            log.debug("⚠️ find_location_id_by_coords (%.4f,%.4f): %s", lat, lon, exc)
+
+        self._location_id_cache[cache_key] = None
+        return None
+
     def _find_street_id_via_cian_http(
         self,
         street_name: str,
@@ -1143,7 +1193,7 @@ class CianParserV2:
             return None
 
     
-    def create_search_url(self, district: str, city: str, offer_type: str, lot_area: float, street_name: str, page: int = 1, skip_area_filter: bool = False, segment_key: str = "office") -> Optional[str]:
+    def create_search_url(self, district: str, city: str, offer_type: str, lot_area: float, street_name: str, page: int = 1, skip_area_filter: bool = False, segment_key: str = "office", lot_coords: Optional[tuple] = None) -> Optional[str]:
         district_clean = district.lower().strip() if district else ""
         city_clean = city.lower().strip() if city else ""
         normalized_segment_key = (segment_key or "").strip().lower() or "office"
@@ -1206,6 +1256,11 @@ class CianParserV2:
                             log.info(f"📍 Район '{district}' не найден → улица '{street_name}' (ID: {street_id})")
                         else:
                             log.info(f"📍 Улица '{street_name}' тоже не найдена → поиск по всему городу '{city_clean}'")
+                    if lot_coords and not skip_area_filter and 'street[0]' not in base_params:
+                        _lon, _lat = lot_coords
+                        _loc_id = self.find_location_id_by_coords(_lat, _lon)
+                        if _loc_id:
+                            base_params['location[0]'] = str(_loc_id)
                     params_str = '&'.join([f'{k}={v}' for k, v in base_params.items() if v is not None])
                     url = f"https://{base_domain}/cat.php?{params_str}"
                     return url
@@ -1263,6 +1318,11 @@ class CianParserV2:
                     base_domain = f"{city_info['subdomain']}.cian.ru"
                     if 'region_id' in city_info:
                         base_params['region'] = str(city_info['region_id'])
+                    if lot_coords and not skip_area_filter:
+                        _lon, _lat = lot_coords
+                        _loc_id = self.find_location_id_by_coords(_lat, _lon)
+                        if _loc_id:
+                            base_params['location[0]'] = str(_loc_id)
                     params_str = '&'.join([f'{k}={v}' for k, v in base_params.items() if v is not None])
                     url = f"https://{base_domain}/cat.php?{params_str}"
                     return url
@@ -1293,6 +1353,11 @@ class CianParserV2:
             base_domain = f"{city_info['subdomain']}.cian.ru"
             if 'region_id' in city_info:
                 base_params['region'] = str(city_info['region_id'])
+            if lot_coords and not skip_area_filter:
+                _lon, _lat = lot_coords
+                _loc_id = self.find_location_id_by_coords(_lat, _lon)
+                if _loc_id:
+                    base_params['location[0]'] = str(_loc_id)
             log.info(f"📍 Fallback: поиск по всему городу '{city_clean}' (без района и улицы)")
             params_str = '&'.join([f'{k}={v}' for k, v in base_params.items() if v is not None])
             url = f"https://{base_domain}/cat.php?{params_str}"
