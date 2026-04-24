@@ -463,9 +463,9 @@ def format_market_analysis_result(result) -> str:
         # Уникальные источники поиска (всегда видны — помогает понять откуда аналоги)
         seen_search_urls: dict = {}
         for _a in result.analogs:
-            _smu = getattr(_a, "search_map_url", "") or ""
             _su = getattr(_a, "search_url", "") or ""
-            _url = _smu or _su
+            _smu = getattr(_a, "search_map_url", "") or ""
+            _url = _su or _smu  # предпочитаем прямой список (/cat.php), не карту
             if _url and _url not in seen_search_urls:
                 try:
                     from urllib.parse import urlparse, parse_qs
