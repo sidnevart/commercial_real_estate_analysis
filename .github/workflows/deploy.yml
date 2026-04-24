@@ -153,6 +153,19 @@ jobs:
              python3 -m venv venv
              ./venv/bin/python -m pip install --upgrade pip
              ./venv/bin/pip install -r requirements.txt
+             ./venv/bin/python3 -c \"
+import yaml, sys
+p='config.yaml'
+try:
+    with open(p) as f:
+        cfg = yaml.safe_load(f) or {}
+except FileNotFoundError:
+    cfg = {}
+cfg['mo_address_normalization_v2'] = True
+with open(p, 'w') as f:
+    yaml.dump(cfg, f, allow_unicode=True, default_flow_style=False)
+print('mo_address_normalization_v2 enabled in config.yaml')
+\"
              systemctl daemon-reload
              date --iso-8601=seconds > /tmp/cre_deploy_restart_at
              systemctl restart '$SERVICE_NAME'"
