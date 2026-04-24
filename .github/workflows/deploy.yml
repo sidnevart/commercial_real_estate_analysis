@@ -142,6 +142,16 @@ jobs:
           ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "chmod 600 '$DEPLOY_PATH/bot_data/telegram_e2e_session.session'"
           rm -f telegram_e2e_session.session
 
+      - name: Enable feature flags
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" \
+            "if grep -q '^MO_ADDRESS_NORMALIZATION_V2=' '$DEPLOY_PATH/.env'; then
+               sed -i 's/^MO_ADDRESS_NORMALIZATION_V2=.*/MO_ADDRESS_NORMALIZATION_V2=true/' '$DEPLOY_PATH/.env'
+             else
+               echo 'MO_ADDRESS_NORMALIZATION_V2=true' >> '$DEPLOY_PATH/.env'
+             fi
+             echo 'mo_address_normalization_v2 enabled'"
+
       - name: Install dependencies and restart service
         run: |
           ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" \
@@ -153,19 +163,6 @@ jobs:
              python3 -m venv venv
              ./venv/bin/python -m pip install --upgrade pip
              ./venv/bin/pip install -r requirements.txt
-             ./venv/bin/python3 -c \"
-import yaml, sys
-p='config.yaml'
-try:
-    with open(p) as f:
-        cfg = yaml.safe_load(f) or {}
-except FileNotFoundError:
-    cfg = {}
-cfg['mo_address_normalization_v2'] = True
-with open(p, 'w') as f:
-    yaml.dump(cfg, f, allow_unicode=True, default_flow_style=False)
-print('mo_address_normalization_v2 enabled in config.yaml')
-\"
              systemctl daemon-reload
              date --iso-8601=seconds > /tmp/cre_deploy_restart_at
              systemctl restart '$SERVICE_NAME'"
