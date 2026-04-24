@@ -99,8 +99,9 @@ class TestComplexAddressMarketFlow:
 
         logger.info("▶ [%s] address='%s'", entry["id"], address)
 
-        # Небольшая пауза между тестами — даём семафору бота освободиться
-        await asyncio.sleep(3)
+        # Пауза между тестами: бот не ставит запросы в очередь при занятом семафоре,
+        # поэтому 20 секунд достаточно чтобы любой предыдущий mock-анализ завершился.
+        await asyncio.sleep(20)
 
         # ── 1. Запускаем /market ─────────────────────────────────────────────
         await tester.send("/market", description="start /market")
@@ -151,27 +152,6 @@ class TestComplexAddressMarketFlow:
 
         # ── 7. Ждём результат анализа ─────────────────────────────────────────
         final_msg = await tester.wait_response(timeout=90, description="wait analysis result")
-
-        # Бот мог ответить "⏳ обрабатывается другой запрос" (семафор занят).
-        # wait_response не трекает ID сообщений — ретрай через прямой Telethon-poll
-        # с фильтром msg.id > busy_id, чтобы не поймать то же сообщение повторно.
-        if final_msg and any(
-            kw in (final_msg.text or "").lower() for kw in ("обрабатыва", "подождите")
-        ):
-            busy_id = final_msg.id
-            logger.info("[%s] Bot busy (id=%d), polling for real result…", entry["id"], busy_id)
-            deadline = asyncio.get_event_loop().time() + 90
-            final_msg = None
-            await asyncio.sleep(5)
-            while asyncio.get_event_loop().time() < deadline:
-                async for msg in telegram_client.iter_messages(bot_entity, limit=5):
-                    if not msg.out and msg.id > busy_id:
-                        final_msg = msg
-                        break
-                if final_msg:
-                    break
-                await asyncio.sleep(3)
-
         assert final_msg, f"[{entry['id']}] No final response from /market"
 
         final_text = (final_msg.text or "").lower()
