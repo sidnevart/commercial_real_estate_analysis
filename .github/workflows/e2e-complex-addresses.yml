@@ -1,0 +1,96 @@
+name: E2E complex addresses (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Сколько адресов прогнать (0 = все)"
+        required: false
+        default: "5"
+      group:
+        description: "Группа (simple_moscow | mo_go_village | borderline | all)"
+        required: false
+        default: "all"
+      ids:
+        description: "Через запятую конкретные ID корпуса (перекрывает limit/group)"
+        required: false
+        default: ""
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: e2e-complex-${{ github.ref }}
+      cancel-in-progress: true
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install telethon pytest-asyncio pyyaml
+
+      - name: Restore Telegram session
+        env:
+          TELEGRAM_E2E_SESSION_B64: ${{ secrets.TELEGRAM_E2E_SESSION_B64 }}
+        run: |
+          mkdir -p bot_data
+          echo "$TELEGRAM_E2E_SESSION_B64" | base64 -d > bot_data/telegram_e2e_session.session
+
+      - name: Create minimal config.yaml
+        run: |
+          cat > config.yaml << 'EOF'
+          telegram_bot_token: "${{ secrets.TEST_BOT_TOKEN }}"
+          telegram_api_id: "${{ secrets.TELEGRAM_API_ID }}"
+          telegram_api_hash: "${{ secrets.TELEGRAM_API_HASH }}"
+          local_mode: true
+          test_mode: true
+          debug_mode: true
+          mo_address_normalization_v2: true
+          EOF
+
+      - name: Start bot (background)
+        env:
+          LOCAL_MODE: "true"
+          TEST_MODE: "true"
+        run: |
+          python run_bot_local.py > logs/bot_e2e.log 2>&1 &
+          echo $! > bot.pid
+          echo "⏳ Waiting for bot to start..."
+          sleep 20
+
+      - name: Run E2E complex addresses
+        env:
+          CORPUS_LIMIT: ${{ github.event.inputs.limit }}
+          CORPUS_GROUP: ${{ github.event.inputs.group }}
+          CORPUS_IDS: ${{ github.event.inputs.ids }}
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          BOT_USERNAME: ${{ secrets.BOT_USERNAME }}
+        run: |
+          python -m pytest tests/e2e/test_complex_addresses.py -m e2e -v -s \
+            --tb=short --timeout=120 \
+            --log-cli-level=INFO
+
+      - name: Stop bot
+        if: always()
+        run: |
+          [ -f bot.pid ] && kill "$(cat bot.pid)" 2>/dev/null || true
+
+      - name: Upload artefacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-complex-${{ github.run_id }}
+          path: |
+            logs/
+            data/address_verification*.jsonl
+          retention-days: 14
+          if-no-files-found: ignore

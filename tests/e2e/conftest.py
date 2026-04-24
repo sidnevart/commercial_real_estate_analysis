@@ -171,7 +171,56 @@ def mock_telegram_client():
     return client
 
 
-# Helper functions
+# Helper functions for SPEC-03: CIAN reference verification
+
+async def assert_offers_match_cian_reference(
+    offers: list,
+    reference_url: str,
+    expected_min_offers: int = 0,
+    radius_tolerance: float = 1.3,
+) -> None:
+    """
+    Сверяет список офферов с эталонной CIAN URL (map или list/bbox).
+
+    Использует parse_reference_url из SPEC-01 (scripts/lib/cian_reference.py).
+    Координаты оффера берутся из поля lat/lon или пропускаются (no-coords — warn only).
+
+    Args:
+        offers: список dict с полями address, lat (optional), lon (optional)
+        reference_url: эталонная CIAN URL
+        expected_min_offers: минимально ожидаемое количество офферов
+        radius_tolerance: множитель радиуса (default 1.3 = 30% допуск)
+    """
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+
+    from scripts.lib.cian_reference import parse_reference_url, _haversine_km
+
+    target = parse_reference_url(reference_url)
+
+    if expected_min_offers > 0:
+        assert len(offers) >= expected_min_offers, (
+            f"Expected ≥{expected_min_offers} offers, got {len(offers)}"
+        )
+
+    out_of_radius = []
+    for o in offers:
+        lat = o.get("lat") if isinstance(o, dict) else getattr(o, "lat", None)
+        lon = o.get("lon") if isinstance(o, dict) else getattr(o, "lon", None)
+        if lat is None or lon is None:
+            continue
+        dist = _haversine_km(target.center_lat, target.center_lon, float(lat), float(lon))
+        if dist > target.radius_km * radius_tolerance:
+            addr = o.get("address") if isinstance(o, dict) else getattr(o, "address", str(o))
+            out_of_radius.append({"address": addr, "dist_km": round(dist, 2)})
+
+    assert not out_of_radius, (
+        f"{len(out_of_radius)} offers outside radius "
+        f"{target.radius_km:.2f}×{radius_tolerance} km from reference center: "
+        f"{out_of_radius[:3]}"
+    )
+
 
 async def send_and_wait(client, chat, text: str, timeout: float = 10.0):
     """
