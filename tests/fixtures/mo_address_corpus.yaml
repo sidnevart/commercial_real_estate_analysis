@@ -1,0 +1,428 @@
+version: 1
+
+# Корпус адресов для тестирования нормализации и поиска аналогов.
+# Три группы: simple_moscow, mo_go_village, borderline.
+# reference_urls: primary=true → используется для hard-assert; primary=false → вспомогательный.
+# expected_min_offers=0 допустимо для редких рынков (СНТ/land).
+
+entries:
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # simple_moscow — базовые кейсы, должны работать всегда
+  # ─────────────────────────────────────────────────────────────────────────────
+
+  - id: sm-01
+    group: simple_moscow
+    address: "Москва, Тверская улица, 12"
+    segment: office
+    area_range: [40, 150]
+    deal_type: rent
+    expected:
+      city: "москва"
+      district: ""
+      region_id: 1
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=rent&engine_version=2&maxarea=150&minarea=40&offer_type=offices&office_type%5B0%5D=1&region=1&zoom=15&center=55.76206,37.60614"
+        primary: true
+    expected_min_offers: 5
+    notes: "Центр Москвы, офис, аренда — smoke-тест"
+
+  - id: sm-02
+    group: simple_moscow
+    address: "Москва, Ленинский проспект, 15"
+    segment: office
+    area_range: [50, 200]
+    deal_type: sale
+    expected:
+      city: "москва"
+      district: ""
+      region_id: 1
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=sale&engine_version=2&maxarea=200&minarea=50&offer_type=offices&office_type%5B0%5D=1&region=1&zoom=15&center=55.71837,37.56889"
+        primary: true
+    expected_min_offers: 3
+    notes: "Юго-запад Москвы, офис, продажа"
+
+  - id: sm-03
+    group: simple_moscow
+    address: "Москва, Садовая-Кудринская улица, 11"
+    segment: retail
+    area_range: [30, 120]
+    deal_type: rent
+    expected:
+      city: "москва"
+      district: ""
+      region_id: 1
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=rent&engine_version=2&maxarea=120&minarea=30&offer_type=offices&office_type%5B0%5D=2&region=1&zoom=15&center=55.76184,37.57468"
+        primary: true
+    expected_min_offers: 3
+    notes: "Центр Москвы, ритейл, аренда"
+
+  - id: sm-04
+    group: simple_moscow
+    address: "Москва, Дмитровское шоссе, 23"
+    segment: warehouse
+    area_range: [200, 1000]
+    deal_type: rent
+    expected:
+      city: "москва"
+      district: ""
+      region_id: 1
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=rent&engine_version=2&maxarea=1000&minarea=200&offer_type=offices&office_type%5B0%5D=3&region=1&zoom=14&center=55.83612,37.55448"
+        primary: true
+    expected_min_offers: 1
+    notes: "Север Москвы, склад, аренда"
+
+  - id: sm-05
+    group: simple_moscow
+    address: "Москва, Полярная улица, 31"
+    segment: office
+    area_range: [50, 200]
+    deal_type: sale
+    expected:
+      city: "москва"
+      district: ""
+      region_id: 1
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=sale&engine_version=2&maxarea=200&minarea=50&offer_type=offices&office_type%5B0%5D=1&region=1&zoom=15&center=55.88178,37.62421"
+        primary: true
+    expected_min_offers: 1
+    notes: "Северо-восток Москвы, офис, продажа"
+
+  - id: sm-06
+    group: simple_moscow
+    address: "Москва, Варшавское шоссе, 8"
+    segment: retail
+    area_range: [40, 150]
+    deal_type: sale
+    expected:
+      city: "москва"
+      district: ""
+      region_id: 1
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=sale&engine_version=2&maxarea=150&minarea=40&offer_type=offices&office_type%5B0%5D=2&region=1&zoom=15&center=55.68180,37.61702"
+        primary: true
+    expected_min_offers: 2
+    notes: "Юг Москвы, ритейл, продажа"
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # mo_go_village — городские округа МО + деревни/посёлки
+  # ─────────────────────────────────────────────────────────────────────────────
+
+  - id: mogv-01
+    group: mo_go_village
+    address: "Московская область, городской округ Балашиха, деревня Пуршево"
+    segment: office
+    area_range: [40, 200]
+    deal_type: rent
+    expected:
+      city: "балашиха"
+      district: "деревня пуршево"
+      region_id: 4593
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=rent&engine_version=2&maxarea=200&minarea=40&offer_type=offices&office_type%5B0%5D=1&region=4593&zoom=13&center=55.78400,37.94200"
+        primary: true
+    expected_min_offers: 0
+    notes: "Классический г.о.+деревня; тест нормализации city=Балашиха"
+
+  - id: mogv-02
+    group: mo_go_village
+    address: "Московская область, Одинцовский городской округ, посёлок Часцы"
+    segment: office
+    area_range: [40, 150]
+    deal_type: rent
+    expected:
+      city: "одинцово"
+      district: "поселок часцы"
+      region_id: 4593
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=rent&engine_version=2&maxarea=150&minarea=40&offer_type=offices&office_type%5B0%5D=1&region=4593&zoom=13&center=55.65000,37.26500"
+        primary: true
+    expected_min_offers: 0
+    notes: "Одинцовский г.о., посёлок; alias одинцовский→одинцово"
+
+  - id: mogv-03
+    group: mo_go_village
+    address: "Московская область, городской округ Домодедово, деревня Шестово"
+    segment: retail
+    area_range: [30, 120]
+    deal_type: rent
+    expected:
+      city: "домодедово"
+      district: "деревня шестово"
+      region_id: 4593
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=rent&engine_version=2&maxarea=120&minarea=30&offer_type=offices&office_type%5B0%5D=2&region=4593&zoom=13&center=55.44500,37.75500"
+        primary: true
+    expected_min_offers: 0
+    notes: "Домодедово, деревня, ритейл"
+
+  - id: mogv-04
+    group: mo_go_village
+    address: "Московская область, Люберецкий городской округ, деревня Марусино"
+    segment: warehouse
+    area_range: [200, 1000]
+    deal_type: rent
+    expected:
+      city: "люберцы"
+      district: "деревня марусино"
+      region_id: 4593
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=rent&engine_version=2&maxarea=1000&minarea=200&offer_type=offices&office_type%5B0%5D=3&region=4593&zoom=13&center=55.67400,37.90100"
+        primary: true
+    expected_min_offers: 0
+    notes: "Люберецкий г.о., склад, деревня"
+
+  - id: mogv-05
+    group: mo_go_village
+    address: "Московская область, городской округ Красногорск, деревня Путилково"
+    segment: office
+    area_range: [40, 200]
+    deal_type: rent
+    expected:
+      city: "красногорск"
+      district: "деревня путилково"
+      region_id: 4593
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=rent&engine_version=2&maxarea=200&minarea=40&offer_type=offices&office_type%5B0%5D=1&region=4593&zoom=14&center=55.83900,37.35100"
+        primary: true
+    expected_min_offers: 1
+    notes: "Красногорск, деревня Путилково — близко к МКАД, могут быть офферы"
+
+  - id: mogv-06
+    group: mo_go_village
+    address: "Московская область, Химкинский городской округ, посёлок Клячково"
+    segment: retail
+    area_range: [30, 150]
+    deal_type: rent
+    expected:
+      city: "химки"
+      district: "поселок клячково"
+      region_id: 4593
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=rent&engine_version=2&maxarea=150&minarea=30&offer_type=offices&office_type%5B0%5D=2&region=4593&zoom=14&center=55.89400,37.38700"
+        primary: true
+    expected_min_offers: 0
+    notes: "Химки, посёлок, ритейл"
+
+  - id: mogv-07
+    group: mo_go_village
+    address: "Московская область, городской округ Подольск, посёлок Щапово"
+    segment: warehouse
+    area_range: [300, 1500]
+    deal_type: sale
+    expected:
+      city: "подольск"
+      district: "поселок щапово"
+      region_id: 4593
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=sale&engine_version=2&maxarea=1500&minarea=300&offer_type=offices&office_type%5B0%5D=3&region=4593&zoom=12&center=55.43200,37.55800"
+        primary: true
+    expected_min_offers: 0
+    notes: "Подольск, склад, продажа"
+
+  - id: mogv-08
+    group: mo_go_village
+    address: "Московская область, Мытищинский городской округ, деревня Сухарево"
+    segment: office
+    area_range: [40, 200]
+    deal_type: rent
+    expected:
+      city: "мытищи"
+      district: "деревня сухарево"
+      region_id: 4593
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=rent&engine_version=2&maxarea=200&minarea=40&offer_type=offices&office_type%5B0%5D=1&region=4593&zoom=13&center=55.92600,37.74200"
+        primary: true
+    expected_min_offers: 0
+    notes: "Мытищи, деревня, офис"
+
+  - id: mogv-09
+    group: mo_go_village
+    address: "Московская область, Ленинский городской округ, деревня Молоково"
+    segment: retail
+    area_range: [30, 120]
+    deal_type: rent
+    expected:
+      city: "видное"
+      district: "деревня молоково"
+      region_id: 4593
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=rent&engine_version=2&maxarea=120&minarea=30&offer_type=offices&office_type%5B0%5D=2&region=4593&zoom=14&center=55.56100,37.72300"
+        primary: true
+    expected_min_offers: 0
+    notes: "Ленинский г.о. → alias видное"
+
+  - id: mogv-10
+    group: mo_go_village
+    address: "Московская область, городской округ Королёв, деревня Костино"
+    segment: office
+    area_range: [40, 200]
+    deal_type: rent
+    expected:
+      city: "королев"
+      district: "деревня костино"
+      region_id: 4593
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=rent&engine_version=2&maxarea=200&minarea=40&offer_type=offices&office_type%5B0%5D=1&region=4593&zoom=14&center=55.92500,37.84100"
+        primary: true
+    expected_min_offers: 0
+    notes: "Королёв, деревня Костино"
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # borderline — пограничные кейсы: СНТ/ДНП, без г.о., хутор
+  # ─────────────────────────────────────────────────────────────────────────────
+
+  - id: bl-01
+    group: borderline
+    address: "Московская область, Истринский район, СНТ Маяк"
+    segment: land
+    area_range: [500, 5000]
+    deal_type: sale
+    expected:
+      city: ""
+      district: "снт маяк"
+      region_id: 4593
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=sale&engine_version=2&maxarea=5000&minarea=500&offer_type=offices&region=4593&zoom=12&center=55.91900,36.86400"
+        primary: true
+    expected_min_offers: 0
+    notes: "СНТ — текущий regex не ловит; ожидаемый fail в legacy, цель v2"
+
+  - id: bl-02
+    group: borderline
+    address: "Московская область, Ленинский район, ДНП Сосновка"
+    segment: land
+    area_range: [600, 6000]
+    deal_type: sale
+    expected:
+      city: ""
+      district: "днп сосновка"
+      region_id: 4593
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=sale&engine_version=2&maxarea=6000&minarea=600&offer_type=offices&region=4593&zoom=12&center=55.57100,37.79200"
+        primary: true
+    expected_min_offers: 0
+    notes: "ДНП — не покрывается текущим regex"
+
+  - id: bl-03
+    group: borderline
+    address: "Московская область, городской округ Солнечногорск, хутор Новый"
+    segment: land
+    area_range: [500, 5000]
+    deal_type: sale
+    expected:
+      city: "солнечногорск"
+      district: "хутор новый"
+      region_id: 4593
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=sale&engine_version=2&maxarea=5000&minarea=500&offer_type=offices&region=4593&zoom=12&center=56.19200,36.98700"
+        primary: true
+    expected_min_offers: 0
+    notes: "Хутор — не покрывается текущим regex"
+
+  - id: bl-04
+    group: borderline
+    address: "Московская область, деревня Толстяково"
+    segment: office
+    area_range: [40, 200]
+    deal_type: rent
+    expected:
+      city: ""
+      district: "деревня толстяково"
+      region_id: 4593
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=rent&engine_version=2&maxarea=200&minarea=40&offer_type=offices&office_type%5B0%5D=1&region=4593&zoom=12&center=55.65000,38.25000"
+        primary: true
+    expected_min_offers: 0
+    notes: "Деревня без г.о. — нет городского округа в адресе"
+
+  - id: bl-05
+    group: borderline
+    address: "Московская область, городской округ Серпухов, СНТ Заря"
+    segment: land
+    area_range: [500, 5000]
+    deal_type: sale
+    expected:
+      city: "серпухов"
+      district: "снт заря"
+      region_id: 4593
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=sale&engine_version=2&maxarea=5000&minarea=500&offer_type=offices&region=4593&zoom=12&center=54.92100,37.40100"
+        primary: true
+    expected_min_offers: 0
+    notes: "СНТ с явным г.о. — должен нормализоваться после v2"
+
+  - id: bl-06
+    group: borderline
+    address: "Московская область, Чеховский городской округ, посёлок Любучаны"
+    segment: office
+    area_range: [40, 200]
+    deal_type: rent
+    expected:
+      city: "чехов"
+      district: "поселок любучаны"
+      region_id: 4593
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=rent&engine_version=2&maxarea=200&minarea=40&offer_type=offices&office_type%5B0%5D=1&region=4593&zoom=13&center=55.15200,37.47600"
+        primary: true
+    expected_min_offers: 0
+    notes: "Посёлок в г.о. Чехов — alias чеховский→чехов"
+
+  - id: bl-07
+    group: borderline
+    address: "Московская область, Зарайский городской округ, деревня Горы"
+    segment: retail
+    area_range: [30, 150]
+    deal_type: rent
+    expected:
+      city: "зарайск"
+      district: "деревня горы"
+      region_id: 4593
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=rent&engine_version=2&maxarea=150&minarea=30&offer_type=offices&office_type%5B0%5D=2&region=4593&zoom=12&center=54.76000,38.88100"
+        primary: true
+    expected_min_offers: 0
+    notes: "Зарайск — далеко от Москвы, рынок почти пустой"
+
+  - id: bl-08
+    group: borderline
+    address: "Московская область, городской округ Шаховская, деревня Новотроицкое"
+    segment: office
+    area_range: [40, 200]
+    deal_type: rent
+    expected:
+      city: "шаховская"
+      district: "деревня новотроицкое"
+      region_id: 4593
+    reference_urls:
+      - kind: map
+        url: "https://www.cian.ru/map/?deal_type=rent&engine_version=2&maxarea=200&minarea=40&offer_type=offices&office_type%5B0%5D=1&region=4593&zoom=12&center=56.03900,35.52100"
+        primary: true
+    expected_min_offers: 0
+    notes: "Шаховская — очень далеко, рынок пуст"
