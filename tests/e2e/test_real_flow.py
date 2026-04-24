@@ -438,6 +438,51 @@ class FlowTester:
         
         return has_buttons
 
+    def collect_offers_from_final_response(self, message=None) -> list[dict]:
+        """
+        Парсит последнее сообщение бота — извлекает адреса аналогов.
+
+        Используется в E2E-верификации сложных адресов (SPEC-03).
+        Возвращает: [{"address": str, "lat": None, "lon": None}, ...]
+        Координаты не геокодируются здесь (слишком медленно); проверку по радиусу
+        делайте через assert_offers_match_cian_reference с lat=None (skip logic).
+        """
+        import re
+        text = ""
+        if message and message.text:
+            text = message.text
+        elif self.report.steps:
+            for step in reversed(self.report.steps):
+                if step.step_type == StepType.RECEIVE_MESSAGE and step.data:
+                    text = step.data.get("text") or ""
+                    if text:
+                        break
+
+        if not text:
+            return []
+
+        offers = []
+        # Адреса идут как отдельные строки, часто с ценой/площадью после дефиса
+        for line in text.splitlines():
+            line = line.strip()
+            # Убираем markdown-форматирование и эмодзи
+            line = re.sub(r"[*_`~\[\]]", "", line)
+            line = re.sub(r"[^\w\s,\.А-яёЁ\-/]", "", line)
+            line = line.strip()
+            # Признак адреса: содержит запятую И (улица/проспект/переулок ИЛИ "область")
+            if (
+                "," in line
+                and len(line) > 10
+                and re.search(
+                    r"(ул\.|улица|проспект|переулок|шоссе|бульвар|набережная|область|округ|район|деревня|д\.|пос\.)",
+                    line,
+                    re.IGNORECASE,
+                )
+            ):
+                offers.append({"address": line, "lat": None, "lon": None})
+
+        return offers
+
 
 # ====================
 # Fixtures

@@ -4,7 +4,7 @@
 
 Документ описывает сценарии тестирования MVP функционала Telegram бота для анализа коммерческой недвижимости.
 
-**Обновлено:** 2025-01-29
+**Обновлено:** 2026-04-23
 
 ---
 
@@ -492,10 +492,13 @@ python run_bot_local.py
 | SCENARIO-005-YANDEX | Yandex Geocoder | ✅ OK |
 | SCENARIO-005-OSM | OSM Fallback | ✅ OK |
 | SCENARIO-005-CACHE | Кэширование | ✅ OK |
+| SCENARIO-006-FLOW | Сложные МО-адреса (полный flow) | ✅ OK |
+| SCENARIO-006-SMOKE | Smoke simple_moscow (регрессия) | ✅ OK |
+| SCENARIO-006-RADIUS | Верификация офферов в радиусе | ✅ OK |
 
 ### Итого
 
-- ✅ OK: 5 сценариев
+- ✅ OK: 8 сценариев
 - ⚠️ PARTIAL: 6 сценариев
 - ❓ UNKNOWN: 4 сценария
 
@@ -549,9 +552,133 @@ python scripts/check_lot_evaluation.py --not-profitable
 
 ---
 
+---
+
+## SCENARIO-006: Сложные адреса Московской области (`/market`)
+
+Параметризованный E2E-прогон 24 адресов МО из корпуса `tests/fixtures/mo_address_corpus.yaml`
+через реального бота. Покрывает три группы:
+- `simple_moscow` — простые московские адреса (регрессия).
+- `mo_go_village` — городские округа + деревни/посёлки.
+- `borderline` — СНТ/ДНП/хутор, адреса без явного г.о.
+
+### Запуск
+
+```bash
+# Локально (бот должен быть запущен: python run_bot_local.py)
+./ci-venv/bin/python -m pytest tests/e2e/test_complex_addresses.py -m e2e -v -s
+
+# Подмножество по группе
+CORPUS_GROUP=mo_go_village ./ci-venv/bin/python -m pytest tests/e2e/test_complex_addresses.py -m e2e -v -s
+
+# Конкретные ID адресов
+CORPUS_IDS=mogv-01,bl-01 ./ci-venv/bin/python -m pytest tests/e2e/test_complex_addresses.py -m e2e -v -s
+
+# Через GitHub Actions (workflow_dispatch)
+gh workflow run e2e-complex-addresses.yml -f limit=5 -f group=all
+gh workflow run e2e-complex-addresses.yml -f limit=3 -f group=mo_go_village
+gh workflow run e2e-complex-addresses.yml -f ids=mogv-01,mogv-02,bl-03
+```
+
+### 6.1 Полный flow для одного адреса
+
+**ID:** SCENARIO-006-FLOW
+**E2E тест:** `TestComplexAddressMarketFlow::test_market_flow_responds[<corpus-id>]`
+
+**Предусловие:** Флаг `mo_address_normalization_v2: true` в `config.yaml`.
+
+| Шаг | Действие | Ожидаемый результат |
+|-----|----------|---------------------|
+| 1 | `/market` | Бот просит ввести адрес |
+| 2 | Отправить адрес из корпуса (напр. `Московская область, городской округ Балашиха, деревня Пуршево`) | Бот показывает геометку с кнопками подтверждения |
+| 3 | Нажать "Это правильный адрес" (если появилась) | Бот показывает выбор сегмента |
+| 4 | Нажать сегмент из корпуса (напр. `Офис`) | Бот просит ввести площадь |
+| 5 | Отправить площадь (напр. `130`) | Бот показывает выбор типа сделки |
+| 6 | Нажать тип сделки (напр. `Аренда`) | Бот запускает анализ |
+| 7 | Дождаться ответа (до 90 с) | Ответ содержит ключевые слова: аналог / предложен / рынок / цена / м² / ₽ |
+
+**Утверждения:**
+- Бот отвечает на каждом шаге (нет зависания).
+- Финальное сообщение содержит результат анализа, а не ошибку.
+
+**Покрытие:**
+
+| Тип | Статус | Файл/Команда |
+|-----|--------|--------------|
+| e2e | ✅ | `tests/e2e/test_complex_addresses.py::TestComplexAddressMarketFlow` |
+| unit | ✅ | `tests/test_geocoder_mo_extended.py` (нормализация) |
+| unit | ✅ | `tests/test_address_corpus_schema.py` (схема корпуса) |
+
+**Статус:** ✅ OK (workflow `e2e-complex-addresses.yml`, ручной запуск)
+
+---
+
+### 6.2 Smoke-тест простых московских адресов
+
+**ID:** SCENARIO-006-SMOKE
+**E2E тест:** `TestSimpleMoscowSmoke::test_bot_responds[<corpus-id>]`
+
+Быстрая проверка, что правки МО-нормализации не сломали обычные московские адреса.
+Прогоняет только группу `simple_moscow` (6 адресов), проверяет только первый ответ бота на `/market`.
+
+**Покрытие:**
+
+| Тип | Статус | Файл/Команда |
+|-----|--------|--------------|
+| e2e | ✅ | `tests/e2e/test_complex_addresses.py::TestSimpleMoscowSmoke` |
+
+**Статус:** ✅ OK
+
+---
+
+### 6.3 Верификация офферов в радиусе (оффлайн)
+
+**ID:** SCENARIO-006-RADIUS
+
+Офлайн-проверка: через `scripts/verify_address_corpus.py` сверяем параметры CIAN URL,
+которые строит бот, с эталонными `reference_urls` в корпусе. Использует haversine — никакого
+браузера/Chrome не нужно.
+
+```bash
+# Baseline
+./ci-venv/bin/python scripts/verify_address_corpus.py --limit 5 --verbose
+
+# Полный прогон, записать отчёт
+./ci-venv/bin/python scripts/verify_address_corpus.py --output data/address_verification.jsonl
+
+# Dry-run (только нормализация, без live CIAN поиска)
+./ci-venv/bin/python scripts/verify_address_corpus.py --dry-run --verbose
+```
+
+**Отчёт:** `data/address_verification.jsonl` (в `.gitignore`, артефакт CI в `e2e-complex-addresses.yml`).
+
+**Покрытие:**
+
+| Тип | Статус | Файл/Команда |
+|-----|--------|--------------|
+| script | ✅ | `scripts/verify_address_corpus.py` |
+| unit | ✅ | `tests/test_cian_reference_parser.py` |
+
+**Статус:** ✅ OK
+
+---
+
+### Сводка по корпусу
+
+| Группа | Адресов | Пример |
+|--------|---------|--------|
+| `simple_moscow` | 6 | `Москва, Тверская улица, 12` |
+| `mo_go_village` | 10 | `Московская область, городской округ Балашиха, деревня Пуршево` |
+| `borderline` | 8 | `Московская область, Истринский район, СНТ Маяк` |
+
+Полный корпус: `tests/fixtures/mo_address_corpus.yaml`.
+
+---
+
 ## Следующие шаги
 
 1. Добавить тесты для bot/handlers (FSM, callbacks)
 2. Добавить интеграционные тесты с реальным геокодером
 3. Провести ручное тестирование UNKNOWN сценариев
 4. Обновить статусы после ручной проверки
+5. После включения `mo_address_normalization_v2: true` на проде — прогнать `SCENARIO-006-FLOW` и обновить статус в таблице ниже
