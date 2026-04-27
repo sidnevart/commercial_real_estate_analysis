@@ -317,3 +317,74 @@ async def test_search_analogs_live_force_refresh_skips_cache():
     mock_cache.assert_not_called()
     assert [offer.id for offer in sale] == ["fresh-1"]
     assert rent == []
+
+
+# ─── _merge_list_and_map_offers ───────────────────────────────────────────────
+
+def _make_map_offer(offer_id: str, dist: float = 0.5) -> Offer:
+    o = _make_offer(offer_id)
+    o.lat = 55.75
+    o.lon = 37.61
+    o.distance_to_lot = dist
+    o.source = "map_api"
+    return o
+
+
+def test_merge_map_offer_overrides_list_offer_same_id():
+    from parser.live_analog_search import _merge_list_and_map_offers
+    list_offer = _make_offer("42")
+    list_offer.source = "live"
+    list_offer.distance_to_lot = 3.0
+
+    map_offer = _make_map_offer("42", dist=0.5)
+
+    result = _merge_list_and_map_offers([list_offer], [map_offer])
+    assert len(result) == 1
+    assert result[0].source == "map_api"
+    assert result[0].distance_to_lot == pytest.approx(0.5)
+
+
+def test_merge_map_only_offers_added():
+    from parser.live_analog_search import _merge_list_and_map_offers
+    list_offer = _make_offer("1")
+    list_offer.distance_to_lot = 1.0
+    map_offer = _make_map_offer("2", dist=0.3)
+
+    result = _merge_list_and_map_offers([list_offer], [map_offer])
+    assert {o.id for o in result} == {"1", "2"}
+
+
+def test_merge_result_sorted_by_distance():
+    from parser.live_analog_search import _merge_list_and_map_offers
+    a = _make_offer("far")
+    a.distance_to_lot = 5.0
+    b = _make_map_offer("near", dist=0.3)
+
+    result = _merge_list_and_map_offers([a], [b])
+    assert result[0].id == "near"
+    assert result[1].id == "far"
+
+
+def test_merge_empty_inputs():
+    from parser.live_analog_search import _merge_list_and_map_offers
+    assert _merge_list_and_map_offers([], []) == []
+    assert len(_merge_list_and_map_offers([], [_make_map_offer("x")])) == 1
+    assert len(_merge_list_and_map_offers([_make_offer("y")], [])) == 1
+
+
+# ─── _compute_distances с lat/lon ─────────────────────────────────────────────
+
+def test_compute_distances_uses_offer_coords_directly():
+    from parser import live_analog_search as las
+
+    offer = _make_offer("coord-offer")
+    offer.lat = 55.75  # Москва
+    offer.lon = 37.61
+
+    lot_coords = (37.61, 55.75)  # (lon, lat) — формат lot_coords
+
+    with patch.object(las, "_geocode_offer_address") as mock_geo:
+        las._compute_distances([offer], lot_coords)
+
+    mock_geo.assert_not_called()
+    assert offer.distance_to_lot == pytest.approx(0.0, abs=0.01)

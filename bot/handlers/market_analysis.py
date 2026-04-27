@@ -35,6 +35,40 @@ logger = logging.getLogger(__name__)
 market_router = Router(name="market_analysis")
 
 
+def _make_source_label(analog, src_url: str) -> str:
+    """Короткая метка источника для per-offer трассировки."""
+    from urllib.parse import urlparse, parse_qs
+    source = getattr(analog, "source", "") or ""
+    if source == "map_api":
+        return "из карты ↗"
+    if not src_url:
+        return "из CSV"
+    try:
+        p = urlparse(src_url)
+        qs = parse_qs(p.query)
+        host = p.netloc
+        # Определяем fallback по параметрам
+        region = qs.get("region", [""])[0]
+        has_location = "location[0]" in p.query
+        has_street = "street[0]" in p.query
+        has_district = "district[0]" in p.query
+        if has_location:
+            label = "микрорайон"
+        elif has_street:
+            label = "улица"
+        elif has_district:
+            label = "район"
+        elif region == "4593":
+            label = "вся МО"
+        elif "московская_область" in host or region == "4593":
+            label = "вся МО"
+        else:
+            label = host.replace("www.cian.ru", "МО").replace(".cian.ru", "")
+        return f"из списка ({label}) ↗"
+    except Exception:
+        return "из списка ↗"
+
+
 class MarketAnalysisStates(StatesGroup):
     """Состояния для сценария анализа рынка"""
     waiting_for_address = State()
@@ -499,14 +533,15 @@ def format_market_analysis_result(result) -> str:
             elif district_name:
                 text += f"   📍 {district_name}\n"
             if analog.url:
-                text += f"   <a href=\"{analog.url}\">Открыть</a>\n"
+                _su = getattr(analog, "search_url", "") or ""
+                _smu = getattr(analog, "search_map_url", "") or ""
+                _src_url = _su or _smu
+                _src_label = _make_source_label(analog, _src_url)
+                if _src_url:
+                    text += f"   <a href=\"{analog.url}\">Открыть</a> · <a href=\"{_src_url}\">{_src_label}</a>\n"
+                else:
+                    text += f"   <a href=\"{analog.url}\">Открыть</a>\n"
             if MessageFormatter.analog_debug_enabled():
-                text += f"   • Источник: {MessageFormatter._source_label(analog)}\n"
-                search_map_url = getattr(analog, "search_map_url", "") or ""
-                search_url = getattr(analog, "search_url", "") or ""
-                if search_map_url:
-                    text += f"   • <a href=\"{search_map_url}\">Выдача CIAN (карта)</a>\n"
-                elif search_url:
-                    text += f"   • <a href=\"{search_url}\">Выдача CIAN (список)</a>\n"
+                text += f"   • raw source: {MessageFormatter._source_label(analog)}\n"
     
     return text

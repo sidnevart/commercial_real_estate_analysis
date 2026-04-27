@@ -620,4 +620,4 @@ class TestFormatResult:
         with patch.dict("bot.message_formatter.CONFIG", {"analog_source_debug_enabled": True}, clear=False):
             formatted = format_market_analysis_result(result)
 
-        assert "Источник: CIAN live" in formatted
+        assert "raw source: CIAN live" in formatted

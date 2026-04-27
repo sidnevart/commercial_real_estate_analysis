@@ -99,6 +99,8 @@ class Offer:
     source: str = ""
     search_url: str = ""
     search_map_url: str = ""
+    lat: float = 0.0   # координаты оффера (из map API или геокодирования)
+    lon: float = 0.0
 
 
 @dataclass

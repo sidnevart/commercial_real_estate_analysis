@@ -356,10 +356,23 @@ def _live_search_sync(
 
         for offer_type in requested_offer_types:
             try:
-                offers = _search_one_type(
+                list_offers = _search_one_type(
                     parser, driver, chrome, address, offer_type, effective_district,
                     effective_city, effective_street, area, synthetic_uuid, max_offers, segment_key, lot_coords,
                 )
+
+                # Дополнительный поиск через map API — параллельно cat.php
+                map_offers: List[Offer] = []
+                if lot_coords:
+                    map_offers = _search_via_map(driver, lot_coords, offer_type, segment_key, area)
+                    if map_offers:
+                        logger.info(
+                            "🗺️ Map API добавил %d офферов (%s), list дал %d",
+                            len(map_offers), offer_type, len(list_offers),
+                        )
+
+                offers = _merge_list_and_map_offers(list_offers, map_offers)
+
                 if offer_type == "sale":
                     sale_offers.extend(offers)
                 else:
@@ -727,6 +740,13 @@ def _compute_distances(
         if getattr(offer, "distance_to_lot", 0.0):
             geocoded += 1
             continue
+        # Если у оффера уже есть координаты (из map API) — считаем напрямую
+        if getattr(offer, "lat", 0.0) and getattr(offer, "lon", 0.0):
+            offer.distance_to_lot = _calculate_distance_km(
+                lot_lon, lot_lat, offer.lon, offer.lat
+            )
+            geocoded += 1
+            continue
         offer_coords = _geocode_offer_address(offer.address)
         if offer_coords:
             offer.distance_to_lot = _calculate_distance_km(
@@ -738,6 +758,58 @@ def _compute_distances(
             offer.distance_to_lot = 0.0
 
     logger.info("📏 Live distance backfill: %s/%s", geocoded, len(offers))
+
+
+def _search_via_map(
+    driver,
+    lot_coords: Tuple[float, float],
+    offer_type: str,
+    segment_key: str,
+    area: float,
+    radius_km: float = 2.0,
+) -> List[Offer]:
+    """
+    Дополнительный поиск через CIAN map API (XHR-перехват).
+
+    lot_coords — (lon, lat) как везде в этом модуле.
+    Возвращает [] при любой ошибке — вызывающий код использует cat.php как основу.
+    """
+    try:
+        from parser.cian_map_search import CianMapSearcher, MOSCOW_REGION_ID
+        lot_lon, lot_lat = lot_coords
+        searcher = CianMapSearcher(driver)
+        return searcher.search_by_coords(
+            lot_lat, lot_lon,
+            deal_type=offer_type,
+            segment_key=segment_key,
+            area=area,
+            radius_km=radius_km,
+            region_id=MOSCOW_REGION_ID,
+        )
+    except Exception as exc:
+        logger.warning("🗺️ Map search unavailable: %s", exc)
+        return []
+
+
+def _merge_list_and_map_offers(
+    list_offers: List[Offer],
+    map_offers: List[Offer],
+) -> List[Offer]:
+    """
+    Объединяет офферы из cat.php (list) и map API.
+
+    Приоритет map API: если один и тот же ID есть в обоих источниках,
+    берём map-версию (у неё точные координаты). Map-only офферы добавляются
+    в конец. Итог сортируется по distance_to_lot.
+    """
+    merged: Dict[str, Offer] = {}
+    for offer in list_offers:
+        merged[offer.id] = offer
+    for offer in map_offers:
+        merged[offer.id] = offer  # map API переопределяет list если тот же ID
+    result = list(merged.values())
+    result.sort(key=lambda o: o.distance_to_lot or 999.0)
+    return result
 
 
 def _read_cached_results(address: str, area: float, segment_key: str) -> Tuple[List[Offer], List[Offer]]:
