@@ -1409,11 +1409,14 @@ class CianParserV2:
                 return {}
             return orjson.loads(raw)
         except NoSuchElementException:
-            # Save page source for debugging
             try:
-                page = self.driver.page_source[:2000]
+                page = self.driver.page_source
                 log.error(f"❌ <pre> не найден на {url}. HTML начало: {page[:500]}...")
-            except:
+                # Капча — не повторяем, это бесполезно
+                if "captcha" in page.lower() or "капча" in page.lower():
+                    log.warning("🛑 post_json: капча на %s, retry пропущен", url)
+                    return {}
+            except Exception:
                 pass
             if retries < 3:
                 time.sleep(2)

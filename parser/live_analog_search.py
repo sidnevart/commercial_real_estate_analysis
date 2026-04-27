@@ -362,9 +362,10 @@ def _live_search_sync(
                 )
 
                 # Дополнительный поиск через map API — параллельно cat.php
+                # Берём СВЕЖИЙ driver из singleton: _search_one_type мог его перезапустить
                 map_offers: List[Offer] = []
                 if lot_coords:
-                    map_offers = _search_via_map(driver, lot_coords, offer_type, segment_key, area)
+                    map_offers = _search_via_map(chrome.get_driver(), lot_coords, offer_type, segment_key, area)
                     if map_offers:
                         logger.info(
                             "🗺️ Map API добавил %d офферов (%s), list дал %d",
