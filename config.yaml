@@ -4,7 +4,7 @@ advantage_price_threshold: -30
 analog_dedupe_area_tolerance_m2: 1.0
 analog_dedupe_price_tolerance_ratio: 0.03
 analog_regression_registry_path: data/analog_regressions.jsonl
-analog_search_live_only: false
+analog_search_live_only: true
 analog_source_debug_enabled: false
 analogs_area_fallback_limit: 3
 analogs_area_hard_max_ratio: 2.0
