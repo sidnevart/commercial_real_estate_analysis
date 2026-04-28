@@ -1396,10 +1396,8 @@ class CianParserV2:
             
         except Exception as e:
             log.error(f"Ошибка при отправке POST-запроса на {url}: {e}")
-            if retries < 3:
-                self.initialize_driver()
-                time.sleep(3)
-                return self.post_json(url, body, retries + 1)
+            # Не вызываем initialize_driver() — driver управляется через ChromeSingleton.
+            # При мёртвом драйвере вызывающий код сам сделает chrome.restart().
             return {}
             
         try:

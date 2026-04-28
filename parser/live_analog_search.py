@@ -365,7 +365,12 @@ def _live_search_sync(
                 # Берём СВЕЖИЙ driver из singleton: _search_one_type мог его перезапустить
                 map_offers: List[Offer] = []
                 if lot_coords:
-                    map_offers = _search_via_map(chrome.get_driver(), lot_coords, offer_type, segment_key, area)
+                    from parser.cian_map_search import MOSCOW_REGION_ID, MOSCOW_OBLAST_REGION_ID
+                    _map_region_id = MOSCOW_OBLAST_REGION_ID if effective_city in parser.mo_cities else MOSCOW_REGION_ID
+                    map_offers = _search_via_map(
+                        chrome.get_driver(), lot_coords, offer_type, segment_key, area,
+                        region_id=_map_region_id,
+                    )
                     if map_offers:
                         logger.info(
                             "🗺️ Map API добавил %d офферов (%s), list дал %d",
@@ -768,6 +773,7 @@ def _search_via_map(
     segment_key: str,
     area: float,
     radius_km: float = 2.0,
+    region_id: int = 1,
 ) -> List[Offer]:
     """
     Дополнительный поиск через CIAN map API (XHR-перехват).
@@ -776,7 +782,7 @@ def _search_via_map(
     Возвращает [] при любой ошибке — вызывающий код использует cat.php как основу.
     """
     try:
-        from parser.cian_map_search import CianMapSearcher, MOSCOW_REGION_ID
+        from parser.cian_map_search import CianMapSearcher
         lot_lon, lot_lat = lot_coords
         searcher = CianMapSearcher(driver)
         return searcher.search_by_coords(
@@ -785,7 +791,7 @@ def _search_via_map(
             segment_key=segment_key,
             area=area,
             radius_km=radius_km,
-            region_id=MOSCOW_REGION_ID,
+            region_id=region_id,
         )
     except Exception as exc:
         logger.warning("🗺️ Map search unavailable: %s", exc)
