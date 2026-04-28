@@ -278,6 +278,7 @@ async def test_search_analogs_live_timeout_uses_delayed_cache():
     cached_sale = [_make_offer("cached-1")]
 
     with patch.object(las, "is_live_search_enabled", return_value=True), \
+         patch.object(las, "LIVE_ONLY_MODE", False), \
          patch.object(las, "_read_cached_results", return_value=([], [])), \
          patch.object(las, "_wait_for_cache_after_timeout", new=AsyncMock(return_value=(cached_sale, []))), \
          patch("parser.live_analog_search.asyncio.get_event_loop", return_value=_DummyLoop()), \

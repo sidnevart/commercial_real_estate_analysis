@@ -49,12 +49,13 @@ class TestAnalogSearchService:
         
         with patch('parser.google_sheets.find_analogs_by_address_in_sheets', return_value=mock_offers), \
              patch('parser.google_sheets.reset_geocode_counter'), \
+             patch('bot.analog_search.ANALOG_SEARCH_LIVE_ONLY', False), \
              patch('parser.live_analog_search.is_live_search_enabled', return_value=False):
             result = await AnalogSearchService.find_analogs_for_address(
                 address="Москва, Тверская 1",
                 radius_km=3.0
             )
-            
+
             assert len(result) == 2
             assert result[0].id == "offer-1"
 
@@ -77,6 +78,7 @@ class TestAnalogSearchService:
 
         with patch('parser.google_sheets.find_analogs_by_address_in_sheets', return_value=[legacy_offer]), \
              patch('parser.google_sheets.reset_geocode_counter'), \
+             patch('bot.analog_search.ANALOG_SEARCH_LIVE_ONLY', False), \
              patch('parser.live_analog_search.is_live_search_enabled', return_value=False):
             result = await AnalogSearchService.find_analogs_for_address(
                 address="Москва, Тверская 1",
@@ -171,6 +173,7 @@ class TestAnalogSearchService:
 
         with patch("parser.google_sheets.find_analogs_by_address_in_sheets", return_value=mock_offers), \
              patch("parser.google_sheets.reset_geocode_counter"), \
+             patch("bot.analog_search.ANALOG_SEARCH_LIVE_ONLY", False), \
              patch("parser.live_analog_search.is_live_search_enabled", return_value=False), \
              patch.dict(
                  "bot.analog_search.CONFIG",
@@ -231,6 +234,7 @@ class TestAnalogSearchService:
 
         with patch("parser.google_sheets.find_analogs_by_address_in_sheets", return_value=mock_offers), \
              patch("parser.google_sheets.reset_geocode_counter"), \
+             patch("bot.analog_search.ANALOG_SEARCH_LIVE_ONLY", False), \
              patch("parser.live_analog_search.is_live_search_enabled", return_value=False), \
              patch.object(AnalogSearchService, "_compute_distances", new_callable=AsyncMock, return_value=mock_offers):
             result = await AnalogSearchService.find_analogs_for_address(
@@ -291,6 +295,7 @@ class TestAnalogSearchService:
 
         with patch("parser.google_sheets.find_analogs_by_address_in_sheets", return_value=mock_offers), \
              patch("parser.google_sheets.reset_geocode_counter"), \
+             patch("bot.analog_search.ANALOG_SEARCH_LIVE_ONLY", False), \
              patch("parser.live_analog_search.is_live_search_enabled", return_value=False), \
              patch.object(AnalogSearchService, "_compute_distances", side_effect=_return_same_offers):
             result = await AnalogSearchService.find_analogs_for_address(
@@ -352,6 +357,7 @@ class TestAnalogSearchService:
 
         with patch("parser.google_sheets.find_analogs_by_address_in_sheets", return_value=mock_offers), \
              patch("parser.google_sheets.reset_geocode_counter"), \
+             patch("bot.analog_search.ANALOG_SEARCH_LIVE_ONLY", False), \
              patch("parser.live_analog_search.is_live_search_enabled", return_value=False), \
              patch.object(AnalogSearchService, "_compute_distances", side_effect=_return_same_offers):
             result = await AnalogSearchService.find_analogs_for_address(
@@ -373,11 +379,13 @@ class TestAnalogSearchService:
         from bot.analog_search import AnalogSearchService
         
         with patch('parser.google_sheets.find_analogs_by_address_in_sheets', side_effect=Exception("DB Error")), \
-             patch('parser.google_sheets.reset_geocode_counter'):
+             patch('parser.google_sheets.reset_geocode_counter'), \
+             patch('bot.analog_search.ANALOG_SEARCH_LIVE_ONLY', False), \
+             patch('parser.live_analog_search.is_live_search_enabled', return_value=False):
             result = await AnalogSearchService.find_analogs_for_address(
                 address="Москва, Тверская 1"
             )
-            
+
             # Должен вернуть пустой список при ошибке
             assert result == []
 
@@ -476,9 +484,10 @@ class TestAnalogSearchService:
         
         with patch('parser.google_sheets.find_analogs_by_address_in_sheets', return_value=mock_offers), \
              patch('parser.google_sheets.reset_geocode_counter'), \
+             patch('bot.analog_search.ANALOG_SEARCH_LIVE_ONLY', False), \
              patch('parser.live_analog_search.is_live_search_enabled', return_value=False):
             result = await AnalogSearchService.find_analogs_for_lot(lot, radius_km=5.0)
-            
+
             assert len(result) == 1
             assert result[0].area == 180.0
 
@@ -829,9 +838,10 @@ class TestAnalogSearchServiceEdgeCases:
         
         with patch('parser.google_sheets.find_analogs_by_address_in_sheets', return_value=[]) as mock, \
              patch('parser.google_sheets.reset_geocode_counter'), \
+             patch('bot.analog_search.ANALOG_SEARCH_LIVE_ONLY', False), \
              patch('parser.live_analog_search.is_live_search_enabled', return_value=False):
             await AnalogSearchService.find_analogs_for_address("Test Address")
-            
+
             # Проверяем что вызывается с радиусом из CONFIG (DEFAULT_RADIUS_KM)
             mock.assert_called_once_with(
                 "Test Address", DEFAULT_RADIUS_KM,
@@ -845,9 +855,10 @@ class TestAnalogSearchServiceEdgeCases:
         
         with patch('parser.google_sheets.find_analogs_by_address_in_sheets', return_value=[]) as mock, \
              patch('parser.google_sheets.reset_geocode_counter'), \
+             patch('bot.analog_search.ANALOG_SEARCH_LIVE_ONLY', False), \
              patch('parser.live_analog_search.is_live_search_enabled', return_value=False):
             await AnalogSearchService.find_analogs_for_address("Test", radius_km=10.0)
-            
+
             mock.assert_called_once_with(
                 "Test", 10.0,
                 district="", street="", city="", segment_key="office",
@@ -1412,6 +1423,7 @@ class TestTier2LiveSearch:
 
         with patch("parser.google_sheets.find_analogs_by_address_in_sheets", return_value=offers), \
              patch("parser.google_sheets.reset_geocode_counter"), \
+             patch("bot.analog_search.ANALOG_SEARCH_LIVE_ONLY", False), \
              patch("parser.live_analog_search.is_live_search_enabled", return_value=False), \
              patch("parser.live_analog_search.search_analogs_live") as mock_live:
 
@@ -1435,6 +1447,7 @@ class TestTier2LiveSearch:
 
         with patch("parser.google_sheets.find_analogs_by_address_in_sheets", return_value=csv_offers), \
              patch("parser.google_sheets.reset_geocode_counter"), \
+             patch("bot.analog_search.ANALOG_SEARCH_LIVE_ONLY", False), \
              patch("parser.live_analog_search.is_live_search_enabled", return_value=True), \
              patch.dict("bot.analog_search.CONFIG", {"live_search_min_csv_threshold": 3}, clear=False), \
              patch("bot.analog_search.RADIUS_DROP_UNKNOWN_DISTANCE", False), \
@@ -1621,6 +1634,7 @@ class TestTier2LiveSearch:
 
         with patch("parser.google_sheets.find_analogs_by_address_in_sheets", return_value=[csv_rent]), \
              patch("parser.google_sheets.reset_geocode_counter"), \
+             patch("bot.analog_search.ANALOG_SEARCH_LIVE_ONLY", False), \
              patch("parser.live_analog_search.is_live_search_enabled", return_value=True), \
              patch.dict("bot.analog_search.CONFIG", {"live_search_min_csv_threshold": 3}, clear=False), \
              patch(
@@ -1727,6 +1741,7 @@ class TestTier2LiveSearch:
 
         with patch("parser.google_sheets.find_analogs_by_address_in_sheets", return_value=[csv_sale_a, csv_sale_b]), \
              patch("parser.google_sheets.reset_geocode_counter"), \
+             patch("bot.analog_search.ANALOG_SEARCH_LIVE_ONLY", False), \
              patch("parser.live_analog_search.is_live_search_enabled", return_value=True), \
              patch.dict("bot.analog_search.CONFIG", {"live_search_min_csv_threshold": 3}, clear=False), \
              patch(
