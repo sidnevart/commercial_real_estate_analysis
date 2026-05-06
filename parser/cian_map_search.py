@@ -272,10 +272,30 @@ class CianMapSearcher:
             )
             log.info("🗺️ Map search: %s", map_url)
 
-            # Инжектируем перехватчик ДО навигации
-            self.driver.execute_script(_XHR_INTERCEPTOR_JS)
+            # Инжектируем перехватчик через CDP — вызывается ДО любого JS новой страницы.
+            # execute_script() до driver.get() не работает — контекст сбрасывается при навигации.
+            script_id = None
+            try:
+                result = self.driver.execute_cdp_cmd(
+                    "Page.addScriptToEvaluateOnNewDocument",
+                    {"source": _XHR_INTERCEPTOR_JS},
+                )
+                script_id = result.get("identifier")
+            except Exception:
+                pass  # CDP недоступен — без перехватчика, вернём []
+
             self.driver.get(map_url)
             time.sleep(wait_sec)
+
+            # Убираем перехватчик чтобы не накапливался на следующих навигациях
+            if script_id:
+                try:
+                    self.driver.execute_cdp_cmd(
+                        "Page.removeScriptToEvaluateOnNewDocument",
+                        {"identifier": script_id},
+                    )
+                except Exception:
+                    pass
 
             responses = self.driver.execute_script("return window.__cian_map_responses || []")
             log.info("🗺️ Перехвачено XHR-ответов: %d", len(responses))
