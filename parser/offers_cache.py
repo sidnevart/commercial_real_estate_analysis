@@ -489,39 +489,6 @@ class OffersCache:
             
             return offers
     
-    def cache_offers1(self, address: str, lot_area: float, offer_type: str, 
-                    offers: List[Offer], cache_hours: int = 24) -> None:
-        search_key = self._generate_search_key(address, lot_area, offer_type)
-        expires_at = datetime.now() + timedelta(hours=cache_hours)
-        
-        logger.info(f"🗄️ Кеширование {len(offers)} объявлений для ключа: {search_key}")
-        
-        with sqlite3.connect(self.db_path) as conn:
-            conn.execute("DELETE FROM cached_offers WHERE search_key = ?", (search_key,))
-            
-            for offer in offers:
-                offer_data = json.dumps(self._offer_to_dict(offer), ensure_ascii=False)
-                conn.execute("""
-                    INSERT OR REPLACE INTO cached_offers 
-                    (search_key, offer_url, offer_data, expires_at)
-                    VALUES (?, ?, ?, ?)
-                """, (search_key, offer.url, offer_data, expires_at))
-            
-            search_params = json.dumps({
-                'address': address,
-                'lot_area': lot_area,
-                'offer_type': offer_type
-            }, ensure_ascii=False)
-            
-            conn.execute("""
-                INSERT OR REPLACE INTO cache_metadata
-                (search_key, search_params, total_offers, cached_count, expires_at)
-                VALUES (?, ?, ?, ?, ?)
-            """, (search_key, search_params, len(offers), len(offers), expires_at))
-            
-            conn.commit()
-        
-        logger.info(f"✅ Кеширование завершено для ключа: {search_key}")
 
 
 
@@ -567,69 +534,6 @@ class OffersCache:
         
         return offer
 
-    def get_cached_offers(self, address: str, lot_area: float, offer_type: str, segment_key: str = "office") -> Optional[List[Offer]]:
-        search_key = self._generate_search_key(address, lot_area, offer_type, segment_key)
-        
-        with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.execute("""
-                SELECT total_offers, cached_count, expires_at 
-                FROM cache_metadata 
-                WHERE search_key = ? AND expires_at > ?
-            """, (search_key, datetime.now()))
-            
-            metadata = cursor.fetchone()
-            if not metadata:
-                logger.debug(f"❌ Кеш не найден или истек для ключа: {search_key}")
-                return None
-            
-            total_offers, cached_count, expires_at = metadata
-            logger.info(f"🗄️ Найден кеш для ключа: {search_key} ({cached_count} объявлений)")
-            
-            cursor = conn.execute("""
-                SELECT offer_data, distance_to_lot FROM cached_offers 
-                WHERE search_key = ? AND expires_at > ?
-                ORDER BY id
-            """, (search_key, datetime.now()))
-            
-            offers = []
-            offers_with_cached_distance = 0
-            offers_need_recalc = 0
-            
-            for row in cursor.fetchall():
-                try:
-                    offer_data_json, column_distance = row
-                    offer_data = json.loads(offer_data_json)
-                    
-                    json_distance = offer_data.get('distance_to_lot', 0.0)
-                    
-                    final_distance = max(float(column_distance or 0.0), float(json_distance or 0.0))
-                    
-                    if final_distance > 0.0 and final_distance != json_distance:
-                        offer_data['distance_to_lot'] = final_distance
-                        logger.debug(f"   🔄 Синхронизация расстояний для {offer_data['id']}: JSON={json_distance} → колонка={final_distance}")
-                    
-                    offer = self._dict_to_offer(offer_data, search_key=search_key)
-
-                    if getattr(offer, 'distance_to_lot', 0.0) > 0.0:
-                        offers_with_cached_distance += 1
-                    else:
-                        offers_need_recalc += 1
-
-                    offers.append(offer)
-
-                except Exception as e:
-                    logger.warning(f"Ошибка при восстановлении объявления из кеша: {e}")
-                    continue
-
-            logger.info(f"✅ Восстановлено {len(offers)} объявлений из кеша:")
-            logger.info(f"   • С кешированным расстоянием: {offers_with_cached_distance}")
-            logger.info(f"   • Требуют пересчета: {offers_need_recalc}")
-            
-            return offers
-
-
-    
-    
     def is_cached(self, address: str, lot_area: float, offer_type: str) -> bool:
         search_key = self._generate_search_key(address, lot_area, offer_type)
         

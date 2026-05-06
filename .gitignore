@@ -34,7 +34,23 @@ checkpoint_*.pkl
 
 # Logs
 *.log
+logs/
 logs/docs-site/node_modules/
 
 # Verification reports (generated locally by verify_address_corpus.py)
 data/address_verification*.jsonl
+
+# Telegram sessions and runtime secrets
+bot_data/*.session
+bot_data/*.session-journal
+bot_data/telegram_session_string.txt
+
+# SQLite runtime databases
+data/*.db
+
+# Binary / media artifacts
+*.pages
+Screenshot*.png
+
+# Root-level debug/experiment scripts (not part of prod codebase)
+test_*.py

@@ -662,6 +662,7 @@ class AnalogSearchService:
         lot_coords=None,
         required_offer_types: Tuple[str, ...] = ("sale", "rent"),
         search_trace=None,  # Optional[SearchTrace] — для трассировки поиска
+        search_mode: str = None,  # "both"|"list_only"|"map_only"|None (использует CIAN_SEARCH_MODE)
     ) -> List[Offer]:
         """
         Двухуровневый поиск аналогов.
@@ -710,13 +711,16 @@ class AnalogSearchService:
             f"city='{effective_city}', street='{effective_street}', segment='{normalized_segment_key}', radius={effective_radius}"
         )
 
-        # Событие геокода в трассе
+        # Событие геокода в трассе + режим поиска
         if search_trace is not None:
             _geocode_detail = (
                 f"{effective_city}, {effective_district}" if effective_district
                 else effective_city or address[:40]
             )
             search_trace.add("geocode", "📍", "Геокод", detail=_geocode_detail)
+            # Сохраняем режим поиска — отображается в заголовке спойлера
+            if search_mode:
+                search_trace.search_mode = search_mode
 
         try:
             from parser.google_sheets import find_analogs_by_address_in_sheets, reset_geocode_counter
@@ -805,6 +809,7 @@ class AnalogSearchService:
                             segment_key=normalized_segment_key,
                             lot_coords=lot_coords,
                             offer_types=requested_offer_types,
+                            search_mode=search_mode,
                         )
                         sale_csv = AnalogSearchService._merge_offers(sale_csv, live_sale)
                         rent_csv = AnalogSearchService._merge_offers(rent_csv, live_rent)
@@ -868,6 +873,7 @@ class AnalogSearchService:
                                     lot_coords=lot_coords,
                                     force_refresh=True,
                                     offer_types=requested_offer_types,
+                                    search_mode=search_mode,
                                 )
                                 sale_csv = AnalogSearchService._merge_offers(sale_csv, fresh_sale)
                                 rent_csv = AnalogSearchService._merge_offers(rent_csv, fresh_rent)
@@ -1029,6 +1035,7 @@ class AnalogSearchService:
                         lot_coords=lot_coords,
                         force_refresh=True,
                         offer_types=requested_offer_types,
+                        search_mode=search_mode,
                     )
                     sale_csv = AnalogSearchService._merge_offers(sale_csv, fresh_sale)
                     rent_csv = AnalogSearchService._merge_offers(rent_csv, fresh_rent)
@@ -1091,7 +1098,7 @@ class AnalogSearchService:
             return []
 
         except Exception as e:
-            logger.error(f"Ошибка поиска аналогов для {address}: {e}")
+            logger.exception(f"Ошибка поиска аналогов для {address}: {e}")
             AnalogSearchService._record_regression_case(
                 reason="analog_search_exception",
                 address=address,
@@ -1663,12 +1670,19 @@ class AnalogSearchService:
         if max_checks <= 0:
             return offers
 
+        # При analog_search_live_only=true live-офферы только что распарсены —
+        # повторная валидация через Chrome бессмысленна и вызывает contention на singleton.
+        # Валидируем только кэш и CSV офферы (source != "live" и source != "map_api").
+        live_only_mode = bool(CONFIG.get("analog_search_live_only", False))
+
         filtered: List[Offer] = []
         checked = 0
         dropped = 0
 
         for offer in offers:
-            if checked < max_checks and AnalogSearchService._should_validate_offer_url(offer):
+            offer_source = getattr(offer, "source", "") or ""
+            skip_validation = live_only_mode and offer_source in ("live", "map_api")
+            if not skip_validation and checked < max_checks and AnalogSearchService._should_validate_offer_url(offer):
                 checked += 1
                 is_active = await asyncio.to_thread(
                     AnalogSearchService._is_offer_url_active_sync,

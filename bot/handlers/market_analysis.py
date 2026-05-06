@@ -78,6 +78,7 @@ class MarketAnalysisStates(StatesGroup):
     selecting_segment = State()
     entering_area = State()
     selecting_deal_type = State()
+    selecting_search_mode = State()
     processing = State()
 
 
@@ -123,6 +124,23 @@ def get_confirm_address_keyboard() -> InlineKeyboardMarkup:
         [
             InlineKeyboardButton(text="✅ Да, верно", callback_data="market_address_confirm"),
             InlineKeyboardButton(text="❌ Нет, ввести заново", callback_data="market_address_reject")
+        ]
+    ])
+
+
+def get_search_mode_keyboard() -> InlineKeyboardMarkup:
+    """Клавиатура выбора режима поиска"""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="🔀 Оба источника", callback_data="market_mode_both"),
+        ],
+        [
+            InlineKeyboardButton(text="📋 Только cat.php (список)", callback_data="market_mode_list"),
+            InlineKeyboardButton(text="🗺️ Только карта CIAN", callback_data="market_mode_map"),
+        ],
+        [
+            InlineKeyboardButton(text="⬅️ Назад", callback_data="market_back_deal"),
+            InlineKeyboardButton(text="❌ Отмена", callback_data="market_cancel")
         ]
     ])
 
@@ -333,25 +351,67 @@ async def handle_back_to_area(callback: types.CallbackQuery, state: FSMContext):
 
 @market_router.callback_query(F.data.startswith("market_deal_"), MarketAnalysisStates.selecting_deal_type)
 async def handle_deal_type_selection(callback: types.CallbackQuery, state: FSMContext):
-    """Выбор типа сделки и запуск анализа"""
-    await callback.answer("⏳ Анализирую рынок...")
-    
+    """Выбор типа сделки — показываем выбор режима или сразу запускаем"""
+    await callback.answer()
+
     deal_type = DealType.RENT if callback.data == "market_deal_rent" else DealType.SALE
     await state.update_data(deal_type=deal_type.value)
-    
-    # Получаем все данные
+
     data = await state.get_data()
-    
+
+    # Если флаг включён — спрашиваем режим поиска
+    ask_mode = bool(CONFIG.get("cian_search_mode_ask_user", True))
+    if ask_mode:
+        await callback.message.edit_text(
+            f"📍 {data.get('normalized_address', '')}\n"
+            f"🏢 {data.get('segment', '')}  |  📐 {data.get('area', 0):,.0f} м²  |  💼 {deal_type.value}\n\n"
+            f"🔍 <b>Выберите источник поиска аналогов:</b>\n\n"
+            f"• <b>Оба источника</b> — наибольшее покрытие\n"
+            f"• <b>Список</b> — cat.php, стандартная выдача CIAN\n"
+            f"• <b>Карта</b> — пины на карте, точные координаты",
+            reply_markup=get_search_mode_keyboard()
+        )
+        await state.set_state(MarketAnalysisStates.selecting_search_mode)
+        return
+
+    # Иначе — используем глобальный режим и сразу запускаем
+    await state.update_data(search_mode=str(CONFIG.get("cian_search_mode", "both")))
+    await _run_market_analysis(callback, state)
+
+
+@market_router.callback_query(F.data.startswith("market_mode_"), MarketAnalysisStates.selecting_search_mode)
+async def handle_search_mode_selection(callback: types.CallbackQuery, state: FSMContext):
+    """Выбор режима поиска и запуск анализа"""
+    await callback.answer()
+
+    mode_map = {
+        "market_mode_both": "both",
+        "market_mode_list": "list_only",
+        "market_mode_map": "map_only",
+    }
+    search_mode = mode_map.get(callback.data, "both")
+    await state.update_data(search_mode=search_mode)
+    await _run_market_analysis(callback, state)
+
+
+async def _run_market_analysis(callback: types.CallbackQuery, state: FSMContext):
+    """Запуск анализа рынка (общий код для обоих путей)"""
+    data = await state.get_data()
+    deal_type = DealType.RENT if data.get('deal_type') == DealType.RENT.value else DealType.SALE
+    deal_type_val = deal_type.value
+    search_mode = data.get('search_mode') or str(CONFIG.get("cian_search_mode", "both"))
+    mode_labels = {"both": "оба источника", "list_only": "список", "map_only": "карта"}
+
     await callback.message.edit_text(
         f"⏳ <b>Анализирую рынок...</b>\n\n"
         f"📍 {data.get('normalized_address', '')}\n"
         f"🏢 {data.get('segment', '')}\n"
         f"📐 {data.get('area', 0):,.0f} м²\n"
-        f"💼 {deal_type.value}"
+        f"💼 {deal_type_val}  |  🔍 {mode_labels.get(search_mode, search_mode)}"
     )
-    
+
     await state.set_state(MarketAnalysisStates.processing)
-    
+
     # Запускаем анализ с семафором (макс 2 одновременных тяжёлых запроса)
     try:
         # Показываем предупреждение если семафор занят
@@ -373,7 +433,10 @@ async def handle_deal_type_selection(callback: types.CallbackQuery, state: FSMCo
                 district=data.get('district', ''),
                 city=data.get('city', ''),
                 radius_km=CONFIG.get('area_search_radius', 5.0),
-                required_offer_types=("rent",) if deal_type == DealType.RENT else ("sale",),
+                # Всегда собираем оба типа — sale нужен для расчёта yield даже при выборе аренды.
+                # Фильтрация по типу сделки происходит в market_analyzer._calculate_metrics.
+                required_offer_types=("sale", "rent"),
+                search_mode=search_mode,
             )
 
             # Промежуточное сообщение через 15 сек
@@ -417,7 +480,7 @@ async def handle_deal_type_selection(callback: types.CallbackQuery, state: FSMCo
                 )
     
     except Exception as e:
-        logger.error(f"Market analysis error: {e}")
+        logger.exception(f"Market analysis error: {e}")
         await callback.message.edit_text(
             "❌ <b>Ошибка анализа</b>\n\n"
             "Произошла внутренняя ошибка. Попробуйте позже.",

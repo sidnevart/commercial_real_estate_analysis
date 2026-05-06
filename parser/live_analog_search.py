@@ -56,6 +56,14 @@ LIVE_MO_FALLBACK_PAGE1_ONLY = bool(CONFIG.get("live_search_mo_fallback_page1_onl
 LIVE_PAGE1_ONLY_SEGMENT_KEYS = {"office", "retail"}
 LIVE_ONLY_MODE = bool(CONFIG.get("analog_search_live_only", True))
 
+# Режим поиска: "both" (map+list merge) | "list_only" (только cat.php) | "map_only" (только CIAN map API)
+# Переопределяется через env CIAN_SEARCH_MODE или config.yaml cian_search_mode.
+import os as _os
+CIAN_SEARCH_MODE = _os.environ.get(
+    "CIAN_SEARCH_MODE",
+    str(CONFIG.get("cian_search_mode", "both"))
+).lower()
+
 # Один executor для Selenium (CianParserV2 — синхронный)
 _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="live_cian")
 
@@ -303,6 +311,7 @@ def _live_search_sync(
     lot_coords: Optional[Tuple[float, float]],
     max_offers: int,
     offer_types: Tuple[str, ...],
+    search_mode_override: str = None,
 ) -> Tuple[List[Offer], List[Offer]]:
     """
     Синхронный live-поиск CIAN. Запускается в ThreadPoolExecutor.
@@ -343,8 +352,12 @@ def _live_search_sync(
         )
 
         if effective_city == "москва" and not effective_district and not effective_street:
-            logger.warning("⛔ Нет ни района, ни улицы для Москвы — live search невозможен")
-            return [], []
+            if not lot_coords:
+                logger.warning("⛔ Нет ни района, ни улицы, ни координат для Москвы — live search невозможен")
+                return [], []
+            logger.warning(
+                "⚠️ Москва без района/улицы, но есть координаты — поиск только через map API"
+            )
 
         sale_offers: List[Offer] = []
         rent_offers: List[Offer] = []
@@ -354,33 +367,43 @@ def _live_search_sync(
             if offer_type in {"sale", "rent"}
         ) or ("sale", "rent")
 
+        # Определяем режим поиска: переданный override или глобальная константа
+        _mode = (search_mode_override or CIAN_SEARCH_MODE).lower()
+        use_list = _mode in ("both", "list_only")
+        use_map = _mode in ("both", "map_only")
+
         for offer_type in requested_offer_types:
             try:
-                list_offers = _search_one_type(
-                    parser, driver, chrome, address, offer_type, effective_district,
-                    effective_city, effective_street, area, synthetic_uuid, max_offers, segment_key, lot_coords,
-                )
+                # ── cat.php / list режим ──────────────────────────────────
+                list_offers: List[Offer] = []
+                if use_list:
+                    list_offers = _search_one_type(
+                        parser, driver, chrome, address, offer_type, effective_district,
+                        effective_city, effective_street, area, synthetic_uuid, max_offers, segment_key, lot_coords,
+                    )
 
-                # Дополнительный поиск через map API — параллельно cat.php
+                # ── Map API режим ─────────────────────────────────────────
                 # Берём СВЕЖИЙ driver из singleton: _search_one_type мог его перезапустить
                 map_offers: List[Offer] = []
-                if lot_coords:
+                if use_map and lot_coords:
                     from parser.cian_map_search import MOSCOW_REGION_ID, MOSCOW_OBLAST_REGION_ID
                     _map_region_id = MOSCOW_OBLAST_REGION_ID if effective_city in parser.mo_cities else MOSCOW_REGION_ID
                     map_offers = _search_via_map(
                         chrome.get_driver(), lot_coords, offer_type, segment_key, area,
                         region_id=_map_region_id,
                     )
-                    # Структурный лог для production-метрики MAP_HIT
+
+                # Структурный лог для production-метрики MAP_HIT
+                logger.info(
+                    "📡 MAP_HIT mode=%s offer_type=%s map=%d list=%d coords=%s segment=%s",
+                    _mode, offer_type, len(map_offers), len(list_offers),
+                    "yes" if lot_coords else "no", segment_key,
+                )
+                if map_offers:
                     logger.info(
-                        "📡 MAP_HIT offer_type=%s map=%d list=%d coords=yes deal=%s segment=%s",
-                        offer_type, len(map_offers), len(list_offers), offer_type, segment_key,
+                        "🗺️ Map API: %d офферов (%s), cat.php: %d",
+                        len(map_offers), offer_type, len(list_offers),
                     )
-                    if map_offers:
-                        logger.info(
-                            "🗺️ Map API добавил %d офферов (%s), list дал %d",
-                            len(map_offers), offer_type, len(list_offers),
-                        )
 
                 offers = _merge_list_and_map_offers(list_offers, map_offers)
 
@@ -389,7 +412,7 @@ def _live_search_sync(
                 else:
                     rent_offers.extend(offers)
             except Exception as e:
-                logger.error(f"❌ Ошибка поиска {offer_type}: {e}")
+                logger.exception(f"❌ Ошибка поиска {offer_type}: {e}")
 
             # Пауза между типами
             time.sleep(random.uniform(2, 5))
@@ -402,16 +425,18 @@ def _live_search_sync(
             f"✅ Live search: {len(sale_offers)} продажа, {len(rent_offers)} аренда"
         )
 
-        if not LIVE_ONLY_MODE:
-            cache = _get_offers_cache()
-            if sale_offers:
-                cache.cache_offers(
-                    address, area, "sale", sale_offers, cache_hours=LIVE_CACHE_HOURS, segment_key=segment_key
-                )
-            if rent_offers:
-                cache.cache_offers(
-                    address, area, "rent", rent_offers, cache_hours=LIVE_CACHE_HOURS, segment_key=segment_key
-                )
+        # Сохраняем в SQLite-кэш всегда (независимо от LIVE_ONLY_MODE).
+        # LIVE_ONLY_MODE исторически означал «не читать устаревший кэш», но не «не писать».
+        # Запись в кэш нужна для recovery при следующем таймауте и для дедупликации запросов.
+        cache = _get_offers_cache()
+        if sale_offers:
+            cache.cache_offers(
+                address, area, "sale", sale_offers, cache_hours=LIVE_CACHE_HOURS, segment_key=segment_key
+            )
+        if rent_offers:
+            cache.cache_offers(
+                address, area, "rent", rent_offers, cache_hours=LIVE_CACHE_HOURS, segment_key=segment_key
+            )
 
         return sale_offers[:max_offers], rent_offers[:max_offers]
 
@@ -874,6 +899,7 @@ async def search_analogs_live(
     max_offers: int = LIVE_MAX_OFFERS,
     force_refresh: bool = False,
     offer_types: Tuple[str, ...] = ("sale", "rent"),
+    search_mode: str = None,  # "both"|"list_only"|"map_only"|None → использует CIAN_SEARCH_MODE
 ) -> Tuple[List[Offer], List[Offer]]:
     """
     On-demand поиск аналогов через CIAN (async).
@@ -892,32 +918,39 @@ async def search_analogs_live(
     ) or ("sale", "rent")
 
     # ── 1. Проверяем SQLite кэш ──────────────────────────────────────
+    # Кэш читаем всегда (даже при LIVE_ONLY_MODE) — он нужен для recovery после таймаута.
+    # LIVE_ONLY_MODE влияет только на то, куда сохранять (CSV vs SQLite) — управляется ниже.
     if not force_refresh:
-        if not LIVE_ONLY_MODE:
-            sale, rent = _read_cached_results(address, area, segment_key)
-            if "sale" not in requested_offer_types:
-                sale = []
-            if "rent" not in requested_offer_types:
-                rent = []
-            if sale or rent:
-                logger.info(
-                    f"💾 SQLite cache hit: {len(sale)} sale, {len(rent)} rent "
-                    f"(адрес='{address[:40]}...', сегмент='{segment_key}')"
-                )
-                return sale, rent
+        sale, rent = _read_cached_results(address, area, segment_key)
+        if "sale" not in requested_offer_types:
+            sale = []
+        if "rent" not in requested_offer_types:
+            rent = []
+        if sale or rent:
+            logger.info(
+                f"💾 SQLite cache hit: {len(sale)} sale, {len(rent)} rent "
+                f"(адрес='{address[:40]}...', сегмент='{segment_key}')"
+            )
+            return sale, rent
     else:
         logger.info("🧼 Пропускаем SQLite cache hit и форсируем live-refresh")
 
     # ── 2. Live поиск ─────────────────────────────────────────────────
-    logger.info(f"🔴 Кэш пуст — запускаем live-поиск для '{address[:40]}...'")
+    # Если передан явный search_mode — переопределяем глобальную константу для этого вызова
+    effective_mode = search_mode or CIAN_SEARCH_MODE
+    logger.info(f"🔴 Кэш пуст — запускаем live-поиск для '{address[:40]}...' (mode={effective_mode})")
 
+    import functools
     loop = asyncio.get_event_loop()
     try:
         sale_offers, rent_offers = await asyncio.wait_for(
             loop.run_in_executor(
                 _executor,
-                _live_search_sync,
-                address, area, district, city, segment_key, lot_coords, max_offers, offer_types,
+                functools.partial(
+                    _live_search_sync,
+                    address, area, district, city, segment_key, lot_coords, max_offers, offer_types,
+                    effective_mode,
+                ),
             ),
             timeout=LIVE_SEARCH_TIMEOUT,
         )
@@ -925,14 +958,15 @@ async def search_analogs_live(
         logger.error(
             f"⏱️ Live-поиск таймаут {LIVE_SEARCH_TIMEOUT}с для '{district}', {city}, сегмент '{segment_key}'"
         )
-        if not LIVE_ONLY_MODE:
-            sale, rent = await _wait_for_cache_after_timeout(address, area, segment_key)
-            if "sale" not in requested_offer_types:
-                sale = []
-            if "rent" not in requested_offer_types:
-                rent = []
-            if sale or rent:
-                return sale, rent
+        # При таймауте всегда пробуем кэш — _persist_partial_type_results мог уже записать
+        # частичные результаты даже при LIVE_ONLY_MODE.
+        sale, rent = await _wait_for_cache_after_timeout(address, area, segment_key)
+        if "sale" not in requested_offer_types:
+            sale = []
+        if "rent" not in requested_offer_types:
+            rent = []
+        if sale or rent:
+            return sale, rent
         return [], []
     except Exception as e:
         logger.error(f"❌ Ошибка live-поиска: {e}", exc_info=True)

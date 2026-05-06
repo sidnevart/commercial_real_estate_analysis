@@ -46,6 +46,9 @@ class SearchTrace:
     events: List[TraceEvent] = field(default_factory=list)
     started_at: float = field(default_factory=time.monotonic)
 
+    # Режим поиска: "both" | "list_only" | "map_only" | "" (неизвестен)
+    search_mode: str = ""
+
     # Агрегированные флаги — для быстрого рендера
     map_api_used: bool = False
     map_offer_count: int = 0
@@ -96,7 +99,14 @@ class SearchTrace:
         elapsed = int(self.elapsed_seconds())
         lines: List[str] = []
 
-        lines.append(f"🔍 <b>Трассировка поиска</b> ({elapsed}с)")
+        _mode_labels = {
+            "both": "🔀 Оба источника",
+            "list_only": "📋 Только cat.php",
+            "map_only": "🗺️ Только карта",
+        }
+        mode_str = _mode_labels.get(self.search_mode, "")
+        mode_suffix = f" · {mode_str}" if mode_str else ""
+        lines.append(f"🔍 <b>Трассировка поиска</b> ({elapsed}с){mode_suffix}")
         lines.append("")
 
         # ── Воронка пайплайна ─────────────────────────────────────────

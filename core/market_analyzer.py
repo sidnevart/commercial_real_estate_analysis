@@ -112,6 +112,7 @@ class MarketAnalysisInput:
     city: str = ""          # Город из геокодера (moscow, москва, etc.)
     radius_km: float = 5.0  # Радиус поиска аналогов
     required_offer_types: Tuple[str, ...] = ("sale", "rent")
+    search_mode: str = ""   # "both" | "list_only" | "map_only" | "" (использует config)
 
 
 @dataclass
@@ -402,39 +403,16 @@ class MarketAnalyzer:
                 lot_coords=lot_coords,
                 required_offer_types=input_data.required_offer_types,
                 search_trace=search_trace,
+                search_mode=input_data.search_mode or None,
             )
 
-            min_ratio = float(CONFIG.get("analogs_area_min_ratio", 0.5))
-            max_ratio = float(CONFIG.get("analogs_area_max_ratio", 1.5))
-            hard_max_ratio = float(CONFIG.get("analogs_area_hard_max_ratio", 2.0))
-
-            min_area = input_data.area * min_ratio
-            max_area = input_data.area * max_ratio
-            hard_min_area = input_data.area / hard_max_ratio if hard_max_ratio > 0 else 0
-            hard_max_area = input_data.area * hard_max_ratio
-
-            filtered = [a for a in analogs if min_area <= a.area <= max_area]
-            if filtered:
-                return filtered
-
-            # Если строгий диапазон пуст, берём ближайшие по площади в "жёстком" коридоре.
-            fallback = [a for a in analogs if hard_min_area <= a.area <= hard_max_area]
-            if fallback:
-                fallback.sort(key=lambda a: abs(a.area - input_data.area))
-                limited = fallback[:3]
-                lower_ratio = (1 / hard_max_ratio) if hard_max_ratio > 0 else 0.0
-                logger.info(
-                    "⚠️ Строгий фильтр площади пуст, используем %s ближайших аналогов "
-                    "в коридоре %.2fx..%.2fx",
-                    len(limited), lower_ratio, hard_max_ratio,
-                )
-                return limited
-
-            logger.warning("⛔ После фильтрации по площади аналоги отсутствуют")
-            return []
+            # Фильтрация по площади уже выполнена в AnalogSearchService._finalize_analogs.
+            # Повторная фильтрация здесь вырезала бы офферы прошедшие fallback-коридор
+            # (hard_max_ratio) и оставляла 0 результатов для редких сегментов.
+            return analogs
 
         except Exception as e:
-            logger.error(f"Ошибка поиска аналогов: {e}")
+            logger.exception(f"Ошибка поиска аналогов: {e}")
             return []
     
     def _calculate_metrics(

@@ -66,6 +66,9 @@ class LotEvaluationInput:
     
     # Пользовательские KPI (опционально)
     kpi_thresholds: Optional[KPIThresholds] = None
+
+    # Режим поиска аналогов: "both" | "list_only" | "map_only" | "" (использует config)
+    search_mode: str = ""
     
     @property
     def price_per_sqm(self) -> float:
@@ -419,7 +422,9 @@ class LotEvaluator:
                 district=input_data.district,
                 city=input_data.city,
                 radius_km=input_data.custom_radius_km or input_data.radius_km,
-                required_offer_types=("sale", "rent") if input_data.deal_type == DealType.SALE else ("rent",),
+                # Всегда собираем оба типа — rent нужен для расчёта yield даже при sale.
+                required_offer_types=("sale", "rent"),
+                search_mode=input_data.search_mode or "",
             )
             
             market_result = await self.market_analyzer.analyze(market_input, search_trace=search_trace)

@@ -25,6 +25,7 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeybo
 
 from core.geocoder import geocode_address
 from core.market_analyzer import Segment, DealType
+from core.config import CONFIG
 from bot.handlers.shared import heavy_semaphore, get_waiting_message
 from core.lot_evaluator import (
     LotEvaluationInput,
@@ -104,6 +105,7 @@ class LotEvaluationStates(StatesGroup):
     entering_area = State()
     entering_price = State()
     selecting_deal_type = State()
+    selecting_search_mode = State()     # выбор режима поиска аналогов (map/list/both)
     selecting_comparison_mode = State()
     configuring_custom_params = State()
     selecting_kpi_mode = State()
@@ -146,6 +148,21 @@ def get_deal_type_keyboard() -> InlineKeyboardMarkup:
             InlineKeyboardButton(text="⬅️ Назад", callback_data="eval_back_price"),
             InlineKeyboardButton(text="❌ Отмена", callback_data="eval_cancel")
         ]
+    ])
+
+
+def get_search_mode_keyboard() -> InlineKeyboardMarkup:
+    """Клавиатура выбора режима поиска аналогов"""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🔀 Оба источника", callback_data="eval_mode_both")],
+        [
+            InlineKeyboardButton(text="📋 Только cat.php", callback_data="eval_mode_list"),
+            InlineKeyboardButton(text="🗺️ Только карта", callback_data="eval_mode_map"),
+        ],
+        [
+            InlineKeyboardButton(text="⬅️ Назад", callback_data="eval_back_deal_from_mode"),
+            InlineKeyboardButton(text="❌ Отмена", callback_data="eval_cancel"),
+        ],
     ])
 
 
@@ -708,26 +725,92 @@ async def handle_back_to_price(callback: types.CallbackQuery, state: FSMContext)
 async def handle_deal_type_selection(callback: types.CallbackQuery, state: FSMContext):
     """Выбор типа сделки"""
     await callback.answer()
-    
+
     deal_type = DealType.RENT if callback.data == "eval_deal_rent" else DealType.SALE
     await state.update_data(deal_type=deal_type.value)
-    
+
+    ask_mode = bool(CONFIG.get("cian_search_mode_ask_user", True))
+
+    if ask_mode:
+        await callback.message.edit_text(
+            f"✅ Тип сделки: <b>{deal_type.value}</b>\n\n"
+            f"🔍 <b>Выберите режим поиска аналогов:</b>\n\n"
+            f"🔀 <b>Оба источника</b> — карта CIAN + cat.php (рекомендуется)\n"
+            f"📋 <b>Только cat.php</b> — традиционный поиск по списку\n"
+            f"🗺️ <b>Только карта</b> — только CIAN map API",
+            reply_markup=get_search_mode_keyboard(),
+        )
+        await state.set_state(LotEvaluationStates.selecting_search_mode)
+    else:
+        # Используем дефолт из config, сразу к выбору базы сравнения
+        search_mode = str(CONFIG.get("cian_search_mode", "both"))
+        await state.update_data(search_mode=search_mode)
+        rent_hint = (
+            "💡 Введённая сумма будет интерпретирована как ставка аренды за весь объект в месяц.\n\n"
+            if deal_type == DealType.RENT else ""
+        )
+        await callback.message.edit_text(
+            f"✅ Тип сделки: <b>{deal_type.value}</b>\n\n"
+            f"{rent_hint}"
+            f"📊 <b>Выберите базу для сравнения:</b>\n\n"
+            f"🤖 <b>Автоматическая</b> — система подберёт аналоги\n"
+            f"⚙️ <b>Кастомная</b> — настроить параметры вручную",
+            reply_markup=get_comparison_mode_keyboard(),
+        )
+        await state.set_state(LotEvaluationStates.selecting_comparison_mode)
+
+
+@evaluation_router.callback_query(
+    F.data.in_({"eval_mode_both", "eval_mode_list", "eval_mode_map"}),
+    LotEvaluationStates.selecting_search_mode,
+)
+async def handle_search_mode_selection(callback: types.CallbackQuery, state: FSMContext):
+    """Выбор режима поиска аналогов"""
+    await callback.answer()
+
+    mode_map = {
+        "eval_mode_both": "both",
+        "eval_mode_list": "list_only",
+        "eval_mode_map": "map_only",
+    }
+    mode_labels = {
+        "both": "🔀 Оба источника",
+        "list_only": "📋 Только cat.php",
+        "map_only": "🗺️ Только карта",
+    }
+    search_mode = mode_map.get(callback.data, "both")
+    await state.update_data(search_mode=search_mode)
+
+    data = await state.get_data()
+    deal_type_val = data.get("deal_type", DealType.SALE.value)
+    deal_type = DealType.RENT if deal_type_val == DealType.RENT.value else DealType.SALE
     rent_hint = (
         "💡 Введённая сумма будет интерпретирована как ставка аренды за весь объект в месяц.\n\n"
-        if deal_type == DealType.RENT else
-        ""
+        if deal_type == DealType.RENT else ""
     )
-
     await callback.message.edit_text(
-        f"✅ Тип сделки: <b>{deal_type.value}</b>\n\n"
+        f"✅ Режим поиска: <b>{mode_labels[search_mode]}</b>\n\n"
         f"{rent_hint}"
         f"📊 <b>Выберите базу для сравнения:</b>\n\n"
         f"🤖 <b>Автоматическая</b> — система подберёт аналоги\n"
         f"⚙️ <b>Кастомная</b> — настроить параметры вручную",
-        reply_markup=get_comparison_mode_keyboard()
+        reply_markup=get_comparison_mode_keyboard(),
     )
-    
     await state.set_state(LotEvaluationStates.selecting_comparison_mode)
+
+
+@evaluation_router.callback_query(
+    F.data == "eval_back_deal_from_mode",
+    LotEvaluationStates.selecting_search_mode,
+)
+async def handle_back_to_deal_from_mode(callback: types.CallbackQuery, state: FSMContext):
+    """Назад к выбору типа сделки из шага выбора режима"""
+    await callback.answer()
+    await callback.message.edit_text(
+        "💼 <b>Выберите тип сделки:</b>",
+        reply_markup=get_deal_type_keyboard(),
+    )
+    await state.set_state(LotEvaluationStates.selecting_deal_type)
 
 
 @evaluation_router.callback_query(F.data == "eval_back_deal", LotEvaluationStates.selecting_comparison_mode)
@@ -873,7 +956,7 @@ async def run_evaluation(callback: types.CallbackQuery, state: FSMContext):
     """Запуск оценки лота"""
     data = await state.get_data()
     user_id = callback.from_user.id
-    
+
     await callback.message.edit_text(
         f"⏳ <b>Оцениваю объект...</b>\n\n"
         f"📍 {data.get('normalized_address', '')}\n"
@@ -881,9 +964,9 @@ async def run_evaluation(callback: types.CallbackQuery, state: FSMContext):
         f"📐 {data.get('area', 0):,.0f} м²\n"
         f"💵 {data.get('price', 0):,.0f} ₽"
     )
-    
+
     await state.set_state(LotEvaluationStates.processing)
-    
+
     try:
         # Показываем предупреждение если семафор занят
         if heavy_semaphore.locked():
@@ -899,7 +982,10 @@ async def run_evaluation(callback: types.CallbackQuery, state: FSMContext):
                 min_yield_percent=kpi_data.get('min_yield_percent', 10),
                 min_capitalization_percent=kpi_data.get('min_capitalization_percent', 10),
             )
-            
+
+            # Режим поиска из FSM или из config
+            search_mode = data.get("search_mode") or str(CONFIG.get("cian_search_mode", "both"))
+
             # Создаём input
             input_data = LotEvaluationInput(
                 address=data.get('original_address', ''),
@@ -913,6 +999,7 @@ async def run_evaluation(callback: types.CallbackQuery, state: FSMContext):
                 district=data.get('district', ''),
                 city=data.get('city', ''),
                 kpi_thresholds=kpi,
+                search_mode=search_mode,
             )
 
             # Промежуточное сообщение через 15 сек
@@ -962,15 +1049,13 @@ async def run_evaluation(callback: types.CallbackQuery, state: FSMContext):
                 )
 
     except Exception as e:
-        logger.error(f"Evaluation error: {e}")
-        import traceback
-        logger.error(traceback.format_exc())
+        logger.exception(f"Evaluation error: {e}")
         await callback.message.edit_text(
             "❌ <b>Ошибка оценки</b>\n\n"
             "Произошла внутренняя ошибка. Попробуйте позже.",
             reply_markup=get_result_keyboard(show_breakdown=False)
         )
-    
+
     finally:
         await state.clear()
 
@@ -979,9 +1064,9 @@ async def run_evaluation_from_message(message: types.Message, state: FSMContext,
     """Запуск оценки лота (из сообщения, а не callback)"""
     data = await state.get_data()
     user_id = message.from_user.id
-    
+
     await state.set_state(LotEvaluationStates.processing)
-    
+
     try:
         if heavy_semaphore.locked():
             try:
@@ -995,7 +1080,10 @@ async def run_evaluation_from_message(message: types.Message, state: FSMContext,
                 min_yield_percent=kpi_data.get('min_yield_percent', 10),
                 min_capitalization_percent=kpi_data.get('min_capitalization_percent', 10),
             )
-            
+
+            # Режим поиска из FSM или из config
+            search_mode = data.get("search_mode") or str(CONFIG.get("cian_search_mode", "both"))
+
             input_data = LotEvaluationInput(
                 address=data.get('original_address', ''),
                 normalized_address=data.get('normalized_address', ''),
@@ -1008,6 +1096,7 @@ async def run_evaluation_from_message(message: types.Message, state: FSMContext,
                 district=data.get('district', ''),
                 city=data.get('city', ''),
                 kpi_thresholds=kpi,
+                search_mode=search_mode,
             )
 
             async def _send_progress():
@@ -1051,14 +1140,14 @@ async def run_evaluation_from_message(message: types.Message, state: FSMContext,
                     f"❌ <b>Оценка не удалась</b>\n\n{result.error_message}",
                     reply_markup=get_result_keyboard(show_breakdown=False)
                 )
-    
+
     except Exception as e:
-        logger.error(f"Evaluation error: {e}")
+        logger.exception(f"Evaluation error: {e}")
         await processing_msg.edit_text(
             "❌ <b>Ошибка оценки</b>\n\nПроизошла ошибка. Попробуйте позже.",
             reply_markup=get_result_keyboard(show_breakdown=False)
         )
-    
+
     finally:
         await state.clear()
 
