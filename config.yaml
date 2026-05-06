@@ -9,7 +9,7 @@ analog_search_live_only: true
 # Переопределяется через env CIAN_SEARCH_MODE
 cian_search_mode: both
 # Спрашивать режим поиска у пользователя в каждом запросе (false = использовать cian_search_mode)
-cian_search_mode_ask_user: true
+cian_search_mode_ask_user: false
 analog_source_debug_enabled: false
 analogs_area_fallback_limit: 3
 analogs_area_hard_max_ratio: 2.0
