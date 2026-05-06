@@ -661,6 +661,7 @@ class AnalogSearchService:
         area: float = 0.0,
         lot_coords=None,
         required_offer_types: Tuple[str, ...] = ("sale", "rent"),
+        search_trace=None,  # Optional[SearchTrace] — для трассировки поиска
     ) -> List[Offer]:
         """
         Двухуровневый поиск аналогов.
@@ -709,6 +710,14 @@ class AnalogSearchService:
             f"city='{effective_city}', street='{effective_street}', segment='{normalized_segment_key}', radius={effective_radius}"
         )
 
+        # Событие геокода в трассе
+        if search_trace is not None:
+            _geocode_detail = (
+                f"{effective_city}, {effective_district}" if effective_district
+                else effective_city or address[:40]
+            )
+            search_trace.add("geocode", "📍", "Геокод", detail=_geocode_detail)
+
         try:
             from parser.google_sheets import find_analogs_by_address_in_sheets, reset_geocode_counter
             reset_geocode_counter()
@@ -743,6 +752,12 @@ class AnalogSearchService:
             logger.info(
                 f"📊 Tier-1 CSV: {len(sale_csv)} sale, {len(rent_csv)} rent"
             )
+            if search_trace is not None:
+                _tier1_total = len(sale_csv) + len(rent_csv)
+                if ANALOG_SEARCH_LIVE_ONLY:
+                    search_trace.add("tier1", "⏭️", "Tier-1 CSV пропущен (live_only)", count_out=0)
+                else:
+                    search_trace.add("tier1", "📂", "Tier-1 CSV", count_out=_tier1_total)
 
             # ── Tier-2: Live CIAN (если включён и CSV пустой/мало данных) ────
             live_enabled = is_live_search_enabled() and address.strip()
@@ -860,6 +875,9 @@ class AnalogSearchService:
                         logger.info(
                             f"📊 После Tier-2: {len(sale_csv)} sale, {len(rent_csv)} rent"
                         )
+                        if search_trace is not None:
+                            _t2_total = len(sale_csv) + len(rent_csv)
+                            search_trace.add("tier2", "🔄", "Tier-2 Live CIAN", count_out=_t2_total)
 
             async def _finalize_analogs(*, record_failures: bool) -> List[Offer]:
                 sale_part = sale_csv if "sale" in requested_offer_types else []
@@ -869,7 +887,13 @@ class AnalogSearchService:
                 if not all_analogs:
                     return []
 
+                _raw_count = len(all_analogs)
                 all_analogs = AnalogSearchService._deduplicate_offers(all_analogs)
+                _after_dedup = len(all_analogs)
+                if search_trace is not None and _raw_count > 0:
+                    search_trace.add("dedup", "📊", "Воронка: сырых → дедуп",
+                                     count_in=_raw_count, count_out=_after_dedup)
+
                 all_analogs = AnalogSearchService._filter_invalid_offers(all_analogs)
                 before_locality_count = len(all_analogs)
                 all_analogs = AnalogSearchService._filter_by_locality(
@@ -877,6 +901,9 @@ class AnalogSearchService:
                     city=city,
                     segment_key=normalized_segment_key,
                 )
+                if search_trace is not None:
+                    search_trace.add("locality", "📍", "Фильтр района",
+                                     count_in=before_locality_count, count_out=len(all_analogs))
                 if record_failures and before_locality_count > 0 and not all_analogs:
                     AnalogSearchService._record_regression_case(
                         reason="locality_filter_removed_all",
@@ -896,6 +923,9 @@ class AnalogSearchService:
                     all_analogs,
                     target_area=area,
                 )
+                if search_trace is not None:
+                    search_trace.add("area", "📐", "Фильтр площади",
+                                     count_in=before_area_count, count_out=len(all_analogs))
                 if record_failures and before_area_count > 0 and not all_analogs:
                     AnalogSearchService._record_regression_case(
                         reason="area_filter_removed_all",
@@ -919,6 +949,9 @@ class AnalogSearchService:
                     all_analogs = AnalogSearchService._filter_by_radius(
                         all_analogs, effective_radius
                     )
+                    if search_trace is not None:
+                        search_trace.add("radius", "📏", f"Радиус {effective_radius}км",
+                                         count_in=before_radius_count, count_out=len(all_analogs))
                     if before_radius_count > 0 and len(all_analogs) < MIN_CSV_ANALOGS:
                         recovered_sparse = AnalogSearchService._recover_sparse_mo_radius_candidates(
                             radius_candidates,
@@ -1032,6 +1065,12 @@ class AnalogSearchService:
                     json.dumps(analog_trace, ensure_ascii=False),
                 )
                 logger.info(f"✅ Найдено {len(final_analogs)} аналогов для {address[:50]}")
+
+                # Сохраняем финальный список в SearchTrace для per-offer листинга
+                if search_trace is not None:
+                    search_trace.final_offers = list(final_analogs)
+                    search_trace.add("final", "✅", "Итого аналогов", count_out=len(final_analogs))
+
                 return final_analogs
 
             logger.warning(

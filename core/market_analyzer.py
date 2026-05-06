@@ -271,7 +271,7 @@ class MarketAnalyzer:
         )
         return filtered_analogs, filtered_out
     
-    async def analyze(self, input_data: MarketAnalysisInput) -> MarketAnalysisResult:
+    async def analyze(self, input_data: MarketAnalysisInput, search_trace=None) -> MarketAnalysisResult:
         """
         Провести анализ рынка
         
@@ -294,7 +294,7 @@ class MarketAnalyzer:
         
         try:
             # 1. Поиск аналогов
-            analogs = await self._find_analogs(input_data)
+            analogs = await self._find_analogs(input_data, search_trace=search_trace)
             
             if not analogs:
                 if input_data.segment.key in {"other"}:
@@ -340,8 +340,13 @@ class MarketAnalyzer:
                 )
             
             # 3. Расчёт показателей
+            _before_iqr = len(filtered_analogs)
             result = self._calculate_metrics(input_data, filtered_analogs)
-            
+            _after_iqr = result.analogs_count if result.success else len(filtered_analogs)
+            if search_trace is not None and _before_iqr > 0:
+                search_trace.add("iqr", "🧹", "IQR-фильтр цен",
+                                 count_in=_before_iqr, count_out=_after_iqr)
+
             # Сохраняем ВСЕ аналоги (для расчёта доходности нужны и sale, и rent)
             result.all_analogs = analogs
             
@@ -363,7 +368,7 @@ class MarketAnalyzer:
                 error_message=f"Ошибка анализа: {str(e)}"
             )
     
-    async def _find_analogs(self, input_data: MarketAnalysisInput) -> List[Offer]:
+    async def _find_analogs(self, input_data: MarketAnalysisInput, search_trace=None) -> List[Offer]:
         """Поиск аналогов: Tier-1 CSV → Tier-2 Live CIAN (если включён)"""
         try:
             from bot.analog_search import AnalogSearchService
@@ -396,6 +401,7 @@ class MarketAnalyzer:
                 area=input_data.area,
                 lot_coords=lot_coords,
                 required_offer_types=input_data.required_offer_types,
+                search_trace=search_trace,
             )
 
             min_ratio = float(CONFIG.get("analogs_area_min_ratio", 0.5))
@@ -537,6 +543,6 @@ class MarketAnalyzer:
 market_analyzer = MarketAnalyzer()
 
 
-async def analyze_market(input_data: MarketAnalysisInput) -> MarketAnalysisResult:
+async def analyze_market(input_data: MarketAnalysisInput, search_trace=None) -> MarketAnalysisResult:
     """Shortcut для анализа рынка"""
-    return await market_analyzer.analyze(input_data)
+    return await market_analyzer.analyze(input_data, search_trace=search_trace)

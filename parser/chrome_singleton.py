@@ -51,15 +51,30 @@ class ChromeSingleton:
         """Определить major-версию установленного Google Chrome."""
         import subprocess as _sp
 
-        for cmd in (
+        # Сначала проверяем env-переменную для явного задания версии
+        env_ver = os.environ.get("CHROME_VERSION_MAIN")
+        if env_ver:
+            try:
+                return int(env_ver)
+            except ValueError:
+                pass
+
+        commands = [
             "google-chrome --version",
             "google-chrome-stable --version",
             "chromium-browser --version",
             "chromium --version",
-        ):
+        ]
+        # macOS: Google Chrome в стандартном месте
+        mac_chrome = (
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+        )
+        commands.append(f'"{mac_chrome}" --version')
+
+        for cmd in commands:
             try:
                 out = _sp.check_output(
-                    cmd.split(), stderr=_sp.DEVNULL, timeout=5
+                    cmd, shell=True, stderr=_sp.DEVNULL, timeout=5
                 ).decode()
                 for token in out.split():
                     if "." in token:

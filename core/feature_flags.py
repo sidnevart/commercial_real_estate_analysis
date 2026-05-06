@@ -35,6 +35,7 @@ class FeatureFlags:
         'test_mode': False,               # Тестовый режим (использовать тестовый токен)
         'group_mode_enabled': False,      # Работа бота в группах (по умолчанию ВЫКЛЮЧЕНО)
         'mo_address_normalization_v2': False,  # v2 нормализация МО (СНТ/ДНП/хутор, унификация парсеров)
+        'show_search_trace': False,            # показывать трассировку поиска клиенту (спойлер)
     }
     
     def __init__(self):
@@ -64,11 +65,18 @@ class FeatureFlags:
             self._cache[flag_name] = default_value
             logger.debug(f"Flag {flag_name} using default: {self._cache[flag_name]}")
         
-        # Специальная логика: LOCAL_MODE отключает парсер и планировщик
+        # Специальная логика: LOCAL_MODE отключает парсер и планировщик,
+        # НО только если они не переопределены явно через переменные окружения.
         if self.is_enabled('local_mode'):
-            self._cache['parser_enabled'] = False
-            self._cache['scheduler_enabled'] = False
-            logger.info("🏠 Local mode: parser and scheduler disabled")
+            if os.getenv('PARSER_ENABLED') is None:
+                self._cache['parser_enabled'] = False
+            if os.getenv('SCHEDULER_ENABLED') is None:
+                self._cache['scheduler_enabled'] = False
+            logger.info(
+                "🏠 Local mode: parser=%s scheduler=%s",
+                self._cache['parser_enabled'],
+                self._cache['scheduler_enabled'],
+            )
     
     def is_enabled(self, flag_name: str) -> bool:
         """Проверка, включён ли флаг"""
@@ -165,6 +173,10 @@ class FeatureFlags:
     @property
     def mo_address_normalization_v2(self) -> bool:
         return self.is_enabled('mo_address_normalization_v2')
+
+    @property
+    def show_search_trace(self) -> bool:
+        return self.is_enabled('show_search_trace')
 
 
 # Глобальный экземпляр

@@ -92,7 +92,7 @@ def _build_map_url(
     deal_type: str,
     segment_key: str,
     region_id: int,
-    zoom: int = 14,
+    zoom: int = 15,
     min_area: Optional[int] = None,
     max_area: Optional[int] = None,
 ) -> str:
@@ -247,7 +247,7 @@ class CianMapSearcher:
         area: float,
         radius_km: float = 2.0,
         region_id: int = MOSCOW_REGION_ID,
-        zoom: int = 14,
+        zoom: int = 15,
         wait_sec: float = 10.0,
     ) -> List[Offer]:
         """

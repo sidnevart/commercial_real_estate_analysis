@@ -385,7 +385,7 @@ class LotEvaluator:
             return price_per_sqm
         return price_per_sqm * 12.0
     
-    async def evaluate(self, input_data: LotEvaluationInput) -> LotEvaluationResult:
+    async def evaluate(self, input_data: LotEvaluationInput, search_trace=None) -> LotEvaluationResult:
         """
         Оценить лот по KPI
         
@@ -422,7 +422,7 @@ class LotEvaluator:
                 required_offer_types=("sale", "rent") if input_data.deal_type == DealType.SALE else ("rent",),
             )
             
-            market_result = await self.market_analyzer.analyze(market_input)
+            market_result = await self.market_analyzer.analyze(market_input, search_trace=search_trace)
             
             if not market_result.success:
                 return LotEvaluationResult(
@@ -845,6 +845,6 @@ class LotEvaluator:
 lot_evaluator = LotEvaluator()
 
 
-async def evaluate_lot(input_data: LotEvaluationInput) -> LotEvaluationResult:
+async def evaluate_lot(input_data: LotEvaluationInput, search_trace=None) -> LotEvaluationResult:
     """Shortcut для оценки лота"""
-    return await lot_evaluator.evaluate(input_data)
+    return await lot_evaluator.evaluate(input_data, search_trace=search_trace)

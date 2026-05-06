@@ -548,7 +548,7 @@ class TestAnalyzeMarketShortcut:
             
             result = await analyze_market(input_data)
             
-            mock.assert_called_once_with(input_data)
+            mock.assert_called_once_with(input_data, search_trace=None)
 
 
 class TestFindAnalogs:

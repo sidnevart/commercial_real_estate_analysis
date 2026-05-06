@@ -698,7 +698,7 @@ class TestEvaluateLotShortcut:
             
             result = await evaluate_lot(input_data)
             
-            mock.assert_called_once_with(input_data)
+            mock.assert_called_once_with(input_data, search_trace=None)
 
 
 class TestAIOpinion:

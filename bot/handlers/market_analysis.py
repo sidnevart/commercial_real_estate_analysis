@@ -29,6 +29,8 @@ from core.market_analyzer import (
 )
 from bot.handlers.shared import heavy_semaphore, get_waiting_message
 from bot.message_formatter import MessageFormatter
+from bot.search_trace import SearchTrace
+from core.feature_flags import feature_flags
 
 logger = logging.getLogger(__name__)
 
@@ -388,14 +390,20 @@ async def handle_deal_type_selection(callback: types.CallbackQuery, state: FSMCo
 
             progress_task = asyncio.create_task(_send_progress())
 
+            trace = SearchTrace() if feature_flags.show_search_trace else None
+
             try:
-                result = await analyze_market(input_data)
+                result = await analyze_market(input_data, search_trace=trace)
             finally:
                 progress_task.cancel()
 
             if result.success:
                 # Формируем результат
                 response = format_market_analysis_result(result)
+                if trace is not None:
+                    spoiler = trace.render_telegram()
+                    if spoiler:
+                        response = response + "\n\n" + spoiler
                 await callback.message.edit_text(
                     response,
                     reply_markup=get_result_keyboard()

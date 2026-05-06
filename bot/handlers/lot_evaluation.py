@@ -34,6 +34,8 @@ from core.lot_evaluator import (
     evaluate_lot
 )
 from parser.torgi_async import fetch_lot_by_id
+from bot.search_trace import SearchTrace
+from core.feature_flags import feature_flags
 
 logger = logging.getLogger(__name__)
 
@@ -927,21 +929,27 @@ async def run_evaluation(callback: types.CallbackQuery, state: FSMContext):
 
             progress_task = asyncio.create_task(_send_progress())
 
+            trace = SearchTrace() if feature_flags.show_search_trace else None
+
             try:
-                result = await evaluate_lot(input_data)
+                result = await evaluate_lot(input_data, search_trace=trace)
             finally:
                 progress_task.cancel()
 
             if result.success:
                 response = format_evaluation_result(result)
-                
+                if trace is not None:
+                    spoiler = trace.render_telegram()
+                    if spoiler:
+                        response = response + "\n\n" + spoiler
+
                 # Кэшируем результат и KPI для показа расчётов
                 _evaluation_cache[user_id] = {
                     'result': result,
                     'kpi': kpi,
                     'formatted_response': response
                 }
-                
+
                 await callback.message.edit_text(
                     response,
                     reply_markup=get_result_keyboard()
@@ -952,7 +960,7 @@ async def run_evaluation(callback: types.CallbackQuery, state: FSMContext):
                     f"{result.error_message}",
                     reply_markup=get_result_keyboard(show_breakdown=False)
                 )
-    
+
     except Exception as e:
         logger.error(f"Evaluation error: {e}")
         import traceback
@@ -1014,21 +1022,26 @@ async def run_evaluation_from_message(message: types.Message, state: FSMContext,
                     pass
 
             progress_task = asyncio.create_task(_send_progress())
+            trace = SearchTrace() if feature_flags.show_search_trace else None
             try:
-                result = await evaluate_lot(input_data)
+                result = await evaluate_lot(input_data, search_trace=trace)
             finally:
                 progress_task.cancel()
 
             if result.success:
                 response = format_evaluation_result(result)
-                
+                if trace is not None:
+                    spoiler = trace.render_telegram()
+                    if spoiler:
+                        response = response + "\n\n" + spoiler
+
                 # Кэшируем результат для показа расчётов
                 _evaluation_cache[user_id] = {
                     'result': result,
                     'kpi': kpi,
                     'formatted_response': response
                 }
-                
+
                 await processing_msg.edit_text(
                     response,
                     reply_markup=get_result_keyboard()

@@ -101,6 +101,9 @@ class Offer:
     search_map_url: str = ""
     lat: float = 0.0   # координаты оффера (из map API или геокодирования)
     lon: float = 0.0
+    fallback_strategy: str = ""   # имя fallback-стратегии (city_wide, street_only, …)
+    cache_key: str = ""           # MD5-ключ SQLite-кэша, из которого восстановлен оффер
+    original_source: str = ""     # источник до попадания в кэш (live / map_api / csv)
 
 
 @dataclass

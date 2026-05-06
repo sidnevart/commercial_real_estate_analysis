@@ -371,6 +371,11 @@ def _live_search_sync(
                         chrome.get_driver(), lot_coords, offer_type, segment_key, area,
                         region_id=_map_region_id,
                     )
+                    # Структурный лог для production-метрики MAP_HIT
+                    logger.info(
+                        "📡 MAP_HIT offer_type=%s map=%d list=%d coords=yes deal=%s segment=%s",
+                        offer_type, len(map_offers), len(list_offers), offer_type, segment_key,
+                    )
                     if map_offers:
                         logger.info(
                             "🗺️ Map API добавил %d офферов (%s), list дал %d",
@@ -698,6 +703,9 @@ def _search_one_type(
         offer.source = "live"
         offer.search_url = search_url
         offer.search_map_url = _build_search_map_url(search_url, lot_coords)
+        # Сохраняем имя успешной fallback-стратегии для трассировки
+        if successful_fallback_name:
+            offer.fallback_strategy = successful_fallback_name
 
     logger.info(f"📦 Итого спарсено {len(offers)}/{len(all_offer_urls)} офферов ({offer_type})")
     return offers

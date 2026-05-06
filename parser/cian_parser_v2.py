@@ -2507,19 +2507,19 @@ class CianParserV2:
                         log.info(f"✅ РАССТОЯНИЕ РАССЧИТАНО: {offer.id} = {distance_km:.2f} км")
                     else:
                         log.warning(f"❌ Не удалось получить координаты лота {lot_uuid}")
-                        offer.distance_to_lot = 5.0  
-                        log.info(f"⚠️ Установлено примерное расстояние: {offer.id} = 5.0 км")
+                        offer.distance_to_lot = 0.0  # None-like: будет пересчитан или отфильтрован
+                        log.info(f"⚠️ Расстояние не рассчитано (нет координат лота): {offer.id}")
                 else:
                     log.warning(f"❌ Не удалось геокодировать: {offer.address}")
-                    offer.distance_to_lot = 5.0  
-                    log.info(f"⚠️ Установлено примерное расстояние: {offer.id} = 5.0 км")
+                    offer.distance_to_lot = 0.0  # None-like: будет пересчитан или отфильтрован
+                    log.info(f"⚠️ Расстояние не рассчитано (геокод не удался): {offer.id}")
             else:
                 log.debug(f"💾 Расстояние уже есть: {offer.id} = {current_distance:.2f} км")
-                        
+
         except Exception as e:
             log.error(f"❌ Ошибка рассчета расстояния для {offer.address}: {e}")
-            offer.distance_to_lot = 5.0
-            log.info(f"⚠️ Установлено fallback расстояние: {offer.id} = 5.0 км")
+            offer.distance_to_lot = 0.0  # None-like: не загрязняем radius-фильтр фантомным значением
+            log.info(f"⚠️ Расстояние не рассчитано (исключение): {offer.id}")
 
     def _get_lot_coordinates(self, lot_uuid: str, address: str) -> Optional[Tuple[float, float]]:
         try:

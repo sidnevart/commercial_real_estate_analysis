@@ -176,8 +176,21 @@ class OffersCache:
         return updated_count
 
         
+    @staticmethod
+    def _normalize_address_for_key(address: str) -> str:
+        """Нормализует адрес для cache-ключа: убирает префиксы г., г.о., г. о., г и т.д."""
+        import re
+        # Убираем "г.о.", "г. о." в начале и внутри адреса (с точками и без)
+        normalized = re.sub(r'\bг\.?\s*о\.?\s+', '', address)
+        # Убираем "г." или "г " (город без дополнений) — только если за ним идёт пробел/буква
+        normalized = re.sub(r'\bг\.?\s+', '', normalized)
+        # Нормализуем пробелы и регистр
+        normalized = ' '.join(normalized.split()).lower()
+        return normalized
+
     def _generate_search_key(self, address: str, lot_area: float, offer_type: str, segment_key: str = "office") -> str:
-        key_data = f"{address}_{lot_area}_{offer_type}_{segment_key}"
+        normalized_address = self._normalize_address_for_key(address)
+        key_data = f"{normalized_address}_{lot_area}_{offer_type}_{segment_key}"
         return hashlib.md5(key_data.encode()).hexdigest()
     
     def _offer_to_dict(self, offer: Offer) -> Dict[str, Any]:
@@ -198,11 +211,13 @@ class OffersCache:
             'source': getattr(offer, 'source', ''),
             'search_url': getattr(offer, 'search_url', ''),
             'search_map_url': getattr(offer, 'search_map_url', ''),
+            'fallback_strategy': getattr(offer, 'fallback_strategy', ''),
+            'original_source': getattr(offer, 'original_source', ''),
         }
 
 
-    
-    def cache_offers(self, address: str, lot_area: float, offer_type: str, 
+
+    def cache_offers(self, address: str, lot_area: float, offer_type: str,
                     offers: List[Offer], cache_hours: int = 24, segment_key: str = "office") -> None:
         search_key = self._generate_search_key(address, lot_area, offer_type, segment_key)
         expires_at = datetime.now() + timedelta(hours=cache_hours)
@@ -455,19 +470,19 @@ class OffersCache:
                         offer_data['distance_to_lot'] = final_distance
                         logger.debug(f"   🔄 Синхронизация расстояний для {offer_data['id']}: JSON={json_distance} → колонка={final_distance}")
                     
-                    offer = self._dict_to_offer(offer_data)
-                    
+                    offer = self._dict_to_offer(offer_data, search_key=search_key)
+
                     if getattr(offer, 'distance_to_lot', 0.0) > 0.0:
                         offers_with_cached_distance += 1
                     else:
                         offers_need_recalc += 1
-                    
+
                     offers.append(offer)
-                    
+
                 except Exception as e:
                     logger.warning(f"Ошибка при восстановлении объявления из кеша: {e}")
                     continue
-            
+
             logger.info(f"✅ Восстановлено {len(offers)} объявлений из кеша:")
             logger.info(f"   • С кешированным расстоянием: {offers_with_cached_distance}")
             logger.info(f"   • Требуют пересчета: {offers_need_recalc}")
@@ -510,7 +525,9 @@ class OffersCache:
 
 
 
-    def _dict_to_offer(self, data: Dict[str, Any]) -> Offer:
+    def _dict_to_offer(self, data: Dict[str, Any], search_key: str = "") -> Offer:
+        # Сохраняем original_source — что было у оффера ДО попадания в кэш
+        original_src = data.get('source', '') or data.get('original_source', '')
         offer = Offer(
             id=data['id'],
             title=data.get('title', ''),
@@ -522,8 +539,11 @@ class OffersCache:
             lot_uuid=data['lot_uuid'],
             segment_key=data.get('segment_key', ''),
             source='offers_cache',
+            original_source=original_src,
+            cache_key=search_key,
+            fallback_strategy=data.get('fallback_strategy', ''),
         )
-        
+
         offer.district = data.get('district', '')
         offer.price_per_sqm = data.get('price_per_sqm', 0.0)
         offer.coordinates = data.get('coordinates', None)
@@ -588,19 +608,19 @@ class OffersCache:
                         offer_data['distance_to_lot'] = final_distance
                         logger.debug(f"   🔄 Синхронизация расстояний для {offer_data['id']}: JSON={json_distance} → колонка={final_distance}")
                     
-                    offer = self._dict_to_offer(offer_data)
-                    
+                    offer = self._dict_to_offer(offer_data, search_key=search_key)
+
                     if getattr(offer, 'distance_to_lot', 0.0) > 0.0:
                         offers_with_cached_distance += 1
                     else:
                         offers_need_recalc += 1
-                    
+
                     offers.append(offer)
-                    
+
                 except Exception as e:
                     logger.warning(f"Ошибка при восстановлении объявления из кеша: {e}")
                     continue
-            
+
             logger.info(f"✅ Восстановлено {len(offers)} объявлений из кеша:")
             logger.info(f"   • С кешированным расстоянием: {offers_with_cached_distance}")
             logger.info(f"   • Требуют пересчета: {offers_need_recalc}")
