@@ -125,7 +125,7 @@ class TestAddressInput:
     async def test_address_too_short(self, mock_message, mock_fsm_context):
         """Слишком короткий адрес"""
         # Arrange
-        mock_message.text = "Мос"
+        mock_message.text = "М"  # Меньше 3 символов
         
         # Act
         await handle_address_input(mock_message, mock_fsm_context)
