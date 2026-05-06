@@ -194,9 +194,12 @@ async def cmd_cancel(message: types.Message, state: FSMContext):
 @market_router.message(MarketAnalysisStates.waiting_for_address)
 async def handle_address_input(message: types.Message, state: FSMContext):
     """Обработка ввода адреса"""
+    if not message.text:
+        await message.answer("⚠️ Пожалуйста, введите адрес текстом.")
+        return
     address = message.text.strip()
-    
-    if len(address) < 5:
+
+    if len(address) < 3:
         await message.answer(
             "⚠️ Адрес слишком короткий. Введите полный адрес."
         )

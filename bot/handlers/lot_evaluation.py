@@ -297,21 +297,24 @@ async def cmd_cancel(message: types.Message, state: FSMContext):
 @evaluation_router.message(LotEvaluationStates.waiting_for_address)
 async def handle_address_input(message: types.Message, state: FSMContext):
     """Обработка ввода адреса или ID лота"""
+    if not message.text:
+        await message.answer("⚠️ Пожалуйста, введите адрес текстом.")
+        return
     text_input = message.text.strip()
-    
+
     # Проверка на ID лота или ссылку torgi.gov.ru
     lot_id = parse_torgi_input(text_input)
     if lot_id:
         await _handle_lot_id_input(message, state, lot_id)
         return
-    
+
     # Проверка на ссылку CIAN
     cian_url = parse_cian_offer_input(text_input)
     if cian_url:
         await _handle_cian_link_input(message, state, cian_url)
         return
-    
-    if len(text_input) < 5:
+
+    if len(text_input) < 3:
         await message.answer(
             "⚠️ Адрес слишком короткий. Введите полный адрес."
         )
