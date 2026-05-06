@@ -514,7 +514,8 @@ class AnalogSearchService:
         max_area = target_area * max_ratio
         strict = [
             offer for offer in offers
-            if getattr(offer, "area", 0.0) and min_area <= offer.area <= max_area
+            # area=0 → площадь неизвестна (map_api кластер) — не фильтруем, оставляем
+            if not getattr(offer, "area", 0.0) or min_area <= offer.area <= max_area
         ]
         dropped_strict = len(offers) - len(strict)
 

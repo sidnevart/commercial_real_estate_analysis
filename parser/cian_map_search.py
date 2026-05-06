@@ -40,6 +40,13 @@ _XHR_INTERCEPTOR_JS = """
     window.__cian_map_interceptor_installed = true;
     window.__cian_map_responses = [];
 
+    function _isCianOfferApi(u) {
+        return u.indexOf('clusters') !== -1
+            || u.indexOf('search-offers') !== -1
+            || u.indexOf('map-search') !== -1
+            || u.indexOf('offers/map') !== -1;
+    }
+
     // XHR interceptor
     var _origOpen = XMLHttpRequest.prototype.open;
     XMLHttpRequest.prototype.open = function(method, url) {
@@ -52,7 +59,7 @@ _XHR_INTERCEPTOR_JS = """
         xhr.addEventListener('load', function() {
             try {
                 var u = xhr.__cian_url || '';
-                if (u.indexOf('search-offers') !== -1 || u.indexOf('map-search') !== -1) {
+                if (_isCianOfferApi(u)) {
                     var data = JSON.parse(xhr.responseText);
                     window.__cian_map_responses.push({url: u, body: data});
                 }
@@ -66,7 +73,7 @@ _XHR_INTERCEPTOR_JS = """
     window.fetch = function(input, init) {
         var url = (typeof input === 'string') ? input : (input && input.url) || '';
         return _origFetch.apply(this, arguments).then(function(resp) {
-            if (url.indexOf('search-offers') !== -1 || url.indexOf('map-search') !== -1) {
+            if (_isCianOfferApi(url)) {
                 resp.clone().json().then(function(d) {
                     window.__cian_map_responses.push({url: url, body: d});
                 }).catch(function(){});
