@@ -591,14 +591,15 @@ class TestFindAnalogs:
     
     @pytest.mark.asyncio
     async def test_find_analogs_returns_nearest_when_strict_filter_empty(self):
-        """Если строгий диапазон пуст, берём только ближайшие в hard-коридоре."""
+        """_find_analogs не фильтрует площадь — это делает AnalogSearchService._finalize_analogs.
+        Все аналоги возвращённые find_analogs_for_address должны пройти без изменений."""
         from core.market_analyzer import (
             MarketAnalyzer, MarketAnalysisInput, Segment, DealType
         )
         from core.models import Offer
-        
+
         analyzer = MarketAnalyzer()
-        
+
         input_data = MarketAnalysisInput(
             address="Test",
             normalized_address="Test Address",
@@ -608,23 +609,22 @@ class TestFindAnalogs:
             area=100.0,
             deal_type=DealType.SALE
         )
-        
-        # Mock analogs where only 2 are within area range (< 3)
+
         mock_analogs = [
             Offer(id="1", title="", address="", area=90.0, price=9000000, url="", type="sale", lot_uuid=""),
             Offer(id="2", title="", address="", area=500.0, price=50000000, url="", type="sale", lot_uuid=""),
             Offer(id="3", title="", address="", area=600.0, price=60000000, url="", type="sale", lot_uuid=""),
             Offer(id="4", title="", address="", area=700.0, price=70000000, url="", type="sale", lot_uuid=""),
         ]
-        
-        with patch('bot.analog_search.AnalogSearchService.find_analogs_for_address', 
+
+        with patch('bot.analog_search.AnalogSearchService.find_analogs_for_address',
                    new_callable=AsyncMock, return_value=mock_analogs):
             result = await analyzer._find_analogs(input_data)
-            
-            # Строгий диапазон 50-150% пуст.
-            # hard-коридор 0.5x..2.0x для 100 м² => 50..200, попадает только 90.
-            assert len(result) == 1
-            assert result[0].id == "1"
+
+        # Фильтрация площади убрана из _find_analogs (делается в AnalogSearchService).
+        # Ожидаем все 4 оффера без изменений.
+        assert len(result) == 4
+        assert [o.id for o in result] == ["1", "2", "3", "4"]
 
     @pytest.mark.asyncio
     async def test_find_analogs_passes_normalized_location_to_analog_search(self):
