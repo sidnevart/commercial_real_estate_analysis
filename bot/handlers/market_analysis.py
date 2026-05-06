@@ -194,6 +194,7 @@ async def cmd_cancel(message: types.Message, state: FSMContext):
 @market_router.message(MarketAnalysisStates.waiting_for_address)
 async def handle_address_input(message: types.Message, state: FSMContext):
     """Обработка ввода адреса"""
+    logger.info(f"📨 handle_address_input вызван: text={repr(message.text)[:80]}, user={message.from_user.id}")
     if not message.text:
         await message.answer("⚠️ Пожалуйста, введите адрес текстом.")
         return
@@ -207,10 +208,18 @@ async def handle_address_input(message: types.Message, state: FSMContext):
     
     # Показываем процесс
     processing_msg = await message.answer("🔍 Определяю координаты...")
-    
-    # Геокодируем
-    result = await geocode_address(address)
-    
+
+    try:
+        # Геокодируем
+        result = await geocode_address(address)
+    except Exception as e:
+        logger.exception(f"Geocode error for address '{address}': {e}")
+        await processing_msg.edit_text(
+            "❌ <b>Ошибка геокодирования</b>\n\n"
+            "Сервис определения координат недоступен. Попробуйте позже."
+        )
+        return
+
     if not result.success:
         await processing_msg.edit_text(
             "❌ <b>Адрес не найден</b>\n\n"
@@ -221,7 +230,7 @@ async def handle_address_input(message: types.Message, state: FSMContext):
             "Попробуйте ввести адрес заново."
         )
         return
-    
+
     # Сохраняем данные в state
     await state.update_data(
         original_address=address,
@@ -230,27 +239,28 @@ async def handle_address_input(message: types.Message, state: FSMContext):
         longitude=result.longitude,
         district=result.district,
         city=result.city,
-        geocoder_warning=result.quality_warning  # Предупреждение о качестве
+        geocoder_warning=result.quality_warning
     )
-    
-    # Отправляем геометку
-    await processing_msg.delete()
-    
-    await message.answer_location(
-        latitude=result.latitude,
-        longitude=result.longitude
-    )
-    
+
+    try:
+        await processing_msg.delete()
+        await message.answer_location(
+            latitude=result.latitude,
+            longitude=result.longitude
+        )
+    except Exception as e:
+        logger.warning(f"Failed to send location for '{address}': {e}")
+
     # Формируем сообщение с возможным предупреждением
     warning_text = f"\n\n{result.quality_warning}" if result.quality_warning else ""
-    
+
     await message.answer(
         f"📍 <b>Найден адрес:</b>\n"
         f"{result.normalized_address}{warning_text}\n\n"
         f"Это верный адрес?",
         reply_markup=get_confirm_address_keyboard()
     )
-    
+
     await state.set_state(MarketAnalysisStates.confirming_location)
 
 
