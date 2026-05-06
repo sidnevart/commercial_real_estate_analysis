@@ -150,7 +150,13 @@ jobs:
              else
                echo 'MO_ADDRESS_NORMALIZATION_V2=true' >> '$DEPLOY_PATH/.env'
              fi
-             echo 'mo_address_normalization_v2 enabled'"
+             echo 'mo_address_normalization_v2 enabled'
+             if grep -q '^PARSER_ENABLED=' '$DEPLOY_PATH/.env'; then
+               sed -i 's/^PARSER_ENABLED=.*/PARSER_ENABLED=true/' '$DEPLOY_PATH/.env'
+             else
+               echo 'PARSER_ENABLED=true' >> '$DEPLOY_PATH/.env'
+             fi
+             echo 'parser_enabled set to true'"
 
       - name: Install dependencies and restart service
         run: |
