@@ -134,6 +134,7 @@ class SearchTrace:
                 area = getattr(offer, "area", 0.0) or 0.0
                 ppm = getattr(offer, "price_per_sqm", 0.0) or 0.0
                 url = getattr(offer, "url", "") or ""
+                search_url = getattr(offer, "search_url", "") or ""
                 offer_id = getattr(offer, "id", "") or ""
 
                 # Строка с расстоянием и площадью
@@ -151,8 +152,11 @@ class SearchTrace:
                 else:
                     link = f"№{offer_id}"
 
+                # Ссылка на страницу поиска (откуда взялось объявление)
+                src_link = f' · <a href="{search_url}">📄 поиск</a>' if search_url else ""
+
                 lines.append(f"{i}. {link}")
-                lines.append(f"   via {via}" + (f" · {meta}" if meta else ""))
+                lines.append(f"   via {via}{src_link}" + (f" · {meta}" if meta else ""))
 
             leftover = len(self.final_offers) - MAX_OFFERS_IN_TRACE
             if leftover > 0:
