@@ -251,6 +251,11 @@ class ChromeSingleton:
 
                 opts.page_load_strategy = "eager"
 
+                # ── Performance logging для CDP Network events (нужен для map API) ──
+                # Reactor в UC читает события через driver.get_log("performance")
+                # Без этого add_cdp_listener("Network.responseReceived") не работает
+                opts.set_capability("goog:loggingPrefs", {"performance": "ALL"})
+
                 # version_main — передаём обнаруженную версию
                 # headless — только если явно включен через CIAN_HEADLESS=true
                 # По умолчанию: False (Xvfb), это обходит капчу CIAN
@@ -258,6 +263,7 @@ class ChromeSingleton:
                     options=opts,
                     version_main=chrome_major,
                     keep_alive=True,
+                    enable_cdp_events=True,  # нужен для add_cdp_listener (map API перехват)
                     service_args=[
                         "--verbose",
                         "--log-path=/tmp/chromedriver_singleton.log",

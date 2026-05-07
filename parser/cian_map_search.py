@@ -260,6 +260,9 @@ class CianMapSearcher:
         """
         Ищет офферы на карте CIAN вокруг (lat, lon) в радиусе radius_km.
 
+        Использует CDP Network.responseReceived + Network.getResponseBody для перехвата
+        всех HTTP-ответов на уровне DevTools (не зависит от JS-патчей/Service Worker).
+
         Возвращает список Offer с заполненными lat/lon/distance_to_lot.
         При любой ошибке возвращает [] — вызывающий код использует fallback.
         """
@@ -272,42 +275,119 @@ class CianMapSearcher:
             )
             log.info("🗺️ Map search: %s", map_url)
 
-            # Инжектируем перехватчик через CDP — вызывается ДО любого JS новой страницы.
-            # execute_script() до driver.get() не работает — контекст сбрасывается при навигации.
-            script_id = None
+            # Включаем CDP Network logging — перехватываем ВСЕ сетевые ответы
+            # Это работает независимо от JS/Service Worker/CORS
+            network_enabled = False
             try:
-                result = self.driver.execute_cdp_cmd(
-                    "Page.addScriptToEvaluateOnNewDocument",
-                    {"source": _XHR_INTERCEPTOR_JS},
-                )
-                script_id = result.get("identifier")
-            except Exception:
-                pass  # CDP недоступен — без перехватчика, вернём []
+                self.driver.execute_cdp_cmd("Network.enable", {})
+                network_enabled = True
+                log.info("🗺️ CDP Network.enable ✓")
+            except Exception as e:
+                log.warning("🗺️ CDP Network.enable недоступен: %s — fallback к JS interceptor", e)
 
+            if network_enabled:
+                return self._search_by_coords_cdp_network(
+                    lat, lon, map_url, deal_type, segment_key, radius_km, wait_sec
+                )
+            else:
+                return self._search_by_coords_js_interceptor(
+                    lat, lon, map_url, deal_type, segment_key, radius_km, wait_sec
+                )
+
+        except Exception as exc:
+            log.error("🗺️ Map search error: %s", exc, exc_info=True)
+            return []
+
+    def _search_by_coords_cdp_network(
+        self,
+        lat: float, lon: float,
+        map_url: str,
+        deal_type: str, segment_key: str,
+        radius_km: float, wait_sec: float,
+    ) -> List[Offer]:
+        """Перехват через CDP Network events — самый надёжный метод."""
+        import threading
+
+        captured_responses: List[dict] = []
+        request_map: dict = {}  # requestId → url
+        lock = threading.Lock()
+
+        def _is_cian_offer_url(url: str) -> bool:
+            return (
+                "clusters" in url
+                or "search-offers" in url
+                or "map-search" in url
+                or "offers/map" in url
+            )
+
+        # Selenium CDP event listeners (Selenium 4.x)
+        def on_response_received(event):
+            try:
+                req_id = event.get("requestId", "")
+                url = event.get("response", {}).get("url", "")
+                if _is_cian_offer_url(url):
+                    with lock:
+                        request_map[req_id] = url
+                    log.debug("🗺️ CDP captured response from: %s", url)
+            except Exception:
+                pass
+
+        def on_loading_finished(event):
+            req_id = event.get("requestId", "")
+            with lock:
+                url = request_map.get(req_id)
+            if not url:
+                return
+            try:
+                body_result = self.driver.execute_cdp_cmd(
+                    "Network.getResponseBody", {"requestId": req_id}
+                )
+                body_str = body_result.get("body", "")
+                if body_result.get("base64Encoded"):
+                    import base64
+                    body_str = base64.b64decode(body_str).decode("utf-8", errors="replace")
+                data = json.loads(body_str)
+                with lock:
+                    captured_responses.append({"url": url, "body": data})
+                log.info("🗺️ CDP body captured: %s (keys=%s)", url, list(data.keys()) if isinstance(data, dict) else type(data).__name__)
+            except Exception as e:
+                log.debug("🗺️ CDP body fetch failed for %s: %s", url, e)
+
+        # Регистрируем CDP listeners через Selenium 4
+        try:
+            self.driver.execute_cdp_cmd("Network.enable", {})
+            # Selenium 4 поддерживает add_cdp_listener
+            self.driver.add_cdp_listener("Network.responseReceived", on_response_received)
+            self.driver.add_cdp_listener("Network.loadingFinished", on_loading_finished)
+            listeners_added = True
+            log.info("🗺️ CDP listeners зарегистрированы")
+        except AttributeError:
+            # Selenium 3 или undetected_chromedriver без add_cdp_listener
+            listeners_added = False
+            log.warning("🗺️ add_cdp_listener недоступен — fallback к JS interceptor")
+
+        if not listeners_added:
+            return self._search_by_coords_js_interceptor(
+                lat, lon, map_url, deal_type, segment_key, radius_km, wait_sec
+            )
+
+        try:
             self.driver.get(map_url)
             time.sleep(wait_sec)
 
-            # Убираем перехватчик чтобы не накапливался на следующих навигациях
-            if script_id:
-                try:
-                    self.driver.execute_cdp_cmd(
-                        "Page.removeScriptToEvaluateOnNewDocument",
-                        {"identifier": script_id},
-                    )
-                except Exception:
-                    pass
-
-            responses = self.driver.execute_script("return window.__cian_map_responses || []")
-            log.info("🗺️ Перехвачено XHR-ответов: %d", len(responses))
+            with lock:
+                responses = list(captured_responses)
+            log.info("🗺️ CDP Network: перехвачено %d ответов", len(responses))
 
             if not responses:
-                log.warning("🗺️ Map API: нет перехваченных ответов — возможно нет пинов или interceptor не сработал")
-                return []
+                log.warning("🗺️ CDP Network: ответов нет — fallback к JS interceptor")
+                return self._search_by_coords_js_interceptor(
+                    lat, lon, map_url, deal_type, segment_key, radius_km, wait_sec
+                )
 
             pins = _extract_pins_from_responses(responses)
             log.info("🗺️ Извлечено пинов: %d", len(pins))
 
-            # Фильтруем по радиусу
             offers = []
             for pin in pins:
                 dist = _haversine(lat, lon, pin["lat"], pin["lon"])
@@ -318,7 +398,77 @@ class CianMapSearcher:
             log.info("🗺️ В радиусе %.1f км: %d офферов", radius_km, len(offers))
             offers.sort(key=lambda o: o.distance_to_lot)
             return offers
+        finally:
+            # Убираем listeners
+            try:
+                self.driver.remove_cdp_listener("Network.responseReceived", on_response_received)
+                self.driver.remove_cdp_listener("Network.loadingFinished", on_loading_finished)
+            except Exception:
+                pass
+            try:
+                self.driver.execute_cdp_cmd("Network.disable", {})
+            except Exception:
+                pass
 
-        except Exception as exc:
-            log.error("🗺️ Map search error: %s", exc, exc_info=True)
+    def _search_by_coords_js_interceptor(
+        self,
+        lat: float, lon: float,
+        map_url: str,
+        deal_type: str, segment_key: str,
+        radius_km: float, wait_sec: float,
+    ) -> List[Offer]:
+        """Fallback: JS XHR/fetch interceptor через CDP addScriptToEvaluateOnNewDocument."""
+        script_id = None
+        try:
+            result = self.driver.execute_cdp_cmd(
+                "Page.addScriptToEvaluateOnNewDocument",
+                {"source": _XHR_INTERCEPTOR_JS},
+            )
+            script_id = result.get("identifier")
+            log.info("🗺️ JS interceptor script_id=%s", script_id)
+        except Exception as e:
+            log.warning("🗺️ Page.addScriptToEvaluateOnNewDocument failed: %s", e)
+
+        self.driver.get(map_url)
+        time.sleep(wait_sec)
+
+        # Диагностика
+        try:
+            diag = self.driver.execute_script(
+                "return {installed: window.__cian_map_interceptor_installed, "
+                "responses: (window.__cian_map_responses || []).length, "
+                "url: window.location.href}"
+            )
+            log.info("🗺️ JS interceptor диагностика: %s", diag)
+        except Exception as de:
+            log.warning("🗺️ JS диагностика упала: %s", de)
+
+        if script_id:
+            try:
+                self.driver.execute_cdp_cmd(
+                    "Page.removeScriptToEvaluateOnNewDocument",
+                    {"identifier": script_id},
+                )
+            except Exception:
+                pass
+
+        responses = self.driver.execute_script("return window.__cian_map_responses || []")
+        log.info("🗺️ JS interceptor: перехвачено XHR-ответов: %d", len(responses))
+
+        if not responses:
+            log.warning("🗺️ JS interceptor: нет ответов")
             return []
+
+        pins = _extract_pins_from_responses(responses)
+        log.info("🗺️ Извлечено пинов: %d", len(pins))
+
+        offers = []
+        for pin in pins:
+            dist = _haversine(lat, lon, pin["lat"], pin["lon"])
+            if dist <= radius_km:
+                offer = _pin_to_offer(pin, deal_type, segment_key, map_url, lat, lon)
+                offers.append(offer)
+
+        log.info("🗺️ В радиусе %.1f км: %d офферов", radius_km, len(offers))
+        offers.sort(key=lambda o: o.distance_to_lot)
+        return offers

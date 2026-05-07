@@ -799,6 +799,52 @@ def _compute_distances(
     logger.info("📏 Live distance backfill: %s/%s", geocoded, len(offers))
 
 
+_MAP_API_BLOCKED: Optional[float] = None  # timestamp когда последний раз видели капчу
+_MAP_API_BLOCK_TTL = 600  # 10 минут — не пробуем снова
+
+
+def _check_map_api_captcha(driver) -> bool:
+    """
+    Быстрая preflight-проверка: доступен ли CIAN map API или заблокирован капчей.
+    Делает один лёгкий запрос (search-offers/meta) и смотрит ответ.
+    Возвращает True если заблокирован (нужно пропустить map search).
+    """
+    global _MAP_API_BLOCKED
+
+    # Если недавно видели блокировку — не проверяем снова
+    if _MAP_API_BLOCKED and (time.time() - _MAP_API_BLOCKED) < _MAP_API_BLOCK_TTL:
+        return True  # всё ещё заблокировано
+
+    try:
+        import urllib.request as _ur
+        req = _ur.Request(
+            "https://www.cian.ru/cian-api/mobile-site/v1/search-offers/meta/",
+            headers={
+                "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+                "Accept": "application/json",
+                "Referer": "https://www.cian.ru/map/",
+            }
+        )
+        with _ur.urlopen(req, timeout=5) as resp:
+            body = resp.read(512).decode("utf-8", errors="replace")
+            if "captcha" in body.lower() or "cian-captcha" in body.lower():
+                logger.warning("🗺️ Map API заблокирован капчей (preflight)")
+                _MAP_API_BLOCKED = time.time()
+                return True
+            logger.info("🗺️ Map API preflight OK")
+            _MAP_API_BLOCKED = None
+            return False
+    except Exception as e:
+        status = str(e)
+        if "403" in status or "429" in status or "captcha" in status.lower():
+            logger.warning("🗺️ Map API preflight заблокирован: %s", e)
+            _MAP_API_BLOCKED = time.time()
+            return True
+        # Сетевая ошибка — не блокируем, пробуем через браузер
+        logger.debug("🗺️ Map API preflight ошибка (не блокировка): %s", e)
+        return False
+
+
 def _search_via_map(
     driver,
     lot_coords: Tuple[float, float],
@@ -815,6 +861,11 @@ def _search_via_map(
     Возвращает [] при любой ошибке — вызывающий код использует cat.php как основу.
     """
     try:
+        # Preflight: проверяем не заблокирован ли map API капчей
+        if _check_map_api_captcha(driver):
+            logger.info("🗺️ Map API пропускаем — заблокирован капчей (экономим ~10с)")
+            return []
+
         from parser.cian_map_search import CianMapSearcher
         lot_lon, lot_lat = lot_coords
         searcher = CianMapSearcher(driver)
