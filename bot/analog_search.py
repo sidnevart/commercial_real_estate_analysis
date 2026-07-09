@@ -372,11 +372,19 @@ class AnalogSearchService:
         city: str,
         segment_key: str = LEGACY_CSV_DEFAULT_SEGMENT_KEY,
     ) -> List[Offer]:
-        """Для МО оставляет только офферы из той же локальности/муниципалитета."""
+        """Для МО оставляет только офферы из той же локальности/муниципалитета.
+
+        Over-cut guard: если строгий locality-фильтр схлопывает выдачу ниже порога
+        (live_search_min_csv_threshold) — не применяем его, отдаём весь набор, чтобы
+        area/radius-фильтры сами отобрали по близости. Чинит over-cut вида 34→1
+        (Энтузиастов 9/2): точность локальности жертвуем только когда иначе аналогов
+        почти не остаётся. Когда аналогов достаточно — строгий фильтр работает как раньше.
+        """
         if not AnalogSearchService._should_apply_strict_mo_locality(city, segment_key):
             return offers
 
         target_city = AnalogSearchService._normalize_locality(city)
+        min_analogs = int(CONFIG.get("live_search_min_csv_threshold", 3))
         filtered: List[Offer] = []
         dropped = 0
 
@@ -395,6 +403,19 @@ class AnalogSearchService:
                 target_city,
                 dropped,
             )
+
+        # Over-cut guard: strict locality would leave too few — skip the cut so
+        # area/radius filters can select by proximity instead of collapsing to ~0-1.
+        if len(filtered) < min_analogs and len(offers) >= min_analogs:
+            logger.info(
+                "📍 Locality filter (%s): строгий cut оставил бы %s (< %s порога) — пропускаем "
+                "locality-фильтр, отдаём %s офферов (proximity выберет area/radius)",
+                target_city,
+                len(filtered),
+                min_analogs,
+                len(offers),
+            )
+            return offers
 
         return filtered
 
