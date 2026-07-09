@@ -37,6 +37,9 @@ checkpoint_*.pkl
 logs/
 logs/docs-site/node_modules/
 
+# Generated test/regression/proxy reports
+/reports
+
 # Verification reports (generated locally by verify_address_corpus.py)
 data/address_verification*.jsonl
 
@@ -52,5 +55,9 @@ data/*.db
 *.pages
 Screenshot*.png
 
-# Root-level debug/experiment scripts (not part of prod codebase)
-test_*.py
+# Root-level debug/experiment scripts (not part of prod codebase) — root ONLY
+# (leading "/" so tests/test_*.py is NOT ignored — the real test suite lives in tests/)
+/test_*.py
+
+# Multi-session coordination artifacts (orchestrator)
+.claude/coord/
