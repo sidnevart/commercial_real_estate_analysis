@@ -41,6 +41,11 @@ logs/docs-site/node_modules/
 # Generated test/regression/proxy reports
 /reports
 
+# Root-level generated test/regression report dumps (artifacts, not prod code)
+MARKET_FLOW_TEST_REPORT.internal.md
+ОТЧЁТ_ДЛЯ_ЗАКАЗЧИКА.md
+ПЕРЕТЕСТ_RUN2_СРАВНЕНИЕ.md
+
 # Verification reports (generated locally by verify_address_corpus.py)
 data/address_verification*.jsonl
 
