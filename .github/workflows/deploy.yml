@@ -1,9 +1,11 @@
 name: Deploy Production
 
+# Авто-деплой по push отключён: сервер 192.168.10.122 приватный (RFC1918),
+# GitHub-hosted раннер из публичного интернета до него не достучится.
+# Деплой пока ручной — deploy/deploy_local.sh с машины в сети сервера.
+# Когда появится Tailscale-in-CI / self-hosted runner / публичный IP —
+# верни `push: branches: [main]`.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 concurrency:

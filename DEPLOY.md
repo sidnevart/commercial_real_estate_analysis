@@ -23,7 +23,23 @@ scp deploy/setup_server.sh n8n@192.168.10.122:/tmp/
 ssh n8n@192.168.10.122 'bash /tmp/setup_server.sh'
 ```
 
-После этого первый деплой из GitHub Actions зальёт `.env` / `proxies.txt` / `sa_gsheet.json` и запустит сервис.
+После этого первый деплой из GitHub Actions зольёт `.env` / `proxies.txt` / `sa_gsheet.json` и запустит сервис.
+
+## Ручной деплой (обновление кода) — основной способ сейчас
+
+Авто-деплой по push отключён (сервер приватный). Деплой — с локальной машины,
+когда она в сети сервера (Tailscale `up --accept-routes` / та же LAN):
+
+```bash
+cd "/Users/artemsidnev/Documents/Projects/contracts/ГОША ПРОЕКТ/commercial_real_estate_analysis"
+bash deploy/deploy_local.sh
+```
+
+`deploy_local.sh` делает всё: rsync кода → `.env` (с prod-флагами `LOCAL_MODE=false`,
+`USE_PROXIES=true`, `CHROME_PROXY_MODE=auto`, `CIAN_HEADLESS=true`) → `proxies.txt`
+(из `$HOME/Downloads/Proxy Servers.txt`) → `google-auth/sa_gsheet.json` →
+`bot_data/*.session` → `pip install` + `sudo systemctl restart cre-bot` → smoke-check.
+Параметры через env: `SSH_HOST`, `SSH_USER`, `SERVER_PASSWORD`, `DEPLOY_PATH`, `PROXIES_FILE`.
 
 ---
 
