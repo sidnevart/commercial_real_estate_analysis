@@ -54,7 +54,13 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Stage 4: счётчик подряд провалов парсинга и флаг «подписчики уже оповещены».
+_consecutive_parse_failures = 0
+_subscribers_alerted = False
+
+
 async def daily_production_run_v2():
+    global _consecutive_parse_failures, _subscribers_alerted
     moscow_time = datetime.now(MOSCOW_TZ)
     logger.info(f"🚀 DAILY PRODUCTION RUN V2 - {moscow_time.strftime('%Y-%m-%d %H:%M:%S')} МСК")
     logger.info("🔧 Используем main_v2 с CianParserV2")
@@ -73,11 +79,55 @@ async def daily_production_run_v2():
         
         logger.info(f"✅ PRODUCTION RUN V2 ЗАВЕРШЕН: новых лотов +{new_lots}, новых предложений +{new_offers}")
         logger.info("🎉 Использован улучшенный main_v2 с CianParserV2")
-        
+        try:
+            await bot_service.send_admin_alert(
+                f"✅ Парсинг завершён ({moscow_time.strftime('%H:%M')} МСК): "
+                f"новых лотов +{new_lots}, предложений +{new_offers}"
+            )
+        except Exception as ae:
+            logger.warning(f"Не удалось отправить admin-алерт об успехе: {ae}")
+
+        # Stage 4: восстановление парсинга — сообщить подписчикам, если ранее было «не работает»
+        _consecutive_parse_failures = 0
+        if _subscribers_alerted:
+            _subscribers_alerted = False
+            try:
+                if CONFIG.get("subscriber_failure_alerts_enabled", False):
+                    await bot_service.broadcast_to_subscribers(
+                        "✅ Парсинг восстановлен и работает в штатном режиме."
+                    )
+            except Exception as be:
+                logger.warning(f"Не удалось разослать подписчикам «восстановлен»: {be}")
+
     except Exception as e:
         logger.error(f"❌ ОШИБКА В PRODUCTION RUN V2: {e}")
         import traceback
         logger.error(f"Трейсбек: {traceback.format_exc()}")
+        try:
+            await bot_service.send_admin_alert(
+                f"❌ Ошибка парсинга ({moscow_time.strftime('%H:%M')} МСК): {e}\n"
+                f"Парсинг не работает — требуется внимание."
+            )
+        except Exception as ae:
+            logger.warning(f"Не удалось отправить admin-алерт об ошибке: {ae}")
+
+        # Stage 4: N подряд провалов → рассылка подписчикам «парсинг не работает»
+        _consecutive_parse_failures += 1
+        try:
+            threshold = int(CONFIG.get("parse_failure_alert_threshold", 2))
+        except (TypeError, ValueError):
+            threshold = 2
+        if (CONFIG.get("subscriber_failure_alerts_enabled", False)
+                and _consecutive_parse_failures >= threshold
+                and not _subscribers_alerted):
+            _subscribers_alerted = True
+            try:
+                await bot_service.broadcast_to_subscribers(
+                    "⚠️ Парсинг временно не работает. Новые лоты не будут приходить, "
+                    "пока проблема не будет устранена. Мы уже разбираемся."
+                )
+            except Exception as be:
+                logger.warning(f"Не удалось разослать подписчикам «не работает»: {be}")
 
 def schedule_bot_daily_send():
     schedule.every().day.at("13:00").do(lambda: run_async(bot_service.send_yesterdays_lots()))
@@ -107,23 +157,57 @@ def schedule_daily_runs_v2():
             time.sleep(300)  
 
 
+async def _maybe_run_parse():
+    """Плановый запуск парсинга — только если parser_enabled.
+
+    Флаг может быть переключён из бота командами /parse_start|/parse_stop (пишет в
+    config.yaml), поэтому перечитываем флаги с диска перед запуском.
+    """
+    try:
+        from core.feature_flags import feature_flags
+        feature_flags.reload()
+        if not feature_flags.parser_enabled:
+            logger.info("⏸️ Парсер выключен (parser_enabled=False) — плановый запуск пропущен")
+            return
+    except Exception as e:
+        logger.error(f"Не удалось проверить parser_enabled перед запуском: {e}")
+    await daily_production_run_v2()
+
+
+async def _maybe_send_lots():
+    """Плановая отправка лотов за сегодня — обновляем флаги из конфига перед отправкой."""
+    try:
+        from core.feature_flags import feature_flags
+        feature_flags.reload()
+    except Exception:
+        pass
+    await bot_service.send_todays_lots()
+
+
 def schedule_all():
-    # ВАЖНО: Сервер работает в Europe/Moscow timezone!
-    # Указываем время напрямую по МСК
-    # Парсинг: 04:00 МСК (production)
-    # Отправка: 12:00 МСК (production) - после завершения парсинга
-    
-    PARSE_TIME_MSK = "04:00"  # Парсинг в 04:00 МСК (production)
-    SEND_TIME_MSK = "12:00"   # Отправка в 12:00 МСК (production)
-    
-    schedule.every().day.at(PARSE_TIME_MSK).do(lambda: run_async(daily_production_run_v2()))
-    logger.info(f"⏰ Запланирован ежедневный запуск main_v2 в {PARSE_TIME_MSK} МСК")
-    
-    schedule.every().day.at(SEND_TIME_MSK).do(lambda: run_async(bot_service.send_todays_lots()))
-    logger.info(f"⏰ Запланирована ежедневная отправка лотов за сегодня в {SEND_TIME_MSK} МСК")
-    
+    """Парсинг и отправка по расписанию из config.yaml (см. core/schedule_utils.py).
+
+    parse_time = send_time - parse_send_offset_hours. Конфиг перечитывается каждый
+    тик (раз в 60с); при изменении времени — перепланируем (schedule.clear + заново).
+    Парсинг дополнительно гейтится флагом parser_enabled (можно выключить из бота).
+    """
+    from core.schedule_utils import get_schedule_times
+
+    last_key = None
+
     while True:
         try:
+            parse_time, send_time, offset = get_schedule_times()
+            key = (parse_time, send_time, offset)
+            if key != last_key:
+                schedule.clear()
+                schedule.every().day.at(parse_time).do(lambda: run_async(_maybe_run_parse()))
+                schedule.every().day.at(send_time).do(lambda: run_async(_maybe_send_lots()))
+                logger.info(
+                    f"⏰ Планировщик (пере)планирован: парсинг {parse_time} МСК, "
+                    f"отправка {send_time} МСК (offset -{offset}ч)"
+                )
+                last_key = key
             schedule.run_pending()
             time.sleep(60)
         except KeyboardInterrupt:

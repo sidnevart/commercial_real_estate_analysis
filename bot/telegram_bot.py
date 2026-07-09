@@ -156,8 +156,13 @@ class RealEstateBot:
                             # Пользователь в середине диалога — пропускаем
                             return await handler(event, data)
 
-                    # FSM не активен — разрешаем только /admin
-                    if event.text and event.text.startswith('/admin'):
+                    # FSM не активен — разрешаем админские команды (/admin, /parse_*, /set_send_time, /alerts_*)
+                    if event.text and (
+                        event.text.startswith('/admin')
+                        or event.text.startswith('/parse')
+                        or event.text.startswith('/set_send_time')
+                        or event.text.startswith('/alerts')
+                    ):
                         return await handler(event, data)
 
                     logger.debug(f"🚫 Group mode disabled, ignoring: {repr(event.text or '')[:50]}")
@@ -190,11 +195,12 @@ class RealEstateBot:
         
         # Подключаем новые роутеры для MVP сценариев
         try:
-            from bot.handlers import market_router, evaluation_router, admin_router
+            from bot.handlers import market_router, evaluation_router, admin_router, parse_router
             self.dp.include_router(market_router)
             self.dp.include_router(evaluation_router)
             self.dp.include_router(admin_router)
-            logger.info("✅ MVP handlers (market, evaluation, admin) registered")
+            self.dp.include_router(parse_router)
+            logger.info("✅ MVP handlers (market, evaluation, admin, parse_control) registered")
         except ImportError as e:
             logger.warning(f"⚠️ Could not import MVP handlers: {e}")
         
@@ -308,39 +314,36 @@ class RealEstateBot:
         await callback.answer()
     
     async def subscribe_command(self, message: types.Message):
-        chat_type = message.chat.type
-        
-        if chat_type in ["group", "supergroup"]:
-            response_text = (
-                "ℹ️ Группа уже получает уведомления!\n\n"
-                "Бот автоматически отправляет анализ новых выгодных лотов в эту группу.\n\n"
-                "Чтобы отключить уведомления, удалите бота из группы."
+        """Подписка на уведомления о работе парсинга (bot_data/subscribers.json)."""
+        from bot.subscribers import add_subscriber
+        try:
+            added = add_subscriber(message.chat.id)
+        except Exception as e:
+            logger.error(f"subscribe error: {e}")
+            await message.answer("❌ Не удалось оформить подписку. Попробуйте позже.")
+            return
+        if added:
+            await message.answer(
+                "✅ Вы подписаны на уведомления о работе парсинга.\n\n"
+                "Если парсинг перестанет работать — вы получите сообщение. "
+                "Отписаться: /unsubscribe"
             )
         else:
-            response_text = (
-                "ℹ️ Подписка не требуется!\n\n"
-                "Бот отправляет уведомления в группу @real_estate_analytics_group.\n\n"
-                "Присоединитесь к группе чтобы получать уведомления."
-            )
-        
-        await message.answer(response_text)
-    
+            await message.answer("ℹ️ Вы уже подписаны на уведомления. Отписаться: /unsubscribe")
+
     async def unsubscribe_command(self, message: types.Message):
-        chat_type = message.chat.type
-        
-        if chat_type in ["group", "supergroup"]:
-            response_text = (
-                "ℹ️ Чтобы отключить уведомления в группе:\n\n"
-                "1. Удалите бота из группы, или\n"
-                "2. Заблокируйте бота в настройках группы"
-            )
+        """Отписка от уведомлений о работе парсинга."""
+        from bot.subscribers import remove_subscriber
+        try:
+            removed = remove_subscriber(message.chat.id)
+        except Exception as e:
+            logger.error(f"unsubscribe error: {e}")
+            await message.answer("❌ Не удалось отписаться. Попробуйте позже.")
+            return
+        if removed:
+            await message.answer("✅ Вы отписаны от уведомлений о работе парсинга.")
         else:
-            response_text = (
-                "ℹ️ Отписка не требуется!\n\n"
-                "Просто покиньте группу @real_estate_analytics_group."
-            )
-        
-        await message.answer(response_text)
+            await message.answer("ℹ️ Вы не были подписаны.")
     
     async def analogs_command(self, message: types.Message):
         command_parts = message.text.split(' ', 1)
@@ -415,16 +418,27 @@ class RealEstateBot:
             )
     
     async def help_command(self, message: types.Message):
+        from core.schedule_utils import get_schedule_times
+        parse_time, send_time, offset = get_schedule_times()
         help_text = (
             "🤖 *Справка по командам бота*\n\n"
-            "*📊 Анализ и оценка (MVP):*\n"
-            "• `/market` - анализ рынка по адресу\n"
-            "• `/evaluate` - оценка лота по KPI\n\n"
+            "*📊 Анализ и оценка:*\n"
+            "• `/market` - анализ рынка по адресу (результаты пишутся в таблицу)\n"
+            "• `/evaluate` - оценка лота по KPI (результаты пишутся в таблицу)\n\n"
             "*🔍 Поиск:*\n"
             "• `/analogs [адрес]` - быстрый поиск аналогов\n\n"
+            "*🏗 Парсинг и расписание* (админ):\n"
+            f"• Парсинг CIAN ежедневно в *{parse_time} МСК*\n"
+            f"• Отправка лотов в *{send_time} МСК* (parse = send − {offset}ч)\n"
+            "• `/parse_start` / `/parse_stop` - вкл/выкл плановый парсинг\n"
+            "• `/parse_now` - запустить парсинг немедленно\n"
+            "• `/parse_status` - статус парсинга и расписание\n"
+            "• `/set_send_time HH:MM` - настроить время отправки\n"
+            "• `/alerts_on` / `/alerts_off` - вкл/выкл рассылку «не работает» подписчикам\n\n"
             "*⚙️ Прочее:*\n"
             "• `/start` - начать работу с ботом\n"
-            "• `/download` - выгрузить данные\n"
+            "• `/subscribe` / `/unsubscribe` - уведомления о работе парсинга\n"
+            "• `/download` - выгрузить данные (lots_all, cian_sale_all, cian_rent_all)\n"
             "• `/admin` - панель администратора\n"
             "• `/help` - эта справка\n\n"
             "*Примеры использования:*\n"
@@ -437,7 +451,7 @@ class RealEstateBot:
             "📚 [Руководство администратора](https://teletype.in/@sidnevart/sJSJyV16-eW)\n\n"
             "🎯 Автоматические уведомления отправляются в группу."
         )
-        
+
         await message.answer(help_text, parse_mode="Markdown")
     
     async def handle_callback(self, callback: types.CallbackQuery):

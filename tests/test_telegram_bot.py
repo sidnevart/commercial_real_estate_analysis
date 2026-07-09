@@ -560,59 +560,71 @@ class TestBotCommandHandlers:
     
     @pytest.mark.asyncio
     async def test_subscribe_command_group(self, mock_bot_instance):
-        """Test /subscribe in group"""
+        """Test /subscribe in group — adds chat_id to subscribers"""
         bot = mock_bot_instance
-        
+
         message = AsyncMock()
         message.chat.type = "supergroup"
+        message.chat.id = -100555
         message.answer = AsyncMock()
-        
-        await bot.subscribe_command(message)
-        
+
+        with patch("bot.subscribers.add_subscriber", return_value=True) as mock_add:
+            await bot.subscribe_command(message)
+
+        mock_add.assert_called_once_with(-100555)
         message.answer.assert_called_once()
-        assert "Группа уже получает уведомления" in message.answer.call_args[0][0]
-    
+        assert "подписаны" in message.answer.call_args[0][0].lower()
+
     @pytest.mark.asyncio
     async def test_subscribe_command_private(self, mock_bot_instance):
-        """Test /subscribe in private chat"""
+        """Test /subscribe in private chat — adds chat_id to subscribers"""
         bot = mock_bot_instance
-        
+
         message = AsyncMock()
         message.chat.type = "private"
+        message.chat.id = 12345
         message.answer = AsyncMock()
-        
-        await bot.subscribe_command(message)
-        
+
+        with patch("bot.subscribers.add_subscriber", return_value=True) as mock_add:
+            await bot.subscribe_command(message)
+
+        mock_add.assert_called_once_with(12345)
         message.answer.assert_called_once()
-        assert "Подписка не требуется" in message.answer.call_args[0][0]
-    
+        assert "подписаны" in message.answer.call_args[0][0].lower()
+
     @pytest.mark.asyncio
     async def test_unsubscribe_command_group(self, mock_bot_instance):
-        """Test /unsubscribe in group"""
+        """Test /unsubscribe in group — removes chat_id from subscribers"""
         bot = mock_bot_instance
-        
+
         message = AsyncMock()
         message.chat.type = "group"
+        message.chat.id = -100555
         message.answer = AsyncMock()
-        
-        await bot.unsubscribe_command(message)
-        
+
+        with patch("bot.subscribers.remove_subscriber", return_value=True) as mock_rm:
+            await bot.unsubscribe_command(message)
+
+        mock_rm.assert_called_once_with(-100555)
         message.answer.assert_called_once()
-        assert "отключить уведомления" in message.answer.call_args[0][0]
-    
+        assert "отписаны" in message.answer.call_args[0][0].lower()
+
     @pytest.mark.asyncio
     async def test_unsubscribe_command_private(self, mock_bot_instance):
-        """Test /unsubscribe in private chat"""
+        """Test /unsubscribe in private chat — removes chat_id from subscribers"""
         bot = mock_bot_instance
-        
+
         message = AsyncMock()
         message.chat.type = "private"
+        message.chat.id = 12345
         message.answer = AsyncMock()
-        
-        await bot.unsubscribe_command(message)
-        
+
+        with patch("bot.subscribers.remove_subscriber", return_value=True) as mock_rm:
+            await bot.unsubscribe_command(message)
+
+        mock_rm.assert_called_once_with(12345)
         message.answer.assert_called_once()
-        assert "Отписка не требуется" in message.answer.call_args[0][0]
+        assert "отписаны" in message.answer.call_args[0][0].lower()
     
     @pytest.mark.asyncio
     async def test_help_command(self, mock_bot_instance):

@@ -676,20 +676,25 @@ async def handle_run_parser(callback: types.CallbackQuery):
         return
     
     try:
-        import asyncio
-        from parser.main_v2 import main_v2
-        
+        from bot.parser_runner import run_parser_now, is_parser_running
+
+        if is_parser_running():
+            await callback.answer("⏳ Парсер уже запущен, дождитесь завершения", show_alert=True)
+            return
+
         await callback.message.edit_text(
             "🔧 <b>Парсер CIAN</b>\n\n"
             "⏳ <b>Парсер запущен...</b>\n"
             "Это может занять несколько минут."
         )
-        
-        # Запускаем в фоне
-        asyncio.create_task(main_v2(max_pages=5, production_mode=True))
-        
-        await callback.answer("✅ Парсер запущен в фоне", show_alert=True)
-        
+
+        # Запускаем в фоне (общий хелпер с /parse_now)
+        started = run_parser_now(max_pages=5, production_mode=True)
+        if started:
+            await callback.answer("✅ Парсер запущен в фоне", show_alert=True)
+        else:
+            await callback.answer("⏳ Парсер уже запущен, дождитесь завершения", show_alert=True)
+
     except Exception as e:
         logger.error(f"Parser error: {e}")
         await callback.answer(f"❌ Ошибка: {e}", show_alert=True)

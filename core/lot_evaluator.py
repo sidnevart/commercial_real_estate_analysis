@@ -132,6 +132,10 @@ class LotEvaluationResult:
     # Аналоги
     analogs_count: int = 0
     analogs: List[Offer] = field(default_factory=list)
+    # Полный пул аналогов sale+rent (как в MarketAnalysisResult.all_analogs).
+    # Нужен для записи on-demand результатов в Google Sheets (см. bot/sheets_persist.py),
+    # т.к. analogs — это только отфильтрованный по deal_type набор.
+    all_analogs: List[Offer] = field(default_factory=list)
     valid_rent_analogs_count: int = 0
     has_valid_rent_support: bool = False
     
@@ -558,6 +562,7 @@ class LotEvaluator:
             capitalization_percent=capitalization_percent,
             analogs_count=market_result.analogs_count,
             analogs=market_result.analogs,
+            all_analogs=getattr(market_result, "all_analogs", market_result.analogs),
             valid_rent_analogs_count=len(valid_rent_analogs) if input_data.deal_type == DealType.SALE else 0,
             has_valid_rent_support=bool(valid_rent_analogs) if input_data.deal_type == DealType.SALE else False,
         )

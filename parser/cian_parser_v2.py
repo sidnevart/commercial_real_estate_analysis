@@ -17,9 +17,10 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 import undetected_chromedriver as uc
-from selenium.common.exceptions import NoSuchElementException, TimeoutException
+from selenium.common.exceptions import NoSuchElementException, TimeoutException, WebDriverException
 from fake_useragent import UserAgent
 import requests
+from parser.retry import retry
 from parser.offers_cache import offers_cache
 from parser.threaded_parser import threaded_processor
 from fuzzywuzzy import process, fuzz
@@ -168,16 +169,17 @@ class CianParserV2:
             log.error(f"❌ Ошибка парсинга объявления {offer_url}: {e}")
             return None
 
+    @retry(retries=3, base_delay=2.0, exceptions=(TimeoutException, WebDriverException))
     def get_page_with_driver(self, driver, url: str) -> Optional[str]:
         try:
             log.debug(f"🔍 Загрузка с внешним драйвером: {url}")
-            
+
             driver.get(url)
-            
+
             time.sleep(random.uniform(2, 4))
-            
+
             page_source = driver.page_source
-            
+
             # ИСПРАВЛЕНО: используем более точные индикаторы блокировки (как в старом проекте)
             # НЕ проверяем слово 'blocked' — оно встречается в нормальном HTML CIAN
             blocking_indicators = [
@@ -190,9 +192,15 @@ class CianParserV2:
             if any(indicator in page_source.lower() for indicator in blocking_indicators):
                 log.warning(f"⚠️ Обнаружена блокировка на {url}")
                 return None
-            
+
             return page_source
-            
+
+        except (TimeoutException, WebDriverException):
+            # Транзитные ошибки Selenium — пробрасываем наружу, чтобы @retry повторил попытку.
+            # После исчерпания попыток исключение дойдёт до вызывающей стороны
+            # (parse_single_offer_with_driver), которая тоже защищена except Exception.
+            log.warning(f"⏳ Транзитная ошибка загрузки страницы {url} — ретрай")
+            raise
         except Exception as e:
             log.error(f"❌ Ошибка загрузки страницы {url}: {e}")
             return None
