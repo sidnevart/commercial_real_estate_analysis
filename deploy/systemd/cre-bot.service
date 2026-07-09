@@ -1,0 +1,21 @@
+[Unit]
+Description=Commercial Real Estate Telegram Bot (bot + CIAN scheduler)
+After=network.target
+
+[Service]
+Type=simple
+# Запуск от n8n (деплой идёт под этим юзером). Если сервис от root — сменить User=root.
+User=n8n
+WorkingDirectory=/opt/commercial_real_estate
+Environment=PATH=/opt/commercial_real_estate/venv/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PYTHONUNBUFFERED=1
+# Прокси + headless для ChromeSingleton (дублируют .env, systemd имеет приоритет над load_dotenv)
+Environment=USE_PROXIES=true
+Environment=CHROME_PROXY_MODE=auto
+Environment=CIAN_HEADLESS=true
+ExecStart=/opt/commercial_real_estate/venv/bin/python run_bot.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

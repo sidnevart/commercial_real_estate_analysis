@@ -2,12 +2,28 @@
 
 ## Сервер
 
-- **IP:** 45.11.93.22
-- **User:** root
-- **Password:** <SERVER_PASSWORD_FROM_.env>
+- **IP:** 192.168.10.122 (приватный LAN — нужен Tailscale/VPN для доступа; см. ниже)
+- **User:** n8n
+- **Password:** `<SERVER_PASSWORD>` (GitHub-секрет `SERVER_PASSWORD`)
 - **Путь:** /opt/commercial_real_estate/
 - **Service:** cre-bot.service
 - **Bot:** @nedvizhka_analys_with_ai_bot
+
+> ⚠️ `192.168.10.122` — приватный IP. GitHub-hosted раннер из публичного интернета до него не достучится.
+> Деплой из CI возможен только если раннер joins tailnet (Tailscale github-action + `TS_AUTHKEY`),
+> либо self-hosted раннер в той же сети, либо у сервера есть публичный IP/порт-форвард.
+
+## Первичная настройка сервера (один раз)
+
+`deploy/setup_server.sh` — idempotent: apt-deps + Chrome, клон репо, venv + pip install,
+установка `cre-bot.service`, enable. Запускать на сервере под `n8n` (нужен passwordless sudo):
+
+```bash
+scp deploy/setup_server.sh n8n@192.168.10.122:/tmp/
+ssh n8n@192.168.10.122 'bash /tmp/setup_server.sh'
+```
+
+После этого первый деплой из GitHub Actions зальёт `.env` / `proxies.txt` / `sa_gsheet.json` и запустит сервис.
 
 ---
 
