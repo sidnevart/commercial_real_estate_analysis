@@ -6,7 +6,8 @@
 proxies.txt
 /cian_debug_logs
 .DS_Store
-config.yaml
+# config.yaml: tracked (secrets are null in the committed template; real secrets live in .env).
+# Removed the ignore line so the schedule config (send_time, parse_send_offset_hours) is committed.
 deploy.tar.gz
 *.session
 
