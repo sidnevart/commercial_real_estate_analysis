@@ -230,7 +230,8 @@ class OffersCache:
         
         for offer in offers:
             distance = getattr(offer, 'distance_to_lot', 0.0)
-            if distance > 0.0:
+            distance_is_known = bool(getattr(offer, 'distance_is_known', False) or distance > 0.0)
+            if distance_is_known:
                 offers_with_distance += 1
                 distance_stats.append(distance)
                 logger.debug(f"   💾 {offer.id}: расстояние {distance:.2f} км")
@@ -251,8 +252,9 @@ class OffersCache:
             
             for offer in offers:
                 distance_value = getattr(offer, 'distance_to_lot', 0.0)
+                distance_is_known = bool(getattr(offer, 'distance_is_known', False) or distance_value > 0.0)
                 
-                if distance_value > 0.0:
+                if distance_is_known:
                     logger.debug(f"   💾 Сохранение {offer.id}: distance={distance_value:.3f} км")
                 else:
                     logger.debug(f"   ⚠️ Сохранение {offer.id}: distance=0.0 (требует пересчета)")
@@ -269,6 +271,7 @@ class OffersCache:
                     'price_per_sqm': getattr(offer, 'price_per_sqm', 0.0),
                     'coordinates': getattr(offer, 'coordinates', None),
                     'distance_to_lot': distance_value,
+                    'distance_is_known': distance_is_known,
                     'segment_key': getattr(offer, 'segment_key', ''),
                 }
                 
@@ -525,11 +528,14 @@ class OffersCache:
             except (ValueError, TypeError):
                 cached_distance = 0.0
         
-        if cached_distance is not None and cached_distance > 0.0:
+        distance_is_known = bool(data.get('distance_is_known', False))
+        if cached_distance is not None and (cached_distance > 0.0 or distance_is_known):
             offer.distance_to_lot = cached_distance
+            offer.distance_is_known = True
             logger.debug(f"💾 Восстановлено расстояние из кеша: {offer.id} = {cached_distance:.2f} км")
         else:
             offer.distance_to_lot = 0.0
+            offer.distance_is_known = False
             logger.debug(f"⚠️ Кеш: расстояние = {cached_distance}, будет пересчитано для {offer.id}")
         
         return offer

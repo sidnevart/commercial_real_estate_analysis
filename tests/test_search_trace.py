@@ -203,6 +203,38 @@ class TestSearchTraceRender:
         rendered = trace.render_telegram()
         assert "map_api" in rendered
 
+    def test_truncation_never_splits_anchor_tag(self):
+        """
+        Регрессия: при обрезке по лимиту символов нельзя разорвать <a href=…>.
+        Раньше body[:3900] резал тег пополам → Telegram отвечал
+        'can't parse entities: Unclosed start tag' и бот падал в «Ошибка анализа».
+        """
+        import re
+
+        trace = self.SearchTrace()
+        # Много событий с длинными HTML-ссылками, чтобы гарантированно превысить лимит
+        for i in range(400):
+            url = f"https://www.cian.ru/rent/commercial/{i:08d}/"
+            trace.add(
+                "filter", "🔻",
+                f'Объявление {i}: <a href="{url}">очень длинная подпись объекта {i} ' + "y" * 40 + "</a>",
+            )
+        rendered = trace.render_telegram()
+
+        # Тело реально было обрезано
+        assert "…(обрезано)" in rendered
+        # Уложились в Telegram limit
+        assert len(rendered) <= 4096
+        # Каждый открывающий <a имеет закрывающий > (тег не разорван)
+        assert rendered.count("<a ") == rendered.count("</a>"), "разорван <a>…</a>"
+        # Нет «висящего» <a без завершающего > до конца строки
+        for m in re.finditer(r"<a\b", rendered):
+            tail = rendered[m.start():]
+            assert ">" in tail.split("\n", 1)[0], "открывающий тег <a без '>'"
+        # Обёртка спойлера цела
+        assert rendered.count("<tg-spoiler>") == 1
+        assert rendered.count("</tg-spoiler>") == 1
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # 3. offers_cache — нормализация ключа

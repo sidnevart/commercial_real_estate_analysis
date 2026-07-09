@@ -25,6 +25,10 @@ if TYPE_CHECKING:
 # Максимальное кол-во офферов в листинге спойлера (Telegram limit ~4096 chars)
 MAX_OFFERS_IN_TRACE = 20
 
+# Бюджет символов на тело спойлера до упаковки в <tg-spoiler> (Telegram hard limit
+# на сообщение ~4096; оставляем запас под теги-обёртки и остальной текст результата).
+_TRACE_BODY_MAX_CHARS = 3900
+
 
 @dataclass
 class TraceEvent:
@@ -164,9 +168,23 @@ class SearchTrace:
 
         body = "\n".join(lines)
 
-        # Telegram 4096 char hard limit — обрезаем тело перед упаковкой
-        if len(body) > 3900:
-            body = body[:3900] + "\n…(обрезано)"
+        # Telegram 4096 char hard limit — обрезаем тело перед упаковкой.
+        # Режем ТОЛЬКО по границам строк: каждая строка содержит свой <a>…</a>
+        # целиком, поэтому отбрасывание целых строк не может разорвать HTML-тег.
+        # Посимвольная обрезка (body[:N]) расщепляла бы <a href=…> и Telegram
+        # отвечал "can't parse entities: Unclosed start tag".
+        if len(body) > _TRACE_BODY_MAX_CHARS:
+            marker = "\n…(обрезано)"
+            budget = _TRACE_BODY_MAX_CHARS - len(marker)
+            kept: List[str] = []
+            used = 0
+            for line in lines:
+                add = len(line) + (1 if kept else 0)  # +1 за перевод строки
+                if used + add > budget:
+                    break
+                kept.append(line)
+                used += add
+            body = "\n".join(kept) + marker
 
         return f"<tg-spoiler>{body}</tg-spoiler>"
 

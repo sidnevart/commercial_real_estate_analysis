@@ -94,6 +94,7 @@ class Offer:
     
     district: str = ""
     distance_to_lot: float = 0.0
+    distance_is_known: bool = False
     price_per_sqm: float = 0.0
     segment_key: str = ""
     source: str = ""
