@@ -21,6 +21,7 @@ jobs:
       DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
       SERVICE_NAME: ${{ secrets.SERVICE_NAME }}
       SERVER_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
+      PROXIES_FILE: ${{ secrets.PROXIES_FILE }}
       TELEGRAM_E2E_SESSION_B64: ${{ secrets.TELEGRAM_E2E_SESSION_B64 }}
 
     steps:
@@ -41,6 +42,7 @@ jobs:
           test -n "${{ secrets.SSH_PRIVATE_KEY_B64 }}"
           test -n "${{ secrets.PROD_ENV_FILE }}"
           test -n "${{ secrets.GSHEET_SERVICE_ACCOUNT_JSON_B64 }}"
+          test -n "${{ secrets.PROXIES_FILE }}"
 
       - name: Install deploy tools
         run: |
@@ -106,10 +108,18 @@ jobs:
             --exclude "bot_data/*.session" \
             --exclude "data/offers_cache.db" \
             --exclude "data/dedupe.db" \
+            --exclude "proxies.txt" \
             --exclude "deploy.tar.gz" \
             --exclude "*.xlsx" \
             --exclude "*.csv" \
             ./ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/"
+
+      - name: Upload proxies file
+        run: |
+          printf "%s" "$PROXIES_FILE" > proxies.txt
+          scp -i ~/.ssh/deploy_key -P "$SSH_PORT" proxies.txt "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/proxies.txt"
+          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "chmod 600 '$DEPLOY_PATH/proxies.txt'"
+          rm -f proxies.txt
 
       - name: Upload production environment
         run: |
@@ -156,7 +166,23 @@ jobs:
              else
                echo 'PARSER_ENABLED=true' >> '$DEPLOY_PATH/.env'
              fi
-             echo 'parser_enabled set to true'"
+             echo 'parser_enabled set to true'
+             if grep -q '^USE_PROXIES=' '$DEPLOY_PATH/.env'; then
+               sed -i 's/^USE_PROXIES=.*/USE_PROXIES=true/' '$DEPLOY_PATH/.env'
+             else
+               echo 'USE_PROXIES=true' >> '$DEPLOY_PATH/.env'
+             fi
+             if grep -q '^CHROME_PROXY_MODE=' '$DEPLOY_PATH/.env'; then
+               sed -i 's/^CHROME_PROXY_MODE=.*/CHROME_PROXY_MODE=auto/' '$DEPLOY_PATH/.env'
+             else
+               echo 'CHROME_PROXY_MODE=auto' >> '$DEPLOY_PATH/.env'
+             fi
+             if grep -q '^CIAN_HEADLESS=' '$DEPLOY_PATH/.env'; then
+               sed -i 's/^CIAN_HEADLESS=.*/CIAN_HEADLESS=true/' '$DEPLOY_PATH/.env'
+             else
+               echo 'CIAN_HEADLESS=true' >> '$DEPLOY_PATH/.env'
+             fi
+             echo 'proxy/headless flags set'"
 
       - name: Install dependencies and restart service
         run: |
@@ -169,18 +195,18 @@ jobs:
              python3 -m venv venv
              ./venv/bin/python -m pip install --upgrade pip
              ./venv/bin/pip install -r requirements.txt
-             systemctl daemon-reload
+             sudo systemctl daemon-reload
              date --iso-8601=seconds > /tmp/cre_deploy_restart_at
-             systemctl restart '$SERVICE_NAME'"
+             sudo systemctl restart '$SERVICE_NAME'"
 
       - name: Smoke check service
         run: |
           ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" \
             "set -e
              sleep 8
-             systemctl is-active --quiet '$SERVICE_NAME'
+             sudo systemctl is-active --quiet '$SERVICE_NAME'
              SINCE=\$(cat /tmp/cre_deploy_restart_at)
-             journalctl -u '$SERVICE_NAME' --since \"\$SINCE\" --no-pager | tail -n 120
-             if journalctl -u '$SERVICE_NAME' --since \"\$SINCE\" --no-pager | grep -Ei 'Traceback|TelegramConflictError|CRITICAL|YANDEX_GEOCODER_API_KEY.*not|telegram.*token.*not'; then
+             sudo journalctl -u '$SERVICE_NAME' --since \"\$SINCE\" --no-pager | tail -n 120
+             if sudo journalctl -u '$SERVICE_NAME' --since \"\$SINCE\" --no-pager | grep -Ei 'Traceback|TelegramConflictError|CRITICAL|YANDEX_GEOCODER_API_KEY.*not|telegram.*token.*not'; then
                exit 1
              fi"

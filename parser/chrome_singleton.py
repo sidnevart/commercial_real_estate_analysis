@@ -12,9 +12,12 @@ import random
 import shutil
 import threading
 import time
-from typing import Optional
+from typing import Callable, Optional
 
 import undetected_chromedriver as uc
+
+from parser.config import USE_PROXIES
+from parser import proxy_pool, chrome_proxy
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +45,7 @@ class ChromeSingleton:
         self._driver_lock = threading.Lock()
         self._profile_dir: Optional[str] = None
         self._restart_count = 0
+        self._proxy_cleanup: Optional[Callable[[], None]] = None
         logger.info("🏗️ ChromeSingleton создан (driver будет создан при первом запросе)")
 
     # ── helpers ──────────────────────────────────────────────────────────
@@ -119,6 +123,13 @@ class ChromeSingleton:
 
     def _kill_driver(self) -> None:
         """Безопасно остановить driver."""
+        # Сначала освободить прокси-ресурсы (temp-extension / pproxy-процесс)
+        if self._proxy_cleanup:
+            try:
+                self._proxy_cleanup()
+            except Exception:
+                pass
+            self._proxy_cleanup = None
         if self._driver:
             try:
                 self._driver.quit()
@@ -251,6 +262,16 @@ class ChromeSingleton:
 
                 opts.page_load_strategy = "eager"
 
+                # ── Прокси: применяем до создания драйвера (MV3 extension / pproxy forwarder) ──
+                if USE_PROXIES:
+                    try:
+                        p = proxy_pool.get_raw()
+                        if p:
+                            opts, cleanup = chrome_proxy.apply_proxy_to_options(opts, p)
+                            self._proxy_cleanup = cleanup
+                    except Exception as e:
+                        logger.warning(f"⚠️ Не удалось применить прокси к Chrome: {e}")
+
                 # ── Performance logging для CDP Network events (нужен для map API) ──
                 # Reactor в UC читает события через driver.get_log("performance")
                 # Без этого add_cdp_listener("Network.responseReceived") не работает
@@ -271,8 +292,10 @@ class ChromeSingleton:
                     ],
                 )
                 if use_headless:
-                    driver_kwargs["headless"] = True
-                
+                    # Новый headless ('new'): менее детектимый + грузит unpacked extensions
+                    # (нужно для прокси-MV3-extension). Старый True даёт детектимый --headless.
+                    driver_kwargs["headless"] = "new"
+
                 driver = uc.Chrome(**driver_kwargs)
 
                 # Таймауты как в старом проекте (120s / 30s)
