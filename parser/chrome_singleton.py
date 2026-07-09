@@ -2,7 +2,8 @@
 Chrome Singleton — один Chrome на всё приложение.
 
 Ленивая инициализация: Chrome создаётся при первом вызове get_driver().
-Healthcheck, auto-restart при крашах. БЕЗ прокси (как в старом проекте).
+Healthcheck, auto-restart при крашах. Прокси через parser.chrome_proxy.py
+(MV3 proxy-auth extension / pproxy forwarder), headless=new (CIAN_HEADLESS=true).
 """
 from __future__ import annotations
 
@@ -46,6 +47,7 @@ class ChromeSingleton:
         self._profile_dir: Optional[str] = None
         self._restart_count = 0
         self._proxy_cleanup: Optional[Callable[[], None]] = None
+        self._current_proxy: Optional[dict] = None
         logger.info("🏗️ ChromeSingleton создан (driver будет создан при первом запросе)")
 
     # ── helpers ──────────────────────────────────────────────────────────
@@ -98,10 +100,19 @@ class ChromeSingleton:
             self._create_driver()
             return self._driver
 
-    def restart(self, reason: str = "") -> None:
-        """Принудительный перезапуск Chrome (например, при captcha)."""
+    def restart(self, reason: str = "", ban_proxy: bool = False) -> None:
+        """Принудительный перезапуск Chrome (например, при captcha/блоке прокси).
+
+        ban_proxy=True — пометить текущий прокси как забаненный (не выдаётся до
+        исчерпания пула), чтобы новый драйвер взял другой прокси.
+        """
         with self._driver_lock:
             logger.warning(f"🔄 Перезапуск Chrome: {reason}")
+            if ban_proxy and self._current_proxy:
+                try:
+                    proxy_pool.mark_banned(self._current_proxy)
+                except Exception:
+                    pass
             self._kill_driver()
             self._create_driver()
 
@@ -130,6 +141,13 @@ class ChromeSingleton:
             except Exception:
                 pass
             self._proxy_cleanup = None
+        # Вернуть прокси в пул (drop) — чтобы ротация была осмысленной
+        if self._current_proxy:
+            try:
+                proxy_pool.drop(self._current_proxy)
+            except Exception:
+                pass
+            self._current_proxy = None
         if self._driver:
             try:
                 self._driver.quit()
@@ -269,6 +287,7 @@ class ChromeSingleton:
                         if p:
                             opts, cleanup = chrome_proxy.apply_proxy_to_options(opts, p)
                             self._proxy_cleanup = cleanup
+                            self._current_proxy = p
                     except Exception as e:
                         logger.warning(f"⚠️ Не удалось применить прокси к Chrome: {e}")
 

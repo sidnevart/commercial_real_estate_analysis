@@ -12,7 +12,7 @@ from aiohttp.client_exceptions import ClientHttpProxyError, ContentTypeError
 
 from dateutil.parser import isoparse
 from parser.proxy_pool import get as proxy_get, drop as proxy_drop
-from parser.config import PAGELOAD_TIMEOUT
+from parser.config import PAGELOAD_TIMEOUT, USE_PROXIES
 from parser.retry import retry
 from core.models import Lot
 
@@ -69,7 +69,11 @@ async def _fetch_json(url: str) -> Dict[str, Any]:
         # Если все прокси уже помечены как мёртвые - сразу идём напрямую
         if _all_proxies_dead:
             return await _attempt(session, url, None)
-        
+
+        # Глобальный переключатель прокси выключен (USE_PROXIES=0) — напрямую
+        if not USE_PROXIES:
+            return await _attempt(session, url, None)
+
         # Пробуем с прокси (максимум 3 попытки чтобы не тратить время)
         tried: set[str] = set()
         dead_count = 0

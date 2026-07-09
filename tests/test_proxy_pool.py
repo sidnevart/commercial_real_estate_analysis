@@ -124,3 +124,32 @@ def test_mark_banned(monkeypatch, tmp_path):
     # banned не выдаётся, пока есть другие
     second = pp.get_raw()
     assert second["key"] != first["key"]
+
+
+def test_get_formats_localhost(monkeypatch, tmp_path):
+    # dotless host 'localhost' с auth через '@' (url-стиль) — не должен дропаться
+    fake = _setup_tmp_proxies(tmp_path, ["u:p@localhost:3128"])
+    monkeypatch.setattr(pp, "__file__", str(fake))
+    pp.reset()
+    assert pp.get() == "http://u:p@localhost:3128"
+
+
+def test_password_with_colon_at_format(monkeypatch, tmp_path):
+    # пароль содержит ':' в '@'-формате: 1.2.3.4:8080@u:p:ass
+    fake = _setup_tmp_proxies(tmp_path, ["1.2.3.4:8080@u:p:ass"])
+    monkeypatch.setattr(pp, "__file__", str(fake))
+    pp.reset()
+    raw = pp.get_raw()
+    assert raw["user"] == "u"
+    assert raw["password"] == "p:ass"
+    assert raw["host"] == "1.2.3.4" and raw["port"] == 8080
+
+
+def test_3part_user_no_pass(monkeypatch, tmp_path):
+    # ip:port:user (без пароля) — не должен дропаться
+    fake = _setup_tmp_proxies(tmp_path, ["1.2.3.4:8080:uname"])
+    monkeypatch.setattr(pp, "__file__", str(fake))
+    pp.reset()
+    raw = pp.get_raw()
+    assert raw["user"] == "uname" and raw["password"] == ""
+    assert raw["host"] == "1.2.3.4" and raw["port"] == 8080

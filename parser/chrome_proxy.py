@@ -101,11 +101,16 @@ def _build_extension_dir(host: str, port: int, user: str, password: str) -> str:
 
 def _apply_extension(opts, p: Dict[str, Any]) -> Tuple[Any, Callable[[], None]]:
     ext_dir = _build_extension_dir(p["host"], p["port"], p["user"], p["password"])
-    # Расширениям мешают --disable-extensions / --disable-plugins.
-    _strip_args(opts, {"--disable-extensions", "--disable-plugins"})
-    opts.add_argument(f"--proxy-server=http://{p['host']}:{p['port']}")
-    opts.add_argument(f"--load-extension={ext_dir}")
-    opts.add_argument(f"--disable-extensions-except={ext_dir}")
+    try:
+        # Расширениям мешают --disable-extensions / --disable-plugins.
+        _strip_args(opts, {"--disable-extensions", "--disable-plugins"})
+        opts.add_argument(f"--proxy-server=http://{p['host']}:{p['port']}")
+        opts.add_argument(f"--load-extension={ext_dir}")
+        opts.add_argument(f"--disable-extensions-except={ext_dir}")
+    except Exception:
+        # Не orphan'ить temp-папку расширения при ошибке аргументов
+        shutil.rmtree(ext_dir, ignore_errors=True)
+        raise
     log.info(f"🔌 [extension] прокси {p['key']} (ext: {ext_dir})")
     return opts, lambda: shutil.rmtree(ext_dir, ignore_errors=True)
 
@@ -113,24 +118,44 @@ def _apply_extension(opts, p: Dict[str, Any]) -> Tuple[Any, Callable[[], None]]:
 # ---------------------------------------------------------------------------
 # Forwarder mode (pproxy)
 # ---------------------------------------------------------------------------
-def _spawn_pproxy(upstream_url: str, local_port: int) -> subprocess.Popen:
+def _pproxy_upstream(p: Dict[str, Any]) -> str:
+    """URI upstream для pproxy: auth через '#', а не '@' (pproxy парсит '@' как cipher)."""
+    if p.get("user"):
+        return f"http://{p['host']}:{p['port']}#{p['user']}:{p['password']}"
+    return f"http://{p['host']}:{p['port']}"
+
+
+def _spawn_pproxy(upstream_url: str, local_port: int) -> Tuple[subprocess.Popen, str]:
     import sys
     cmd = [
         sys.executable, "-m", "pproxy",
         "-l", f"http://127.0.0.1:{local_port}",
         "-r", upstream_url,
     ]
-    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # stderr во временный файл — чтобы при падении показать причину (не PIPE: буфер может переполниться)
+    stderr_f = tempfile.NamedTemporaryFile(prefix="pproxy_err_", suffix=".log", delete=False)
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=stderr_f)
     import time
     time.sleep(0.5)  # дать сокету подняться
     if proc.poll() is not None:
-        raise RuntimeError(f"pproxy умер сразу (code={proc.returncode}); проверьте что pproxy установлен")
-    return proc
+        stderr_f.close()
+        err = ""
+        try:
+            with open(stderr_f.name) as fh:
+                err = fh.read()
+        except Exception:
+            pass
+        try:
+            os.unlink(stderr_f.name)
+        except Exception:
+            pass
+        raise RuntimeError(f"pproxy умер сразу (code={proc.returncode}): {err[:300] or 'нет вывода'}; проверьте pproxy")
+    return proc, stderr_f.name
 
 
 def _apply_forwarder(opts, p: Dict[str, Any]) -> Tuple[Any, Callable[[], None]]:
     local_port = _free_port()
-    proc = _spawn_pproxy(p["url"], local_port)
+    proc, stderr_path = _spawn_pproxy(_pproxy_upstream(p), local_port)
     opts.add_argument(f"--proxy-server=http://127.0.0.1:{local_port}")
     log.info(f"🔌 [forwarder] прокси {p['key']} -> 127.0.0.1:{local_port} (pid={proc.pid})")
 
@@ -143,6 +168,10 @@ def _apply_forwarder(opts, p: Dict[str, Any]) -> Tuple[Any, Callable[[], None]]:
                 proc.kill()
             except Exception:
                 pass
+        try:
+            os.unlink(stderr_path)
+        except Exception:
+            pass
     return opts, cleanup
 
 

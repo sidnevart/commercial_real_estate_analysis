@@ -58,12 +58,14 @@ def _parse_line(line: str) -> Optional[Dict[str, Any]]:
         if ':' not in x:
             return False
         h, p = x.rsplit(':', 1)
-        # порт — число, хост содержит '.' (IP/hostname); исключаем 'user:pass'
-        return p.isdigit() and 1 <= int(p) <= 65535 and '.' in h
+        # порт — число; хост — IPv4 ('.'), IPv6 (':'/скобки) или localhost.
+        # 'user:pass' не подходит: нет '.', нет ':', не 'localhost'.
+        return p.isdigit() and 1 <= int(p) <= 65535 and ('.' in h or ':' in h or h == 'localhost')
 
     if '@' in s:
         left, right = s.split('@', 1)
-        # Два варианта: 'host:port@user:pass' (proxy-market) или 'user:pass@host:port' (url-стиль)
+        # Два варианта: 'host:port@user:pass' (proxy-market) или 'user:pass@host:port' (url-стиль).
+        # Предпочитаем URL-стиль (right=host:port); иначе host:port@user:pass (left=host:port).
         if _is_hostport(right):
             hostpart, creds = right, left
         elif _is_hostport(left):
@@ -75,15 +77,20 @@ def _parse_line(line: str) -> Optional[Dict[str, Any]]:
         else:
             user, password = creds, ''
     else:
-        # Без '@': либо 'host:port', либо 'host:port:user:pass'
+        # Без '@': 'host:port', 'host:port:user', 'host:port:user:pass' (pass может содержать ':').
         parts = s.split(':')
-        if len(parts) == 4:
-            host, port_s, user, password = parts
+        if len(parts) >= 4:
+            host, port_s = parts[0], parts[1]
+            creds = ':'.join(parts[2:])  # пароль может содержать ':'
+            user, password = (creds.split(':', 1) if ':' in creds else (creds, ''))
+            hostpart = f"{host}:{port_s}"
+        elif len(parts) == 3:
+            host, port_s, user = parts
+            password = ''
             hostpart = f"{host}:{port_s}"
         elif len(parts) == 2:
             hostpart = s
         else:
-            # Нестандартный — оставляем как есть, дальше не распарсится
             hostpart = s
 
     if ':' in hostpart:
@@ -92,6 +99,9 @@ def _parse_line(line: str) -> Optional[Dict[str, Any]]:
         host, port_s = hostpart, ''
 
     host = host.strip()
+    # Защита от мусора/мальформата (напр. '@' внутри hostpart при пароле с '@')
+    if '@' in host:
+        return None
     try:
         port = int(port_s) if port_s else 0
     except ValueError:
