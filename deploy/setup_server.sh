@@ -21,8 +21,9 @@ fi
 echo "==> apt: системные зависимости"
 sudo apt-get update -y
 sudo apt-get install -y python3 python3-venv python3-pip git curl unzip wget \
+  xvfb \
   fonts-liberation libnss3 libxss1 libasound2t64 libatk-bridge2.0-0 libgtk-3-0 libgbm1 \
-  2>/dev/null || sudo apt-get install -y python3 python3-venv python3-pip git curl unzip wget fonts-liberation
+  2>/dev/null || sudo apt-get install -y python3 python3-venv python3-pip git curl unzip wget xvfb fonts-liberation
 
 echo "==> Chrome (Chrome-for-Testing предпочтительнее для --load-extension; fallback — google-chrome-stable)"
 if ! command -v google-chrome >/dev/null 2>&1 && ! command -v google-chrome-stable >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1; then
@@ -50,18 +51,22 @@ python3 -m venv venv
 
 echo "==> systemd-юниты"
 sudo cp deploy/systemd/cre-bot.service /etc/systemd/system/cre-bot.service
+sudo cp deploy/systemd/cre-xvfb.service /etc/systemd/system/cre-xvfb.service
 if [ -f deploy/systemd/cian-csv-sanitize.service ]; then
   sudo cp deploy/systemd/cian-csv-sanitize.service /etc/systemd/system/cian-csv-sanitize.service
   sudo cp deploy/systemd/cian-csv-sanitize.timer /etc/systemd/system/cian-csv-sanitize.timer 2>/dev/null || true
 fi
 sudo systemctl daemon-reload
+sudo systemctl enable cre-xvfb.service
 sudo systemctl enable cre-bot.service
 
 # ПЕРВЫЙ старт — только если .env/секреты уже на месте (их кладёт deploy.yml из GitHub-секретов).
 if [ -f "$DEPLOY_PATH/.env" ] && grep -q '^TELEGRAM_BOT_TOKEN=' "$DEPLOY_PATH/.env"; then
-  echo "==> .env найден — (пере)запуск cre-bot"
+  echo "==> .env найден — запуск Xvfb и (пере)запуск cre-bot"
+  sudo systemctl restart cre-xvfb.service
   sudo systemctl restart cre-bot.service
   sleep 5
+  sudo systemctl is-active --quiet cre-xvfb.service && echo "OK: cre-xvfb active" || { echo "FAIL: cre-xvfb не активен"; sudo journalctl -u cre-xvfb.service -n 40 --no-pager; }
   sudo systemctl is-active --quiet cre-bot.service && echo "OK: cre-bot active" || { echo "FAIL: cre-bot не активен"; sudo journalctl -u cre-bot.service -n 40 --no-pager; }
 else
   echo "==> .env отсутствует — сервис включён, но НЕ запущен. Запустится после первого деплоя из GitHub Actions (зальёт .env/proxies/sa_gheet)."

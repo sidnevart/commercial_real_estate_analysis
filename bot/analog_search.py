@@ -1123,6 +1123,10 @@ class AnalogSearchService:
             return []
 
         except Exception as e:
+            from parser.chrome_singleton import CianAccessBlockedError
+            if isinstance(e, CianAccessBlockedError):
+                logger.error("❌ CIAN WAF/captcha блокирует live-маршрут; отдаём ошибку вызывающему flow")
+                raise
             logger.exception(f"Ошибка поиска аналогов для {address}: {e}")
             AnalogSearchService._record_regression_case(
                 reason="analog_search_exception",

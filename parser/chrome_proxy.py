@@ -13,7 +13,7 @@ Chrome не принимает user:password в --proxy-server. Два рабо�
                   127.0.0.1:PORT без auth. Самый надёжный fallback.
 
 Режим: env CHROME_PROXY_MODE = 'auto' | 'extension' | 'forwarder' | 'none'.
-По умолчанию 'auto' = extension primary, fallback на forwarder.
+По умолчанию 'auto' = forwarder primary, fallback на extension.
 
 headless НЕ трогаем здесь — им управляет chrome_singleton через driver_kwargs
 (headless='new'). В extension-режиме только срезаем --disable-extensions /
@@ -36,6 +36,10 @@ from typing import Any, Callable, Dict, Optional, Tuple
 log = logging.getLogger(__name__)
 
 _NOOP: Callable[[], None] = lambda: None
+
+
+class ProxySetupError(RuntimeError):
+    """Raised when an authenticated proxy cannot be attached to Chrome."""
 
 
 def _mode() -> str:
@@ -128,7 +132,7 @@ def _pproxy_upstream(p: Dict[str, Any]) -> str:
 def _spawn_pproxy(upstream_url: str, local_port: int) -> Tuple[subprocess.Popen, str]:
     import sys
     cmd = [
-        sys.executable, "-m", "pproxy",
+        sys.executable, "-m", "parser.pproxy_runner",
         "-l", f"http://127.0.0.1:{local_port}",
         "-r", upstream_url,
     ]
@@ -197,13 +201,15 @@ def apply_proxy_to_options(opts, proxy_dict: Optional[Dict[str, Any]],
     if mode == "forwarder":
         return _apply_forwarder(opts, proxy_dict)
 
-    # 'auto': extension primary, forwarder fallback
-    try:
-        return _apply_extension(opts, proxy_dict)
-    except Exception as e:
-        log.warning(f"⚠️ extension-режим не сработал ({e}); fallback на forwarder")
+    # 'auto': local forwarder is deterministic for authenticated proxies;
+    # MV3 remains a fallback for environments where pproxy is unavailable.
+    failures = []
+    for applier in (_apply_forwarder, _apply_extension):
         try:
-            return _apply_forwarder(opts, proxy_dict)
-        except Exception as e2:
-            log.error(f"❌ Оба режима прокси провалены: {e2}; Chrome без прокси")
-            return opts, _NOOP
+            return applier(opts, proxy_dict)
+        except Exception as exc:
+            failures.append(f"{applier.__name__}: {exc}")
+            log.warning("⚠️ %s не сработал: %s", applier.__name__, exc)
+
+    details = "; ".join(failures) or "неизвестная ошибка"
+    raise ProxySetupError(f"Не удалось подключить авторизованный прокси: {details}")

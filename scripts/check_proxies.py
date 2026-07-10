@@ -17,8 +17,9 @@
      и даёт exit IP. ВАЖНО: httpbin.org многие провайдеры блокируют (403 на CONNECT),
      поэтому он НЕ подходит как тест-цель — живой прокси выглядит мёртвым.
   3. Геолокация выходного IP (http://ip-api.com/json/<ip>) — страна/город.
-  4. ``--targets``: доп. проверка reachability реальных целей проекта (cian.ru,
-     torgi.gov.ru) — показывает, для каких целей прокси годится.
+  4. ``--targets``: доп. проверка реальных целей проекта (cian.ru,
+     torgi.gov.ru). Для CIAN антибот/WAF-страница считается непригодным
+     маршрутом, даже если HTTP-статус равен 200.
 
 ВНИМАНИЕ: провайдеры часто душат параллельные соединения с одного аккаунта
 (5 concurrent → все отваливаются). Default ``--jobs 2``. Если видите «все
@@ -47,7 +48,7 @@ os.chdir(PROJ)
 sys.path.insert(0, str(PROJ))
 REPORTS_DIR = PROJ / "reports"
 
-from parser.proxy_pool import list_proxies  # noqa: E402
+from parser.proxy_pool import ProxyPool  # noqa: E402
 
 
 def tcp_check(host: str, port: int, timeout: float = 5.0) -> tuple[bool, float]:
@@ -67,7 +68,13 @@ LIVENESS_URL = "https://api.ipify.org?format=json"
 # Реальные цели проекта (для отчёта по reachability, --targets).
 TARGET_URLS = {
     "cian": "https://www.cian.ru/",
-    "torgi": "https://torgi.gov.ru/",
+    "torgi": (
+        "https://torgi.gov.ru/new/api/public/lotcards/search"
+        "?dynSubjRF=78,53&biddType=178FZ,1041PP,229FZ,701PP,ZKPT,KGU"
+        "&catCode=7&lotStatus=PUBLISHED,APPLICATIONS_SUBMISSION"
+        "&ownForm=12,13,14&withFacets=false&page=0"
+        "&sort=firstVersionPublicationDate,desc"
+    ),
 }
 
 # Флаг: проверять ли reachability реальных целей (cian/torgi). Ставится в main.
@@ -90,21 +97,46 @@ def http_check(proxy_url: str, timeout: float = 12.0) -> tuple[bool, Optional[st
 
 
 def target_check(proxy_url: str, url: str, timeout: float = 10.0) -> bool:
-    """Доступна ли целевая URL через прокси (CONNECT/GET, любой 2xx/3xx/4xx от цели = True)."""
+    """Доступна ли целевая URL через прокси и не вернула ли CIAN WAF-страницу."""
+    ok, _ = target_check_result(proxy_url, url, timeout)
+    return ok
+
+
+def target_check_result(proxy_url: str, url: str, timeout: float = 10.0) -> tuple[bool, str]:
+    """Return target status plus a short diagnostic reason."""
     handler = urllib.request.ProxyHandler({"http": proxy_url, "https": proxy_url})
     opener = urllib.request.build_opener(handler)
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         with opener.open(req, timeout=timeout) as resp:
-            return 200 <= resp.status < 500
+            body = resp.read(100_000).decode("utf-8", "replace").lower()
+            if "cian.ru" in url:
+                cian_block_markers = (
+                    "cian_waf_block",
+                    "подозрительный трафик",
+                    "вы не робот",
+                    "подтвердите, что вы не робот",
+                    "cian-captcha",
+                    "smartcaptcha",
+                    "доступ ограничен",
+                    "<title>captcha",
+                )
+                if any(marker in body for marker in cian_block_markers):
+                    return False, "CIAN WAF/captcha page"
+            if "torgi.gov.ru" in url:
+                try:
+                    payload = json.loads(body)
+                except json.JSONDecodeError:
+                    return False, "Torgi non-JSON response"
+                if not isinstance(payload, dict):
+                    return False, "Torgi JSON root is not an object"
+            if 200 <= resp.status < 500:
+                return True, ""
+            return False, f"HTTP {resp.status}"
     except urllib.error.HTTPError as e:
-        # 403 от цели/прокси — CONNECT дошёл; считаем «цель достижима через прокси»
-        # только если статус от самой цели (не tunnel failed). Для простоты: любой
-        # HTTPError со статусом < 500 → цель отвечает (даже 403 от сайта). Tunnel-failed
-        # проявляется как URLError, не HTTPError — попадёт в except ниже.
-        return e.code < 500
-    except Exception:  # noqa: BLE001
-        return False
+        return False, f"HTTP {e.code}"
+    except Exception as exc:  # noqa: BLE001
+        return False, type(exc).__name__
 
 
 def geolocate(ip: str, timeout: float = 8.0) -> str:
@@ -150,8 +182,13 @@ def check_one(px: Dict[str, Any]) -> Dict[str, Any]:
         rec["error"] = "http via proxy failed (liveness)"
     # Опциональная проверка реальных целей проекта (cian/torgi).
     if CHECK_TARGETS and http_ok:
-        rec["targets"] = {name: target_check(px.get("url", ""), url)
-                          for name, url in TARGET_URLS.items()}
+        rec["targets"] = {}
+        rec["target_errors"] = {}
+        for name, url in TARGET_URLS.items():
+            ok, reason = target_check_result(px.get("url", ""), url)
+            rec["targets"][name] = ok
+            if reason:
+                rec["target_errors"][name] = reason
     return rec
 
 
@@ -182,12 +219,26 @@ def render_markdown(records: List[Dict[str, Any]], ts: str) -> str:
         if has_targets:
             tg = r.get("targets", {})
             tcols = "".join(f"{'✅' if tg.get(n) else '❌'} | " for n in TARGET_URLS)
+        target_error = "; ".join(
+            f"{name}: {reason}"
+            for name, reason in (r.get("target_errors") or {}).items()
+            if not r.get("targets", {}).get(name)
+        )
+        error = "; ".join(filter(None, (r.get("error", ""), target_error)))
         lines.append(
             f"| {i} | `{r.get('raw','')}` | {tcp} | {http} | "
             f"{r.get('exit_ip') or '—'} | {r.get('geo') or '—'} | {lat} | "
-            f"{tcols}{r.get('error','')} |"
+            f"{tcols}{error} |"
         )
     return "\n".join(lines)
+
+
+def target_gate_ok(records: List[Dict[str, Any]]) -> bool:
+    """Require at least one usable proxy for every requested target."""
+    return all(
+        any(record.get("targets", {}).get(name) for record in records)
+        for name in TARGET_URLS
+    )
 
 
 def main() -> int:
@@ -198,11 +249,12 @@ def main() -> int:
     ap.add_argument("--no-report", action="store_true")
     ap.add_argument("--targets", action="store_true",
                     help="Также проверить reachability реальных целей (cian.ru, torgi.gov.ru)")
+    ap.add_argument("--proxy-file", help="Проверить конкретный файл, не меняя PROXY_FILE")
     args = ap.parse_args()
     CHECK_TARGETS = args.targets
 
     try:
-        proxies = list_proxies()
+        proxies = ProxyPool(path=args.proxy_file, name="check").list_proxies()
     except Exception as e:  # noqa: BLE001
         print(f"❌ Не удалось загрузить прокси: {e}")
         return 1
@@ -248,9 +300,19 @@ def main() -> int:
     print("-" * (100 + len(tgt_hdr)))
     print(f"Итого: {alive}/{len(records)} живых (liveness)")
     if args.targets:
+        target_counts = {
+            name: sum(1 for r in records if r.get("targets", {}).get(name))
+            for name in TARGET_URLS
+        }
         for name in TARGET_URLS:
-            n = sum(1 for r in records if r.get("targets", {}).get(name))
-            print(f"   {name}: {n}/{len(records)} достижимо")
+            print(f"   {name}: {target_counts[name]}/{len(records)} достижимо")
+        if not target_gate_ok(records):
+            print("❌ Target gate не пройден: минимум одна целевая система недоступна")
+            targets_ok = False
+        else:
+            targets_ok = True
+    else:
+        targets_ok = True
 
     if not args.no_report:
         REPORTS_DIR.mkdir(exist_ok=True)
@@ -258,7 +320,7 @@ def main() -> int:
         p.write_text(render_markdown(records, ts), encoding="utf-8")
         print(f"📄 Отчёт: {p.name}")
 
-    return 0 if alive > 0 else 1
+    return 0 if alive > 0 and targets_ok else 1
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@
 
 import os
 import signal
+import sys
 import time
 import logging
 import shutil
@@ -27,6 +28,7 @@ from fuzzywuzzy import process, fuzz
 from parser.cian_street_registry import CianStreetRegistry, normalize_city_name, normalize_street_name
 from core.models import Lot, Offer
 from core.config import CONFIG
+from parser.chrome_runtime import detect_chrome_major, should_use_headless
 from pathlib import Path 
 import orjson
 
@@ -144,7 +146,12 @@ class CianParserV2:
             self.street_registry = None
         
         if not self._external_driver:
-            self.initialize_driver()
+            # All production paths share ChromeSingleton so proxy, headless
+            # mode, driver version, and restart behavior stay consistent.
+            from parser.chrome_singleton import get_chrome
+
+            self.driver = get_chrome().get_driver()
+            self._external_driver = True
         self.load_static_district_mapping()
 
     def parse_single_offer_with_driver(self, driver, offer_url: str, lot_uuid: str, offer_type: str, lot_area: float) -> Optional[Offer]:
@@ -246,17 +253,7 @@ class CianParserV2:
     @staticmethod
     def _detect_chrome_version():
         """Определить major-версию установленного Google Chrome."""
-        import subprocess as _sp
-        for cmd in ("google-chrome --version", "google-chrome-stable --version",
-                     "chromium-browser --version", "chromium --version"):
-            try:
-                out = _sp.check_output(cmd.split(), stderr=_sp.DEVNULL, timeout=5).decode()
-                for token in out.split():
-                    if "." in token:
-                        return int(token.split(".")[0])
-            except Exception:
-                continue
-        return None
+        return detect_chrome_major()
         
     def initialize_driver(self) -> None:
         log.info("🚀 Инициализация СТАБИЛЬНОГО undetected_chromedriver...")
@@ -315,12 +312,13 @@ class CianParserV2:
                 log.warning(f"Ошибка очистки временных файлов: {e}")
             
             os.environ['CHROME_LOG_FILE'] = '/dev/null'
-            os.environ['DISPLAY'] = ':99'  
+            if sys.platform != 'darwin':
+                os.environ['DISPLAY'] = os.environ.get('DISPLAY', ':99')
             os.environ['XVFB_WHD'] = '1920x1080x24'
             
             # По умолчанию: НЕ headless, используем Xvfb (виртуальный дисплей)
             # Xvfb обходит капчу CIAN, т.к. Chrome не детектируется как headless
-            use_headless = os.environ.get('CIAN_HEADLESS', 'false').lower() != 'false'
+            use_headless = should_use_headless()
             if use_headless:
                 os.environ['CHROME_HEADLESS'] = '1'
                 log.info("🖥️ Запуск в headless режиме")
@@ -383,7 +381,7 @@ class CianParserV2:
                     
                     self.driver = uc.Chrome(
                         options=opts,
-                        **({"headless": True} if use_headless else {}),
+                        **({"headless": "new"} if use_headless else {}),
                         version_main=chrome_major,
                         keep_alive=True,  
                         service_args=[
@@ -402,44 +400,40 @@ class CianParserV2:
                         handles = self.driver.window_handles
                         log.info(f"📱 Найдено {len(handles)} окон")
                         
-                        test_url = "https://httpbin.org/user-agent"
-                        log.info(f"🔧 Тест загрузки: {test_url}")
-                        
-                        self.driver.get(test_url)
-                        time.sleep(5)  
-                        
-                        current_url = self.driver.current_url
-                        page_source = self.driver.page_source
-                        
-                        if current_url and len(page_source) > 100:
-                            log.info(f"✅ Тест успешен: {current_url}")
-                            log.info(f"📄 Размер страницы: {len(page_source)} символов")
-                            
-                            log.info("🔧 Тест CIAN...")
-                            try:
-                                self.driver.get("https://www.cian.ru/")
-                                time.sleep(5)
-                                
-                                cian_source = self.driver.page_source
-                                if len(cian_source) > 1000 and 'cian' in cian_source.lower():
-                                    log.info("✅ CIAN загружен успешно")
-                                    
-                                    self.first_tab = self.driver.current_window_handle
-                                    log.info(f"📱 Главная вкладка: {self.first_tab}")
-                                    
-                                    log.info("✅ Драйвер Chrome успешно инициализирован и протестирован")
-                                    return  
-                                    
-                                else:
-                                    log.warning("⚠️ CIAN загрузился некорректно")
-                                    raise Exception("CIAN test failed")
-                                    
-                            except Exception as cian_error:
-                                log.error(f"❌ Ошибка теста CIAN: {cian_error}")
-                                raise
-                        else:
-                            log.error(f"❌ Тест провален: URL={current_url}, размер={len(page_source)}")
-                            raise Exception("Driver test failed")
+                        route_url = "https://api.ipify.org?format=json"
+                        log.info("🔌 Проверка фактического маршрута: %s", route_url)
+                        self.driver.get(route_url)
+                        time.sleep(2)
+
+                        route_source = self.driver.page_source or ""
+                        ip_match = re.search(r'"ip"\s*:\s*"([0-9a-fA-F:.]+)"', route_source)
+                        if not ip_match:
+                            raise Exception(
+                                f"Не удалось подтвердить сетевой маршрут: {route_source[:160]}"
+                            )
+                        log.info("✅ Exit IP Chrome: %s", ip_match.group(1))
+
+                        log.info("🔧 Тест CIAN...")
+                        try:
+                            self.driver.get("https://www.cian.ru/")
+                            time.sleep(5)
+
+                            cian_source = self.driver.page_source or ""
+                            cian_lower = cian_source.lower()
+                            if not cian_source.strip() or 'cian' not in cian_lower:
+                                raise Exception("CIAN test returned an empty or unrelated page")
+                            if self.has_captcha(cian_source):
+                                raise Exception("CIAN returned captcha/WAF block")
+
+                            log.info("✅ CIAN загружен успешно (HTML=%s)", len(cian_source))
+                            self.first_tab = self.driver.current_window_handle
+                            log.info(f"📱 Главная вкладка: {self.first_tab}")
+                            log.info("✅ Драйвер Chrome успешно инициализирован и протестирован")
+                            return
+
+                        except Exception as cian_error:
+                            log.error(f"❌ Ошибка теста CIAN: {cian_error}")
+                            raise
                             
                     except Exception as test_error:
                         log.error(f"❌ Драйвер не прошел тестирование: {test_error}")
@@ -1586,12 +1580,31 @@ class CianParserV2:
     
     def has_captcha(self, page_source):
         """Проверка на капчу (включая Yandex SmartCaptcha)"""
-        # Быстрая проверка — если в title есть "Captcha", это капча
-        if '<title>Captcha' in page_source or '<title>captcha' in page_source.lower():
+        page_lower = (page_source or "").lower()
+
+        # CIAN may return a WAF page instead of a captcha page.  Treat both as
+        # the same unavailable access state so fallback searches do not turn a
+        # block into a misleading "0 offers" result.
+        access_block_markers = (
+            "cian_waf_block",
+            "подозрительный трафик",
+            "вы не робот",
+            "подтвердите, что вы не робот",
+            "cian-captcha",
+            "доступ ограничен",
+            "доступ заблокирован",
+            "access denied",
+            "access is blocked",
+        )
+        if any(marker in page_lower for marker in access_block_markers):
             return True
-        
+
+        # Быстрая проверка — если в title есть "Captcha", это капча
+        if '<title>captcha' in page_lower:
+            return True
+
         # Проверка SmartCaptcha (Yandex) — один маркер достаточен
-        if 'smartcaptcha.yandexcloud.net' in page_source:
+        if 'smartcaptcha.yandexcloud.net' in page_lower:
             return True
         
         # Старые маркеры — нужно 2+ совпадения
@@ -1603,7 +1616,7 @@ class CianParserV2:
             "Подтвердите, что вы не робот"
         ]
         
-        matches = sum(1 for marker in captcha_markers if marker in page_source)
+        matches = sum(1 for marker in captcha_markers if marker.lower() in page_lower)
         return matches >= 2
     
     def refresh_session(self, force_recreate: bool = False):
@@ -2016,6 +2029,9 @@ class CianParserV2:
                 'a[data-name="CommercialTitle"]',
                 '[data-testid="offer-card"] a',
                 'div[data-name="OfferPreview"] a',
+                'a[href*="/sale/commercial/"]',
+                'a[href*="/rent/commercial/"]',
+                'a[href*="/commercial/"]',
             ]
             
             for selector in selectors:

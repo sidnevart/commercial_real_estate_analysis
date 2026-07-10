@@ -8,6 +8,8 @@ GSHEET_ID = "1muzPL0qEBhLuxwP6FyqNxOMP7c6HywmjSHILbiKN_jA"
 GSHEET_CREDS_PATH = Path(os.getenv("GSHEET_CREDS_PATH", "google-auth/sa_gsheet.json"))
 
 PROXY_FILE = Path(os.getenv("PROXY_FILE", "proxies.txt"))
+CIAN_PROXY_FILE = Path(os.getenv("CIAN_PROXY_FILE", str(PROXY_FILE)))
+TORGI_PROXY_FILE = Path(os.getenv("TORGI_PROXY_FILE", str(PROXY_FILE)))
 
 PAGELOAD_TIMEOUT = int(os.getenv("PAGELOAD_TIMEOUT", 120))
 
@@ -25,6 +27,7 @@ CONFIG = {
 
     "cian": {
         "use_proxies": USE_PROXIES,
+        "proxy_file": str(CIAN_PROXY_FILE),
         "rotate_proxies": USE_PROXIES,
         "stealth_mode": True,
         "max_retries": 5,
@@ -33,5 +36,8 @@ CONFIG = {
         "save_cookies": True,
         "debug_save_html": True,
         "requests_interval": [5, 12]
-    }
+    },
+    "torgi": {
+        "proxy_file": str(TORGI_PROXY_FILE),
+    },
 }

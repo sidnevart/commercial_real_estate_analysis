@@ -39,6 +39,7 @@ gpt_prompt_template: "\nYou are a real estate classification expert. Based on th
   : \"size_range\", \"has_basement\": true/false, \"is_top_floor\": true/false}}\n"
 gpt_tunnel_api_key: null
 live_analog_search: true
+live_fallback_budget_sec: 90
 live_search_cache_hours: 6
 live_search_max_offers: 50
 live_search_max_pages: 5

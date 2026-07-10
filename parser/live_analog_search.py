@@ -55,6 +55,7 @@ LIVE_PAGE1_LINKS_ENOUGH = int(CONFIG.get("live_search_page1_links_enough", 20))
 LIVE_MO_FALLBACK_PAGE1_ONLY = bool(CONFIG.get("live_search_mo_fallback_page1_only", True))
 LIVE_PAGE1_ONLY_SEGMENT_KEYS = {"office", "retail"}
 LIVE_ONLY_MODE = bool(CONFIG.get("analog_search_live_only", True))
+LIVE_FALLBACK_BUDGET_SEC = float(CONFIG.get("live_fallback_budget_sec", 90))
 
 # Sparse-сегменты: склады, производство, земля — редкие, требуют расширенного поиска
 SPARSE_SEGMENT_KEYS = {"warehouse", "industrial", "land"}
@@ -331,7 +332,7 @@ def _live_search_sync(
     Использует ChromeSingleton (один Chrome на приложение) и
     CianParserV2 без собственного driver.
     """
-    from parser.chrome_singleton import get_chrome
+    from parser.chrome_singleton import CianAccessBlockedError, get_chrome
     from parser.cian_parser_v2 import CianParserV2
 
     location_part = (district or city or "search").lower().replace(' ', '_')
@@ -432,6 +433,8 @@ def _live_search_sync(
                     sale_offers.extend(offers)
                 else:
                     rent_offers.extend(offers)
+            except CianAccessBlockedError:
+                raise
             except Exception as e:
                 logger.exception(f"❌ Ошибка поиска {offer_type}: {e}")
 
@@ -461,6 +464,9 @@ def _live_search_sync(
 
         return sale_offers[:max_offers], rent_offers[:max_offers]
 
+    except CianAccessBlockedError:
+        logger.error("❌ Live CIAN недоступен: маршрут заблокирован CIAN WAF/captcha")
+        raise
     except Exception as e:
         logger.error(f"❌ Ошибка live-поиска CIAN: {e}", exc_info=True)
         # При ошибке — пробуем перезапустить Chrome для будущих запросов
@@ -523,7 +529,10 @@ def _search_one_type(
     # Проверяем captcha используя надёжный метод парсера
     if parser.has_captcha(search_page):
         logger.warning(f"⚠️ Captcha/блокировка на {offer_type}. Перезапуск Chrome...")
-        chrome.restart(reason=f"captcha on {offer_type}")
+        # A CIAN WAF/captcha response is tied to the current exit IP.  Rotate
+        # the proxy when one is configured; a plain restart would retry the
+        # same blocked route and waste the whole fallback budget.
+        chrome.restart(reason=f"captcha on {offer_type}", ban_proxy=True)
         driver = chrome.get_driver()
         parser.driver = driver
         time.sleep(random.uniform(5, 10))
@@ -545,6 +554,7 @@ def _search_one_type(
     successful_fallback_name = ""
     if not page1_urls:
         logger.info(f"⚠️ 0 ссылок для {offer_type}, пробуем fallback стратегии...")
+        fallback_deadline = time.monotonic() + LIVE_FALLBACK_BUDGET_SEC
 
         # Build a list of fallback strategies to try
         # Each: (name, district, city, street, skip_area_filter)
@@ -580,6 +590,13 @@ def _search_one_type(
             fallback_strategies.append(("mo_region_no_area", "", "московская_область", "", True))
 
         for strategy_name, fb_district, fb_city, fb_street, skip_area in fallback_strategies:
+            if time.monotonic() >= fallback_deadline:
+                logger.warning(
+                    "⏱️ Лимит fallback-поиска исчерпан для %s (%.0fs)",
+                    offer_type,
+                    LIVE_FALLBACK_BUDGET_SEC,
+                )
+                break
             fallback_url = parser.create_search_url(
                 fb_district, fb_city, offer_type, area, fb_street,
                 page=1, skip_area_filter=skip_area, segment_key=segment_key,
@@ -624,6 +641,12 @@ def _search_one_type(
                 f"'{segment_key}' → {cross_segments}"
             )
             for cross_seg in cross_segments:
+                if time.monotonic() >= fallback_deadline:
+                    logger.warning(
+                        "⏱️ Лимит cross-segment fallback исчерпан для %s",
+                        offer_type,
+                    )
+                    break
                 if cross_seg == segment_key:
                     continue
                 cross_url = parser.create_search_url(
@@ -1037,6 +1060,8 @@ async def search_analogs_live(
     2. Если кэш пуст — запускает live-парсинг через ChromeSingleton
     3. Результаты сохраняются в SQLite + CSV
     """
+    from parser.chrome_singleton import CianAccessBlockedError
+
     if not is_live_search_enabled():
         logger.info("⏭️ Live-поиск отключён (live_analog_search: false)")
         return [], []
@@ -1097,6 +1122,9 @@ async def search_analogs_live(
         if sale or rent:
             return sale, rent
         return [], []
+    except CianAccessBlockedError:
+        logger.error("❌ Live-поиск остановлен: CIAN заблокировал браузерный маршрут")
+        raise
     except Exception as e:
         logger.error(f"❌ Ошибка live-поиска: {e}", exc_info=True)
         return [], []

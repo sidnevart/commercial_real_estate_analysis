@@ -50,6 +50,28 @@ def test_geocode_offer_address_uses_geocoder_service():
     assert coords == (37.61, 55.75)
 
 
+def test_live_search_preserves_cian_access_block_error():
+    from parser import live_analog_search as las
+    from parser.chrome_singleton import CianAccessBlockedError
+
+    with patch(
+        "parser.chrome_singleton.get_chrome",
+        side_effect=CianAccessBlockedError("CIAN WAF"),
+    ):
+        with pytest.raises(CianAccessBlockedError):
+            las._live_search_sync(
+                "Москва, Тверская 12",
+                100.0,
+                "тверской",
+                "москва",
+                "office",
+                (37.6094, 55.7633),
+                10,
+                ("sale", "rent"),
+                "both",
+            )
+
+
 def test_append_offers_to_csv_updates_existing_offer(tmp_path):
     from parser import live_analog_search as las
 

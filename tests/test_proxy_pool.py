@@ -153,3 +153,37 @@ def test_3part_user_no_pass(monkeypatch, tmp_path):
     raw = pp.get_raw()
     assert raw["user"] == "uname" and raw["password"] == ""
     assert raw["host"] == "1.2.3.4" and raw["port"] == 8080
+
+
+def test_cian_and_torgi_pools_keep_bans_isolated(monkeypatch, tmp_path):
+    cian_file = tmp_path / "cian.txt"
+    torgi_file = tmp_path / "torgi.txt"
+    cian_file.write_text("1.1.1.1:8080@cian:pw\n", encoding="utf-8")
+    torgi_file.write_text("2.2.2.2:8080@torgi:pw\n", encoding="utf-8")
+    monkeypatch.setenv("CIAN_PROXY_FILE", str(cian_file))
+    monkeypatch.setenv("TORGI_PROXY_FILE", str(torgi_file))
+
+    cian = pp.get_cian_pool()
+    torgi = pp.get_torgi_pool()
+    cian.reset()
+    torgi.reset()
+
+    cian_proxy = cian.get_raw()
+    assert cian_proxy["key"] == "1.1.1.1:8080"
+    cian.mark_banned(cian_proxy)
+
+    assert cian.get_raw() is None
+    assert torgi.get_raw()["key"] == "2.2.2.2:8080"
+
+
+def test_pool_clears_bans_when_proxy_file_changes(tmp_path):
+    proxy_file = tmp_path / "proxies.txt"
+    proxy_file.write_text("1.1.1.1:8080@user:old\n", encoding="utf-8")
+    pool = pp.ProxyPool(path=proxy_file, name="test")
+
+    first = pool.get_raw()
+    pool.mark_banned(first)
+    assert pool.get_raw() is None
+
+    proxy_file.write_text("1.1.1.1:8080@user:new\n", encoding="utf-8")
+    assert pool.get_raw()["password"] == "new"

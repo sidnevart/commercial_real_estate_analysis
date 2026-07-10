@@ -36,9 +36,13 @@ bash deploy/deploy_local.sh
 ```
 
 `deploy_local.sh` делает всё: rsync кода → `.env` (с prod-флагами `LOCAL_MODE=false`,
-`USE_PROXIES=true`, `CHROME_PROXY_MODE=auto`, `CIAN_HEADLESS=true`) → `proxies.txt`
-(из `$HOME/Downloads/Proxy Servers.txt`) → `google-auth/sa_gsheet.json` →
-`bot_data/*.session` → `pip install` + `sudo systemctl restart cre-bot` → smoke-check.
+`USE_PROXIES=true`, `CHROME_PROXY_MODE=forwarder`, `CIAN_HEADLESS=false`) →
+`proxies.txt` и отдельные `proxies_cian.txt`/`proxies_torgi.txt` →
+`google-auth/sa_gsheet.json` → `bot_data/*.session` → установка Xvfb → `pip install`
+и `sudo systemctl restart cre-xvfb`/`cre-bot` → smoke-check.
+Production Chrome работает в Xvfb на `DISPLAY=:99`, а не в headless. Для отдельных
+маршрутов можно передать `CIAN_PROXIES_FILE` и `TORGI_PROXIES_FILE`; если они не
+заданы, используется общий `PROXIES_FILE`.
 Параметры через env: `SSH_HOST`, `SSH_USER`, `SERVER_PASSWORD`, `DEPLOY_PATH`, `PROXIES_FILE`.
 
 ---

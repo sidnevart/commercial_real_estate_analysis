@@ -252,12 +252,11 @@ if __name__ == "__main__":
     
     if "--test" in sys.argv:
         logger.info("🧪 Запуск в тестовом режиме")
-        run_async(test_run_v2())
-        sys.exit(0)
+        ok = run_async(test_run_v2())
+        sys.exit(0 if ok else 1)
 
     bot_token = CONFIG.get('telegram_bot_token')
     bot_service.initialize(bot_token)  
     
     logger.info("⏰ Запуск общего планировщика...")
     schedule_all()
-

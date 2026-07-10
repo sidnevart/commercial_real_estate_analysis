@@ -8,6 +8,8 @@
 #   SSH_HOST=192.168.10.122 SSH_USER=n8n SSH_PORT=22 SERVER_PASSWORD=n8nn8n
 #   DEPLOY_PATH=/opt/commercial_real_estate
 #   PROXIES_FILE="$HOME/Downloads/Proxy Servers.txt"
+#   CIAN_PROXIES_FILE=/path/to/cian-proxies.txt
+#   TORGI_PROXIES_FILE=/path/to/torgi-proxies.txt
 #   SERVICE_NAME=cre-bot.service
 #
 # Что делает: rsync кода -> scp .env/proxies/sa_gsheet/session -> pip install ->
@@ -23,6 +25,8 @@ SERVER_PASSWORD="${SERVER_PASSWORD:-}"
 DEPLOY_PATH="${DEPLOY_PATH:-/opt/commercial_real_estate}"
 SERVICE_NAME="${SERVICE_NAME:-cre-bot.service}"
 PROXIES_FILE="${PROXIES_FILE:-$HOME/Downloads/Proxy Servers.txt}"
+CIAN_PROXIES_FILE="${CIAN_PROXIES_FILE:-$PROXIES_FILE}"
+TORGI_PROXIES_FILE="${TORGI_PROXIES_FILE:-$PROXIES_FILE}"
 
 # Рабочая директория — корень репо (родитель deploy/)
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -63,9 +67,11 @@ if [ ! -f "$REPO_ROOT/.env" ]; then
   echo "WARN: локальный .env не найден — .env не зальётся; создай его по .env.example"
 else
   cp "$REPO_ROOT/.env" /tmp/cre_env.prod
-  # Принудительно prod-режим + прокси + headless
+  # Принудительно prod-режим + прокси + Xvfb (Chrome не headless)
   for kv in "LOCAL_MODE=false" "PARSER_ENABLED=true" "SCHEDULER_ENABLED=true" \
-            "USE_PROXIES=true" "CHROME_PROXY_MODE=auto" "CIAN_HEADLESS=true"; do
+            "USE_PROXIES=true" "CHROME_PROXY_MODE=forwarder" "CIAN_HEADLESS=false" \
+            "CIAN_PROXY_FILE=$DEPLOY_PATH/proxies_cian.txt" \
+            "TORGI_PROXY_FILE=$DEPLOY_PATH/proxies_torgi.txt"; do
     k="${kv%%=*}"
     if grep -q "^$k=" /tmp/cre_env.prod; then
       sed -i '' "s|^$k=.*|$kv|" /tmp/cre_env.prod 2>/dev/null || sed -i "s|^$k=.*|$kv|" /tmp/cre_env.prod
@@ -84,6 +90,22 @@ if [ -f "$PROXIES_FILE" ]; then
   $SSH_BASE "$SSH_USER@$SSH_HOST" "chmod 600 '$DEPLOY_PATH/proxies.txt'"
 else
   echo "WARN: $PROXIES_FILE не найден — proxies.txt не обновлён"
+fi
+
+echo "==> proxies_cian.txt <- $CIAN_PROXIES_FILE"
+if [ -f "$CIAN_PROXIES_FILE" ]; then
+  $SCP_BASE "$CIAN_PROXIES_FILE" "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/proxies_cian.txt"
+  $SSH_BASE "$SSH_USER@$SSH_HOST" "chmod 600 '$DEPLOY_PATH/proxies_cian.txt'"
+else
+  echo "WARN: $CIAN_PROXIES_FILE не найден — proxies_cian.txt не обновлён"
+fi
+
+echo "==> proxies_torgi.txt <- $TORGI_PROXIES_FILE"
+if [ -f "$TORGI_PROXIES_FILE" ]; then
+  $SCP_BASE "$TORGI_PROXIES_FILE" "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/proxies_torgi.txt"
+  $SSH_BASE "$SSH_USER@$SSH_HOST" "chmod 600 '$DEPLOY_PATH/proxies_torgi.txt'"
+else
+  echo "WARN: $TORGI_PROXIES_FILE не найден — proxies_torgi.txt не обновлён"
 fi
 
 echo "==> google-auth/sa_gsheet.json"
@@ -110,13 +132,21 @@ $SSH_BASE "$SSH_USER@$SSH_HOST" "set -e
   python3 -m venv venv 2>/dev/null || true
   ./venv/bin/python -m pip install --upgrade pip
   ./venv/bin/pip install -r requirements.txt
+  if ! command -v Xvfb >/dev/null 2>&1; then
+    sudo apt-get update -y
+    sudo apt-get install -y xvfb
+  fi
   if [ -f deploy/systemd/cre-bot.service ]; then
     sudo cp deploy/systemd/cre-bot.service /etc/systemd/system/cre-bot.service
+    sudo cp deploy/systemd/cre-xvfb.service /etc/systemd/system/cre-xvfb.service
     sudo systemctl daemon-reload
   fi
+  sudo systemctl enable cre-xvfb.service
   sudo systemctl enable '$SERVICE_NAME' 2>/dev/null || true
+  sudo systemctl restart cre-xvfb.service
   sudo systemctl restart '$SERVICE_NAME'
   sleep 6
+  sudo systemctl is-active --quiet cre-xvfb.service
   sudo systemctl is-active --quiet '$SERVICE_NAME' && echo 'OK: $SERVICE_NAME active' || { echo 'FAIL: $SERVICE_NAME'; sudo journalctl -u '$SERVICE_NAME' -n 40 --no-pager; exit 1; }
 "
 

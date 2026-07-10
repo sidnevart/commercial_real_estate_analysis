@@ -15,7 +15,8 @@ def retry(retries: int = 5, base_delay: float = 0.5, *, exceptions: tuple[type[E
                     except exceptions as e:
                         if attempt == retries:
                             raise
-                        logging.warning("%s failed: %s. Retry %s/%s in %.1fs", func.__name__, e, attempt, retries, delay)
+                        detail = f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
+                        logging.warning("%s failed: %s. Retry %s/%s in %.1fs", func.__name__, detail, attempt, retries, delay)
                         await asyncio.sleep(delay + random.random())
                         delay *= 2
             return async_wrap
@@ -29,7 +30,8 @@ def retry(retries: int = 5, base_delay: float = 0.5, *, exceptions: tuple[type[E
                     except exceptions as e:
                         if attempt == retries:
                             raise
-                        logging.warning("%s failed: %s. Retry %s/%s in %.1fs", func.__name__, e, attempt, retries, delay)
+                        detail = f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
+                        logging.warning("%s failed: %s. Retry %s/%s in %.1fs", func.__name__, detail, attempt, retries, delay)
                         time.sleep(delay + random.random())
                         delay *= 2
             return sync_wrap

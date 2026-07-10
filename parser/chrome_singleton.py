@@ -11,6 +11,7 @@ import logging
 import os
 import random
 import shutil
+import sys
 import threading
 import time
 from typing import Callable, Optional
@@ -19,10 +20,33 @@ import undetected_chromedriver as uc
 
 from parser.config import USE_PROXIES
 from parser import proxy_pool, chrome_proxy
+from parser.chrome_runtime import detect_chrome_major, should_use_headless
 
 logger = logging.getLogger(__name__)
 
 _MAX_RESTART_ATTEMPTS = 3
+_CIAN_BLOCK_MARKERS = (
+    "cian_waf_block",
+    "подозрительный трафик",
+    "вы не робот",
+    "подтвердите, что вы не робот",
+    "cian-captcha",
+    "<title>captcha",
+    "smartcaptcha.yandexcloud.net",
+    "доступ ограничен",
+    "доступ заблокирован",
+    "access denied",
+    "access is blocked",
+)
+
+
+def _cian_block_marker(page_source: str) -> str | None:
+    lowered = (page_source or "").lower()
+    return next((marker for marker in _CIAN_BLOCK_MARKERS if marker in lowered), None)
+
+
+class CianAccessBlockedError(RuntimeError):
+    """CIAN returned a captcha/WAF page instead of a usable browser route."""
 
 
 class ChromeSingleton:
@@ -45,9 +69,11 @@ class ChromeSingleton:
         self._driver: Optional[uc.Chrome] = None
         self._driver_lock = threading.Lock()
         self._profile_dir: Optional[str] = None
+        self._persistent_profile = False
         self._restart_count = 0
         self._proxy_cleanup: Optional[Callable[[], None]] = None
         self._current_proxy: Optional[dict] = None
+        self._proxy_pool = proxy_pool.get_cian_pool()
         logger.info("🏗️ ChromeSingleton создан (driver будет создан при первом запросе)")
 
     # ── helpers ──────────────────────────────────────────────────────────
@@ -55,39 +81,7 @@ class ChromeSingleton:
     @staticmethod
     def _detect_chrome_version() -> Optional[int]:
         """Определить major-версию установленного Google Chrome."""
-        import subprocess as _sp
-
-        # Сначала проверяем env-переменную для явного задания версии
-        env_ver = os.environ.get("CHROME_VERSION_MAIN")
-        if env_ver:
-            try:
-                return int(env_ver)
-            except ValueError:
-                pass
-
-        commands = [
-            "google-chrome --version",
-            "google-chrome-stable --version",
-            "chromium-browser --version",
-            "chromium --version",
-        ]
-        # macOS: Google Chrome в стандартном месте
-        mac_chrome = (
-            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-        )
-        commands.append(f'"{mac_chrome}" --version')
-
-        for cmd in commands:
-            try:
-                out = _sp.check_output(
-                    cmd, shell=True, stderr=_sp.DEVNULL, timeout=5
-                ).decode()
-                for token in out.split():
-                    if "." in token:
-                        return int(token.split(".")[0])
-            except Exception:
-                continue
-        return None
+        return detect_chrome_major()
 
     # ── public API ──────────────────────────────────────────────────────
 
@@ -110,7 +104,7 @@ class ChromeSingleton:
             logger.warning(f"🔄 Перезапуск Chrome: {reason}")
             if ban_proxy and self._current_proxy:
                 try:
-                    proxy_pool.mark_banned(self._current_proxy)
+                    self._proxy_pool.mark_banned(self._current_proxy)
                 except Exception:
                     pass
             self._kill_driver()
@@ -144,7 +138,7 @@ class ChromeSingleton:
         # Вернуть прокси в пул (drop) — чтобы ротация была осмысленной
         if self._current_proxy:
             try:
-                proxy_pool.drop(self._current_proxy)
+                self._proxy_pool.drop(self._current_proxy)
             except Exception:
                 pass
             self._current_proxy = None
@@ -154,15 +148,17 @@ class ChromeSingleton:
             except Exception:
                 pass
             self._driver = None
-        if self._profile_dir and os.path.isdir(self._profile_dir):
+        profile_dir = self._profile_dir
+        if profile_dir and not self._persistent_profile and os.path.isdir(profile_dir):
             try:
-                shutil.rmtree(self._profile_dir, ignore_errors=True)
+                shutil.rmtree(profile_dir, ignore_errors=True)
             except Exception:
                 pass
-            self._profile_dir = None
-        self._cleanup_zombie_chrome()
+        self._profile_dir = None
+        self._persistent_profile = False
+        self._cleanup_zombie_chrome(profile_dir)
 
-    def _cleanup_zombie_chrome(self) -> None:
+    def _cleanup_zombie_chrome(self, profile_dir: Optional[str] = None) -> None:
         """Убить зависшие chrome-процессы."""
         try:
             import psutil
@@ -173,7 +169,9 @@ class ChromeSingleton:
                     name = (proc.info["name"] or "").lower()
                     if "chrome" in name:
                         cmdline = " ".join(proc.info["cmdline"] or [])
-                        if "chrome_profile_singleton" in cmdline:
+                        if "chrome_profile_singleton" in cmdline or (
+                            profile_dir and profile_dir in cmdline
+                        ):
                             proc.kill()
                             killed += 1
                 except (psutil.NoSuchProcess, psutil.AccessDenied):
@@ -212,23 +210,35 @@ class ChromeSingleton:
         self._kill_driver()
         self._cleanup_temp_files()
 
-        self._profile_dir = (
-            f"/tmp/chrome_profile_singleton_{int(time.time())}_{random.randint(10000, 99999)}"
-        )
+        configured_profile = os.environ.get("CIAN_CHROME_PROFILE_DIR", "").strip()
+        if configured_profile:
+            self._profile_dir = os.path.abspath(os.path.expanduser(configured_profile))
+            os.makedirs(self._profile_dir, mode=0o700, exist_ok=True)
+            self._persistent_profile = True
+        else:
+            self._profile_dir = (
+                f"/tmp/chrome_profile_singleton_{int(time.time())}_{random.randint(10000, 99999)}"
+            )
+            self._persistent_profile = False
 
-        use_headless = os.environ.get("CIAN_HEADLESS", "false").lower() != "false"
+        requested_headless = os.environ.get("CIAN_HEADLESS", "false").lower() != "false"
+        use_headless = should_use_headless()
         # По умолчанию: НЕ headless, используем Xvfb (виртуальный дисплей)
         # Xvfb запускается через systemd или вручную: Xvfb :99 -ac -screen 0 1920x1080x24
         # Chrome в Xvfb не детектируется как headless — обходит капчу CIAN
 
         # ── env-переменные для виртуального дисплея ──
         os.environ["CHROME_LOG_FILE"] = "/dev/null"
-        os.environ["DISPLAY"] = ":99"  # Xvfb виртуальный дисплей
+        if not use_headless and sys.platform != "darwin":
+            os.environ["DISPLAY"] = os.environ.get("DISPLAY", ":99")
         os.environ["XVFB_WHD"] = "1920x1080x24"
         # НЕ ставим CHROME_HEADLESS=1 — используем Xvfb
+        if not requested_headless and use_headless:
+            logger.warning("⚠️ Xvfb/display не найден — переключаем Chrome на headless=new")
 
         chrome_major = self._detect_chrome_version()
         logger.info(f"🔍 Версия Chrome: {chrome_major or 'auto'}")
+        last_error: Optional[Exception] = None
 
         for attempt in range(1, _MAX_RESTART_ATTEMPTS + 1):
             try:
@@ -282,14 +292,12 @@ class ChromeSingleton:
 
                 # ── Прокси: применяем до создания драйвера (MV3 extension / pproxy forwarder) ──
                 if USE_PROXIES:
-                    try:
-                        p = proxy_pool.get_raw()
-                        if p:
-                            opts, cleanup = chrome_proxy.apply_proxy_to_options(opts, p)
-                            self._proxy_cleanup = cleanup
-                            self._current_proxy = p
-                    except Exception as e:
-                        logger.warning(f"⚠️ Не удалось применить прокси к Chrome: {e}")
+                    p = self._proxy_pool.get_raw()
+                    if not p:
+                        raise RuntimeError("USE_PROXIES включён, но рабочий пул прокси пуст")
+                    opts, cleanup = chrome_proxy.apply_proxy_to_options(opts, p)
+                    self._proxy_cleanup = cleanup
+                    self._current_proxy = p
 
                 # ── Performance logging для CDP Network events (нужен для map API) ──
                 # Reactor в UC читает события через driver.get_log("performance")
@@ -323,37 +331,45 @@ class ChromeSingleton:
 
                 logger.info("✅ Драйвер создан, начинаем тестирование...")
 
-                # ── Warm-up тест (1:1 из старого проекта) ──
+                # ── Warm-up: проверяем браузер, маршрут и CIAN отдельно ──
                 handles = driver.window_handles
                 logger.info(f"📱 Найдено {len(handles)} окон")
 
-                test_url = "https://httpbin.org/user-agent"
-                logger.info(f"🔧 Тест загрузки: {test_url}")
-                driver.get(test_url)
-                time.sleep(5)
-
+                ip_url = "https://api.ipify.org?format=json"
+                logger.info("🔌 Проверка фактического маршрута: %s", ip_url)
+                driver.get(ip_url)
+                time.sleep(2)
                 current_url = driver.current_url
-                page_source = driver.page_source
-                if not current_url or len(page_source) < 100:
+                ip_source = driver.page_source or ""
+                import re
+                ip_match = re.search(r'"ip"\s*:\s*"([0-9a-fA-F:.]+)"', ip_source)
+                if not ip_match:
                     raise RuntimeError(
-                        f"Тест провален: URL={current_url}, размер={len(page_source)}"
+                        f"Не удалось подтвердить сетевой маршрут Chrome: URL={current_url}, {ip_source[:160]}"
                     )
-                logger.info(f"✅ Тест успешен: {current_url}")
-                logger.info(f"📄 Размер страницы: {len(page_source)} символов")
+                logger.info("✅ Exit IP Chrome: %s", ip_match.group(1))
 
                 # Warm-up на cian.ru (как в старом проекте)
                 logger.info("🔧 Тест CIAN...")
                 driver.get("https://www.cian.ru/")
                 time.sleep(5)
 
-                cian_source = driver.page_source
-                if len(cian_source) > 1000 and "cian" in cian_source.lower():
-                    logger.info("✅ CIAN загружен успешно")
-                else:
-                    logger.warning(
-                        f"⚠️ CIAN загрузился некорректно (размер={len(cian_source)})"
+                cian_source = driver.page_source or ""
+                cian_lower = cian_source.lower()
+                if not cian_source.strip() or "cian" not in cian_lower:
+                    raise RuntimeError(
+                        f"CIAN загрузился некорректно (размер={len(cian_source)})"
                     )
-                    # Не fatal — продолжаем
+                block_marker = _cian_block_marker(cian_source)
+                if block_marker:
+                    raise CianAccessBlockedError(
+                        f"CIAN заблокировал браузерный маршрут (маркер={block_marker})"
+                    )
+                if any(marker in cian_lower for marker in (
+                    "proxy authentication required", "err_proxy", "407 proxy"
+                )):
+                    raise RuntimeError("CIAN вернул ошибку прокси")
+                logger.info("✅ CIAN загружен успешно (HTML=%s)", len(cian_source))
 
                 self._first_tab = driver.current_window_handle
                 logger.info(f"📱 Главная вкладка: {self._first_tab}")
@@ -366,9 +382,15 @@ class ChromeSingleton:
                 return
 
             except Exception as e:
+                last_error = e
                 logger.error(
                     f"❌ Попытка {attempt}/{_MAX_RESTART_ATTEMPTS} не удалась: {e}"
                 )
+                if self._current_proxy:
+                    try:
+                        self._proxy_pool.mark_banned(self._current_proxy)
+                    except Exception:
+                        pass
                 # Пытаемся завершить сломанный driver
                 try:
                     driver.quit()  # noqa
@@ -379,9 +401,14 @@ class ChromeSingleton:
                     logger.info("🔄 Повторная попытка через 10 секунд...")
                     time.sleep(10)
 
+        if isinstance(last_error, CianAccessBlockedError):
+            raise CianAccessBlockedError(
+                "CIAN заблокировал все проверенные браузерные маршруты; "
+                "нужен разрешённый exit IP/сессия или ручное прохождение captcha"
+            ) from last_error
         raise RuntimeError(
             f"Не удалось создать Chrome за {_MAX_RESTART_ATTEMPTS} попыток"
-        )
+        ) from last_error
 
 
 # ── Глобальный экземпляр ──────────────────────────────────────────────────

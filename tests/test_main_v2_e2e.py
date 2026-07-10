@@ -61,7 +61,7 @@ class DummyCianParser:
 async def _run_main_v2_once(monkeypatch: pytest.MonkeyPatch):
     """Запускает main_v2 в сильно замоканном окружении."""
 
-    async def fake_fetch_lots(max_pages: int = 1) -> List[Lot]:
+    async def fake_fetch_lots(max_pages: int = 1, strict: bool = False) -> List[Lot]:
         now = datetime.now()
         lot = Lot(
             id="lot-1",
@@ -111,7 +111,7 @@ async def _run_main_v2_once(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(main_v2, "push_lots", lambda lots, sheet_name: None)
     monkeypatch.setattr(main_v2, "push_offers", lambda sheet_name, offers: None)
     monkeypatch.setattr(main_v2, "push_district_stats", lambda stats: None)
-    monkeypatch.setattr(main_v2, "apply_all_formatting", lambda: None)
+    monkeypatch.setattr(main_v2, "apply_all_formatting", lambda: True)
 
     async def fake_classify_property(lot: Lot) -> PropertyClassification:
         return PropertyClassification(category="test", size_category="100-200")
@@ -128,5 +128,4 @@ async def _run_main_v2_once(monkeypatch: pytest.MonkeyPatch):
 def test_main_v2_e2e_smoke(monkeypatch: pytest.MonkeyPatch):
     """E2E-smoke: прогоняет main_v2 с замоканными внешними зависимостями."""
     asyncio.run(_run_main_v2_once(monkeypatch))
-
 

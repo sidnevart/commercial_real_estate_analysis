@@ -1,6 +1,7 @@
 [Unit]
 Description=Commercial Real Estate Telegram Bot (bot + CIAN scheduler)
-After=network.target
+Requires=cre-xvfb.service
+After=network.target cre-xvfb.service
 
 [Service]
 Type=simple
@@ -9,11 +10,19 @@ User=n8n
 WorkingDirectory=/opt/commercial_real_estate
 Environment=PATH=/opt/commercial_real_estate/venv/bin:/usr/local/bin:/usr/bin:/bin
 Environment=PYTHONUNBUFFERED=1
-# Прокси + headless для ChromeSingleton (дублируют .env, systemd имеет приоритет над load_dotenv)
+# Chrome в Xvfb: обычный режим браузера без физического монитора.
+Environment=DISPLAY=:99
+Environment=XDG_RUNTIME_DIR=/run/cre-bot
+Environment=CIAN_CHROME_PROFILE_DIR=/var/lib/cre-bot/cian-profile
 Environment=USE_PROXIES=true
-Environment=CHROME_PROXY_MODE=auto
-Environment=CIAN_HEADLESS=true
+Environment=CHROME_PROXY_MODE=forwarder
+Environment=CIAN_HEADLESS=false
 ExecStart=/opt/commercial_real_estate/venv/bin/python run_bot.py
+RuntimeDirectory=cre-bot
+RuntimeDirectoryMode=0700
+StateDirectory=cre-bot
+StateDirectoryMode=0700
+ExecStartPre=/opt/commercial_real_estate/venv/bin/python /opt/commercial_real_estate/scripts/check_runtime.py
 Restart=always
 RestartSec=10
 

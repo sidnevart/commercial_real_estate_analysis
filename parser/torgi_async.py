@@ -6,17 +6,23 @@ import random
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List
+from urllib.parse import urlsplit
 
 import aiohttp
 from aiohttp.client_exceptions import ClientHttpProxyError, ContentTypeError
 
 from dateutil.parser import isoparse
-from parser.proxy_pool import get as proxy_get, drop as proxy_drop
+from parser.proxy_pool import get_torgi_pool
 from parser.config import PAGELOAD_TIMEOUT, USE_PROXIES
 from parser.retry import retry
 from core.models import Lot
 
 logger = logging.getLogger(__name__)
+_torgi_proxy_pool = get_torgi_pool()
+
+
+class TorgiFetchError(RuntimeError):
+    """Raised when no Torgi search page could be fetched."""
 
 BASE = (
     "https://torgi.gov.ru/new/api/public/lotcards/search"
@@ -31,6 +37,19 @@ UAS = [
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125 Safari/537.36",
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17 Safari/605.1.15",
 ]
+
+
+def _proxy_label(proxy: str | None) -> str:
+    """Return a credential-free proxy label for logs."""
+    if not proxy:
+        return "direct"
+    try:
+        parsed = urlsplit(proxy)
+        if parsed.hostname and parsed.port:
+            return f"{parsed.hostname}:{parsed.port}"
+    except ValueError:
+        pass
+    return "proxy"
 
 async def _attempt(session: aiohttp.ClientSession, url: str, proxy: str | None) -> Dict[str, Any]:
     """Попытка запроса с обработкой ошибок"""
@@ -50,14 +69,9 @@ async def _attempt(session: aiohttp.ClientSession, url: str, proxy: str | None) 
     except aiohttp.ClientConnectorError as e:
         raise ValueError(f"Connection error: {e}") from e
 
-# Глобальный флаг - все прокси мёртвые, сразу идём напрямую
-_all_proxies_dead = False
-
 @retry()
 async def _fetch_json(url: str) -> Dict[str, Any]:
     """Получение JSON: сначала пробуем прокси (если живые), затем прямое соединение"""
-    global _all_proxies_dead
-    
     headers = {
         "User-Agent": random.choice(UAS),
         "Accept": "application/json",
@@ -66,10 +80,6 @@ async def _fetch_json(url: str) -> Dict[str, Any]:
     timeout = aiohttp.ClientTimeout(total=5)
     
     async with aiohttp.ClientSession(headers=headers, timeout=timeout) as session:
-        # Если все прокси уже помечены как мёртвые - сразу идём напрямую
-        if _all_proxies_dead:
-            return await _attempt(session, url, None)
-
         # Глобальный переключатель прокси выключен (USE_PROXIES=0) — напрямую
         if not USE_PROXIES:
             return await _attempt(session, url, None)
@@ -78,26 +88,25 @@ async def _fetch_json(url: str) -> Dict[str, Any]:
         tried: set[str] = set()
         dead_count = 0
         for _ in range(3):
-            proxy = proxy_get()
+            proxy = _torgi_proxy_pool.get()
             if not proxy or proxy in tried:
                 break
             tried.add(proxy)
             try:
                 return await _attempt(session, url, proxy)
             except ClientHttpProxyError:
-                logger.warning("Прокси %s заблокирован → удаляем", proxy)
-                proxy_drop(proxy)
+                logger.warning("Прокси %s заблокирован → удаляем", _proxy_label(proxy))
+                _torgi_proxy_pool.mark_banned(proxy)
                 dead_count += 1
             except Exception as e:
-                logger.warning("Прокси %s ошибка: %s → удаляем", proxy, e)
-                proxy_drop(proxy)
+                logger.warning("Прокси %s ошибка %s: %s → удаляем", _proxy_label(proxy), type(e).__name__, e)
+                _torgi_proxy_pool.mark_banned(proxy)
                 dead_count += 1
         
-        # Если 3 прокси подряд мёртвые - помечаем все как мёртвые
+        # После неудачи сохраняем direct fallback для текущего запроса. Следующий
+        # запрос снова проверит файл: оператор может заменить trial-пул без рестарта.
         if dead_count >= 3:
-            if not _all_proxies_dead:
-                logger.info("⚡ Все прокси мёртвые, переключаемся на прямое соединение")
-                _all_proxies_dead = True
+            logger.info("⚡ Прокси Torgi недоступны, текущий запрос идёт напрямую")
 
         # Прямое соединение
         return await _attempt(session, url, None)
@@ -227,13 +236,15 @@ def _to_lot(d: dict[str, Any]) -> Lot:
     else:
         logger.info(f"Пропуск лота с площадью {area}м² (меньше 60м²)")
 
-async def fetch_lots(max_pages: int = 10) -> List[Lot]:
+async def fetch_lots(max_pages: int = 10, strict: bool = False) -> List[Lot]:
     logger.info(f"Запуск получения лотов (максимум {max_pages} страниц)")
     
     lots: List[Lot] = []
     current_page = 0
     has_more_pages = True
     total_pages = 0
+    successful_pages = 0
+    page_errors: List[str] = []
     
     while has_more_pages and current_page < max_pages:
         url = BASE.format(current_page)
@@ -241,6 +252,7 @@ async def fetch_lots(max_pages: int = 10) -> List[Lot]:
         
         try:
             page_json = await _fetch_json(url)
+            successful_pages += 1
             
             if page_json.get("empty", True):
                 logger.info(f"Страница {current_page+1} пуста, завершаем загрузку")
@@ -312,10 +324,22 @@ async def fetch_lots(max_pages: int = 10) -> List[Lot]:
                 await asyncio.sleep(pause_time)
         
         except Exception as e:
-            logger.error(f"Ошибка при загрузке страницы {current_page+1}: {e}")
+            error_text = f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
+            page_errors.append(f"page={current_page + 1} {error_text}")
+            logger.error(f"Ошибка при загрузке страницы {current_page+1}: {error_text}")
+            if strict and successful_pages == 0:
+                raise TorgiFetchError(
+                    "Torgi search endpoint unavailable; no pages fetched: "
+                    + "; ".join(page_errors[:3])
+                ) from e
             await asyncio.sleep(5)
-            
+
             current_page += 1
     
     logger.info(f"Всего загружено {len(lots)} лотов со {current_page} страниц (из {total_pages} доступных)")
+    if strict and page_errors and successful_pages == 0:
+        raise TorgiFetchError(
+            "Torgi search endpoint unavailable; no pages fetched: "
+            + "; ".join(page_errors[:3])
+        )
     return lots

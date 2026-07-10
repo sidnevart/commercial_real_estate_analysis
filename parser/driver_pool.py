@@ -5,6 +5,8 @@ import logging
 import time
 import random
 import os
+import re
+import sys
 from typing import List, Optional
 from threading import Lock, RLock
 import undetected_chromedriver as uc
@@ -14,6 +16,7 @@ from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.common.by import By
 import shutil
 from selenium.common.exceptions import TimeoutException
+from parser.chrome_runtime import detect_chrome_major, should_use_headless
 
 logger = logging.getLogger(__name__)
 
@@ -143,23 +146,29 @@ class DriverPool:
             opts.add_argument('--no-first-run')  
             opts.add_argument('--no-default-browser-check')  
             
-            opts.add_argument('--headless')
+            use_headless = should_use_headless()
             
             opts.page_load_strategy = 'normal'
             
             logger.info(f"🔧 Создание драйвера #{driver_id}...")
             
-            driver = uc.Chrome(
-                options=opts,
-                version_main=None,
-                service_args=[
-                    '--verbose', 
+            driver_kwargs = {
+                "options": opts,
+                "version_main": detect_chrome_major(),
+                "service_args": [
+                    '--verbose',
                     f'--log-path=/tmp/chromedriver_{driver_id}.log',
-                    '--whitelisted-ips='  
+                    '--whitelisted-ips='
                 ],
-                keep_alive=True,  
-                service_log_path=f'/tmp/chromedriver_service_{driver_id}.log'  
-            )
+                "keep_alive": True,
+                "service_log_path": f'/tmp/chromedriver_service_{driver_id}.log',
+            }
+            if use_headless:
+                driver_kwargs["headless"] = "new"
+            elif sys.platform != "darwin":
+                os.environ.setdefault("DISPLAY", ":99")
+
+            driver = uc.Chrome(**driver_kwargs)
             
             driver.set_page_load_timeout(90)
             driver.implicitly_wait(15)
@@ -170,14 +179,14 @@ class DriverPool:
                 handles = driver.window_handles
                 logger.info(f"✅ Драйвер #{driver_id}: найдено {len(handles)} окон")
                 
-                driver.get("https://httpbin.org/user-agent")
-                time.sleep(2)  
-                
-                current_url = driver.current_url
-                if current_url and 'httpbin' in current_url:
-                    logger.info(f"✅ Драйвер #{driver_id}: тестовая страница загружена")
+                driver.get("https://api.ipify.org?format=json")
+                time.sleep(2)
+
+                route_source = driver.page_source or ""
+                if re.search(r'"ip"\s*:\s*"([0-9a-fA-F:.]+)"', route_source):
+                    logger.info(f"✅ Драйвер #{driver_id}: маршрут подтверждён")
                 else:
-                    logger.warning(f"⚠️ Драйвер #{driver_id}: тестовая страница загружена частично")
+                    raise RuntimeError("route healthcheck did not return an IP")
                 
                 logger.info(f"✅ Драйвер #{driver_id} создан и готов к работе")
                     
@@ -330,4 +339,4 @@ class DriverPool:
             logger.info(f"💊 Здоровье пула: {working_drivers}/{len(self.drivers)} ({health_rate:.1%})")
             
             return health_rate > 0.3  
-driver_pool = DriverPool(pool_size=2) 
+driver_pool = DriverPool(pool_size=2)

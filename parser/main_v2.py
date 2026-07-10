@@ -581,8 +581,10 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
         logger.info("🚀 ЗАПУСК ИСПРАВЛЕННОГО MAIN_V2")
         logger.info("=" * 80)
 
-        logger.info("🚀 Инициализация пула драйверов...")
-        driver_pool.initialize_pool()
+        # CianParserV2 obtains the shared ChromeSingleton lazily.  Initializing
+        # the historical pool here created two extra browsers before the real
+        # parser and made the daily path diverge from /market and /evaluate.
+        logger.info("🚀 Общий Chrome будет инициализирован при первом лоте...")
         
         bot_service.initialize()
         
@@ -612,16 +614,20 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
                 
                 logger.info(f"🔄 Восстановлено из чекпоинта: {len(lots)} лотов, начинаем с {start_idx}")
             else:
-                lots = await fetch_lots(max_pages)
+                lots = await fetch_lots(max_pages, strict=True)
                 processed_indices = set()
                 start_idx = 0
         else:
             logger.info("📥 Загружаем лоты с торгов...")
-            lots = await fetch_lots(max_pages)
+            lots = await fetch_lots(max_pages, strict=True)
             processed_indices = set()
             start_idx = 0
         
         logger.info(f"✅ Получено {len(lots)} лотов для обработки")
+        if not lots:
+            raise RuntimeError(
+                "Источник Torgi вернул 0 подходящих лотов; Chrome и Google Sheets запись не запускались"
+            )
         
         new_lots = []
         if production_mode:
@@ -828,7 +834,9 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
                 push_district_stats(district_offer_count_dict)
         
         logger.info("🎨 Применение форматирования к таблицам...")
-        apply_all_formatting()
+        formatting_result = apply_all_formatting()
+        if formatting_result is False:
+            raise RuntimeError("Не удалось применить форматирование Google Sheets")
         
         # Telegram сводка
     
@@ -872,6 +880,8 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
             if 'cian_parser' in locals():
                 cian_parser.__del__()
             driver_pool.close_all()
+            from parser.chrome_singleton import get_chrome
+            get_chrome().quit()
         except:
             pass
 

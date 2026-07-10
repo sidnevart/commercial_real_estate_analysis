@@ -120,7 +120,7 @@ jobs:
         run: |
           printf "%s" "$PROXIES_FILE" > proxies.txt
           scp -i ~/.ssh/deploy_key -P "$SSH_PORT" proxies.txt "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/proxies.txt"
-          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "chmod 600 '$DEPLOY_PATH/proxies.txt'"
+          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "cp '$DEPLOY_PATH/proxies.txt' '$DEPLOY_PATH/proxies_cian.txt'; cp '$DEPLOY_PATH/proxies.txt' '$DEPLOY_PATH/proxies_torgi.txt'; chmod 600 '$DEPLOY_PATH/proxies.txt' '$DEPLOY_PATH/proxies_cian.txt' '$DEPLOY_PATH/proxies_torgi.txt'"
           rm -f proxies.txt
 
       - name: Upload production environment
@@ -175,16 +175,26 @@ jobs:
                echo 'USE_PROXIES=true' >> '$DEPLOY_PATH/.env'
              fi
              if grep -q '^CHROME_PROXY_MODE=' '$DEPLOY_PATH/.env'; then
-               sed -i 's/^CHROME_PROXY_MODE=.*/CHROME_PROXY_MODE=auto/' '$DEPLOY_PATH/.env'
+               sed -i 's/^CHROME_PROXY_MODE=.*/CHROME_PROXY_MODE=forwarder/' '$DEPLOY_PATH/.env'
              else
-               echo 'CHROME_PROXY_MODE=auto' >> '$DEPLOY_PATH/.env'
+               echo 'CHROME_PROXY_MODE=forwarder' >> '$DEPLOY_PATH/.env'
              fi
              if grep -q '^CIAN_HEADLESS=' '$DEPLOY_PATH/.env'; then
-               sed -i 's/^CIAN_HEADLESS=.*/CIAN_HEADLESS=true/' '$DEPLOY_PATH/.env'
+               sed -i 's/^CIAN_HEADLESS=.*/CIAN_HEADLESS=false/' '$DEPLOY_PATH/.env'
              else
-               echo 'CIAN_HEADLESS=true' >> '$DEPLOY_PATH/.env'
+               echo 'CIAN_HEADLESS=false' >> '$DEPLOY_PATH/.env'
              fi
-             echo 'proxy/headless flags set'"
+             if grep -q '^CIAN_PROXY_FILE=' '$DEPLOY_PATH/.env'; then
+               sed -i 's|^CIAN_PROXY_FILE=.*|CIAN_PROXY_FILE=$DEPLOY_PATH/proxies_cian.txt|' '$DEPLOY_PATH/.env'
+             else
+               echo 'CIAN_PROXY_FILE=$DEPLOY_PATH/proxies_cian.txt' >> '$DEPLOY_PATH/.env'
+             fi
+             if grep -q '^TORGI_PROXY_FILE=' '$DEPLOY_PATH/.env'; then
+               sed -i 's|^TORGI_PROXY_FILE=.*|TORGI_PROXY_FILE=$DEPLOY_PATH/proxies_torgi.txt|' '$DEPLOY_PATH/.env'
+             else
+               echo 'TORGI_PROXY_FILE=$DEPLOY_PATH/proxies_torgi.txt' >> '$DEPLOY_PATH/.env'
+             fi
+             echo 'proxy/Xvfb flags set'"
 
       - name: Install dependencies and restart service
         run: |
@@ -197,7 +207,15 @@ jobs:
              python3 -m venv venv
              ./venv/bin/python -m pip install --upgrade pip
              ./venv/bin/pip install -r requirements.txt
+             if ! command -v Xvfb >/dev/null 2>&1; then
+               sudo apt-get update -y
+               sudo apt-get install -y xvfb
+             fi
+             sudo cp deploy/systemd/cre-xvfb.service /etc/systemd/system/cre-xvfb.service
+             sudo cp deploy/systemd/cre-bot.service /etc/systemd/system/cre-bot.service
              sudo systemctl daemon-reload
+             sudo systemctl enable cre-xvfb.service
+             sudo systemctl restart cre-xvfb.service
              date --iso-8601=seconds > /tmp/cre_deploy_restart_at
              sudo systemctl restart '$SERVICE_NAME'"
 
@@ -206,6 +224,7 @@ jobs:
           ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" \
             "set -e
              sleep 8
+             sudo systemctl is-active --quiet cre-xvfb.service
              sudo systemctl is-active --quiet '$SERVICE_NAME'
              SINCE=\$(cat /tmp/cre_deploy_restart_at)
              sudo journalctl -u '$SERVICE_NAME' --since \"\$SINCE\" --no-pager | tail -n 120
