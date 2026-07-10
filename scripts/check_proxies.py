@@ -34,6 +34,7 @@ import argparse
 import json
 import os
 import socket
+import ssl
 import sys
 import time
 import urllib.parse
@@ -105,7 +106,11 @@ def target_check(proxy_url: str, url: str, timeout: float = 10.0) -> bool:
 def target_check_result(proxy_url: str, url: str, timeout: float = 10.0) -> tuple[bool, str]:
     """Return target status plus a short diagnostic reason."""
     handler = urllib.request.ProxyHandler({"http": proxy_url, "https": proxy_url})
-    opener = urllib.request.build_opener(handler)
+    # Runtime Torgi transport uses aiohttp ssl=False and Chrome ignores proxy
+    # certificate errors. Mirror that behavior so the gate does not reject a
+    # route only because an authenticated proxy terminates TLS.
+    https_handler = urllib.request.HTTPSHandler(context=ssl._create_unverified_context())
+    opener = urllib.request.build_opener(handler, https_handler)
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         with opener.open(req, timeout=timeout) as resp:

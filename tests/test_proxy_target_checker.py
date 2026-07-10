@@ -33,7 +33,7 @@ def test_cian_waf_page_is_not_a_reachable_target(monkeypatch):
     monkeypatch.setattr(
         check_proxies.urllib.request,
         "build_opener",
-        lambda _handler: _Opener("<html>cian_waf_block smartcaptcha</html>"),
+        lambda *_handlers: _Opener("<html>cian_waf_block smartcaptcha</html>"),
     )
 
     ok, reason = check_proxies.target_check_result(
@@ -49,7 +49,7 @@ def test_torgi_target_requires_json_response(monkeypatch):
     monkeypatch.setattr(
         check_proxies.urllib.request,
         "build_opener",
-        lambda _handler: _Opener(json.dumps({"content": [], "last": True})),
+        lambda *_handlers: _Opener(json.dumps({"content": [], "last": True})),
     )
 
     ok, reason = check_proxies.target_check_result(

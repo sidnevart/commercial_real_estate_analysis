@@ -1,3 +1,6 @@
+import pytest
+
+
 def test_detect_chrome_major_uses_explicit_override(monkeypatch):
     from parser.chrome_runtime import detect_chrome_major
 
@@ -42,3 +45,16 @@ def test_should_use_headless_preserves_native_macos_windowed_mode(monkeypatch):
     monkeypatch.setenv("CIAN_HEADLESS", "false")
 
     assert chrome_runtime.should_use_headless() is False
+
+
+def test_cian_block_remains_typed_when_pool_is_exhausted_afterwards():
+    from parser.chrome_singleton import (
+        CianAccessBlockedError,
+        _raise_driver_creation_error,
+    )
+
+    with pytest.raises(CianAccessBlockedError, match="заблокировал все"):
+        _raise_driver_creation_error(
+            RuntimeError("рабочий пул прокси пуст"),
+            CianAccessBlockedError("cian-captcha"),
+        )

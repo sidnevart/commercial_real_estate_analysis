@@ -632,6 +632,7 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
         new_lots = []
         if production_mode:
             updated_lots = []
+            retry_lots = []
             duplicate_count = 0
             
             logger.info("🔍 Проверка дубликатов лотов...")
@@ -640,24 +641,33 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
                 is_duplicate, info = dedup_db.is_duplicate(lot)
                 
                 if is_duplicate:
-                    duplicate_count += 1
-                    if duplicate_count <= 5:
-                        logger.info(f"🔄 Дубликат: {lot.id} - {lot.name[:50]}...")
+                    existing_id = (info or {}).get("lot_id", lot.id)
+                    if not dedup_db.has_analytics(existing_id):
+                        retry_lots.append(lot)
+                        logger.info(
+                            f"🔁 Повтор незавершённого лота: {lot.id} - {lot.name[:50]}..."
+                        )
+                    else:
+                        duplicate_count += 1
+                        if duplicate_count <= 5:
+                            logger.info(f"🔄 Дубликат: {lot.id} - {lot.name[:50]}...")
                 else:
                     if info and info.get("price_changed"):
                         updated_lots.append(lot)
+                        dedup_db.mark_processed(
+                            info.get("lot_id", lot.id), has_analytics=False
+                        )
                         logger.info(f"💰 Цена изменилась: {lot.id} - {info['old_price']:,.0f} → {lot.price:,.0f}")
                     else:
                         new_lots.append(lot)
-                    
-                    dedup_db.add_lot(lot)
             
             logger.info(f"📊 Результаты дедупликации:")
             logger.info(f"   • Новых лотов: {len(new_lots)}")
             logger.info(f"   • Обновленных лотов: {len(updated_lots)}")
+            logger.info(f"   • Повтор незавершённых: {len(retry_lots)}")
             logger.info(f"   • Дубликатов: {duplicate_count}")
             
-            lots_to_process = new_lots + updated_lots
+            lots_to_process = new_lots + updated_lots + retry_lots
             
             if not lots_to_process:
                 logger.info("✅ Нет новых лотов для обработки")
@@ -800,6 +810,7 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
                         cian_parser.refresh_session()
                 
                 if production_mode:
+                    dedup_db.add_lot(lot)
                     dedup_db.mark_processed(lot.id, has_analytics=True)
                 
                 logger.info(f"✅ Лот {lot.id} обработан")

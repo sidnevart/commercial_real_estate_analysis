@@ -4,6 +4,7 @@
 /google-auth
 .env
 proxies.txt
+/proxies_*.txt
 /cian_debug_logs
 .DS_Store
 # config.yaml: tracked (secrets are null in the committed template; real secrets live in .env).

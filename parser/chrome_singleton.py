@@ -14,7 +14,7 @@ import shutil
 import sys
 import threading
 import time
-from typing import Callable, Optional
+from typing import Callable, NoReturn, Optional
 
 import undetected_chromedriver as uc
 
@@ -47,6 +47,20 @@ def _cian_block_marker(page_source: str) -> str | None:
 
 class CianAccessBlockedError(RuntimeError):
     """CIAN returned a captcha/WAF page instead of a usable browser route."""
+
+
+def _raise_driver_creation_error(
+    last_error: Optional[Exception],
+    last_cian_block: Optional[CianAccessBlockedError],
+) -> NoReturn:
+    if last_cian_block is not None:
+        raise CianAccessBlockedError(
+            "CIAN заблокировал все проверенные браузерные маршруты; "
+            "нужен разрешённый exit IP/сессия или ручное прохождение captcha"
+        ) from last_cian_block
+    raise RuntimeError(
+        f"Не удалось создать Chrome за {_MAX_RESTART_ATTEMPTS} попыток"
+    ) from last_error
 
 
 class ChromeSingleton:
@@ -239,6 +253,7 @@ class ChromeSingleton:
         chrome_major = self._detect_chrome_version()
         logger.info(f"🔍 Версия Chrome: {chrome_major or 'auto'}")
         last_error: Optional[Exception] = None
+        last_cian_block: Optional[CianAccessBlockedError] = None
 
         for attempt in range(1, _MAX_RESTART_ATTEMPTS + 1):
             try:
@@ -383,6 +398,8 @@ class ChromeSingleton:
 
             except Exception as e:
                 last_error = e
+                if isinstance(e, CianAccessBlockedError):
+                    last_cian_block = e
                 logger.error(
                     f"❌ Попытка {attempt}/{_MAX_RESTART_ATTEMPTS} не удалась: {e}"
                 )
@@ -401,14 +418,7 @@ class ChromeSingleton:
                     logger.info("🔄 Повторная попытка через 10 секунд...")
                     time.sleep(10)
 
-        if isinstance(last_error, CianAccessBlockedError):
-            raise CianAccessBlockedError(
-                "CIAN заблокировал все проверенные браузерные маршруты; "
-                "нужен разрешённый exit IP/сессия или ручное прохождение captcha"
-            ) from last_error
-        raise RuntimeError(
-            f"Не удалось создать Chrome за {_MAX_RESTART_ATTEMPTS} попыток"
-        ) from last_error
+        _raise_driver_creation_error(last_error, last_cian_block)
 
 
 # ── Глобальный экземпляр ──────────────────────────────────────────────────

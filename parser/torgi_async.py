@@ -93,7 +93,9 @@ async def _fetch_json(url: str) -> Dict[str, Any]:
                 break
             tried.add(proxy)
             try:
-                return await _attempt(session, url, proxy)
+                data = await _attempt(session, url, proxy)
+                logger.info("Torgi route через прокси %s работает", _proxy_label(proxy))
+                return data
             except ClientHttpProxyError:
                 logger.warning("Прокси %s заблокирован → удаляем", _proxy_label(proxy))
                 _torgi_proxy_pool.mark_banned(proxy)

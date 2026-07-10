@@ -38,3 +38,10 @@ PROXY_FILE="/path/to/proxies.txt" ./ci-venv/bin/python scripts/check_proxies.py 
 - Подменить текущий пул на trial static ISP + sticky mobile и прогнать `scripts/check_proxies.py --targets --jobs 1` отдельно для CIAN и Torgi.
 - Применить обновлённые systemd-юниты: `cre-xvfb.service` должен быть active, а `cre-bot.service` — работать с `DISPLAY=:99` и `CIAN_HEADLESS=false`.
 - Если новый чистый IP всё ещё получает challenge, один раз пройти CAPTCHA вручную в постоянном Chrome profile через защищённый удалённый дисплей; автоматический обход CAPTCHA не реализуется.
+
+## Новый trial-пул — 2026-07-10
+
+- Все 5 IP живы и геолокируются в России.
+- Torgi API работает через 3/5 IP; в `proxies_torgi.txt` оставлены только рабочие маршруты.
+- CIAN не работает через 5/5: urllib-check и настоящий windowed Chrome получают WAF/captcha. Для CIAN нужен другой ISP/mobile пул.
+- Отчёт target-check: `reports/proxy_2026-07-10_12-05-00.md`.

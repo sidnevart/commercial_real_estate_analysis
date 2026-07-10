@@ -109,7 +109,11 @@ class DeduplicationDB:
                     """, (lot.price, signature, lot.area))
                     
                     logger.info(f"📊 Лот {lot.id}: цена изменилась с {existing[3]:,.0f} на {lot.price:,.0f}")
-                    return False, {"price_changed": True, "old_price": existing[3]}
+                    return False, {
+                        "price_changed": True,
+                        "old_price": existing[3],
+                        "lot_id": existing[0],
+                    }
                 else:
                     conn.execute("""
                         UPDATE lots 
@@ -118,7 +122,11 @@ class DeduplicationDB:
                         WHERE address_hash = ? AND area = ?
                     """, (signature, lot.area))
                     
-                    return True, {"existing": True, "times_seen": existing[7]}
+                    return True, {
+                        "existing": True,
+                        "times_seen": existing[7],
+                        "lot_id": existing[0],
+                    }
             
             return False, None
     
@@ -127,9 +135,18 @@ class DeduplicationDB:
         
         with sqlite3.connect(self.db_path) as conn:
             conn.execute("""
-                INSERT INTO lots (id, address_hash, area, price, notice_number, last_price)
+                INSERT OR IGNORE INTO lots (id, address_hash, area, price, notice_number, last_price)
                 VALUES (?, ?, ?, ?, ?, ?)
             """, (lot.id, signature, lot.area, lot.price, lot.notice_number, lot.price))
+
+    def has_analytics(self, lot_id: str) -> bool:
+        """Whether the lot completed CIAN enrichment and persistence."""
+        with sqlite3.connect(self.db_path) as conn:
+            row = conn.execute(
+                "SELECT has_analytics FROM processed_lots WHERE lot_id = ?",
+                (lot_id,),
+            ).fetchone()
+        return bool(row and row[0])
     
     def mark_processed(self, lot_id: str, has_analytics: bool = False, sent_to_telegram: bool = False):
         with sqlite3.connect(self.db_path) as conn:
