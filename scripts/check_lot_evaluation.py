@@ -223,7 +223,7 @@ def main():
     parser.add_argument('--segment', default='office', help='Сегмент: office, retail, warehouse')
     parser.add_argument('--area', type=float, default=500.0, help='Площадь в м²')
     parser.add_argument('--price', type=float, default=50000000.0, help='Цена лота в рублях')
-    parser.add_argument('--min-yield', type=float, default=10.0, help='Мин. доходность (%)')
+    parser.add_argument('--min-yield', type=float, default=10.0, help='Мин. доходность (%%)')
     parser.add_argument('--max-payback', type=float, default=15.0, help='Макс. окупаемость (лет)')
     parser.add_argument('--profitable', action='store_true', help='Сценарий выгодного лота')
     parser.add_argument('--not-profitable', action='store_true', help='Сценарий невыгодного лота')
