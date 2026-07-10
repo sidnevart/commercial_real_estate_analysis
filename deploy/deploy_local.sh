@@ -5,7 +5,7 @@
 #   bash deploy/deploy_local.sh
 #
 # Опциональные env:
-#   SSH_HOST=192.168.10.122 SSH_USER=n8n SSH_PORT=22 SERVER_PASSWORD=n8nn8n
+#   SSH_HOST=192.168.10.122 SSH_USER=n8n SSH_PORT=22 SERVER_PASSWORD=<set-via-env>
 #   DEPLOY_PATH=/opt/commercial_real_estate
 #   PROXIES_FILE="$HOME/Downloads/Proxy Servers.txt"
 #   CIAN_PROXIES_FILE=/path/to/cian-proxies.txt
