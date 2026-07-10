@@ -1590,7 +1590,9 @@ class CianParserV2:
             "подозрительный трафик",
             "вы не робот",
             "подтвердите, что вы не робот",
-            "cian-captcha",
+            # "cian-captcha" убран: это код интерсептора cianCaptchaInterceptor на
+            # каждой нормальной странице CIAN (не блок). Реальный челлендж ловим ниже
+            # по <title>captcha и smartcaptcha.yandexcloud.net.
             "доступ ограничен",
             "доступ заблокирован",
             "access denied",
