@@ -139,6 +139,18 @@ async def geocode_for_report(address: str) -> Dict[str, Any]:
         return {"ok": False, "error": str(e)}
 
 
+def is_live_derived_offer(offer: Any) -> bool:
+    """Return true only for data fetched from CIAN, including its SQLite cache."""
+    source = str(getattr(offer, "source", "") or "").strip().lower()
+    original_source = str(
+        getattr(offer, "original_source", "") or ""
+    ).strip().lower()
+    live_sources = {"live", "map_api", "cian_direct"}
+    return source in live_sources or (
+        source == "offers_cache" and original_source in live_sources
+    )
+
+
 # ── Прогон одного адреса ─────────────────────────────────────────────────────
 async def run_one(case: Dict[str, Any], timeout_s: float) -> Dict[str, Any]:
     from bot.analog_search import AnalogSearchService
@@ -152,7 +164,7 @@ async def run_one(case: Dict[str, Any], timeout_s: float) -> Dict[str, Any]:
     # Геокод для отчёта (параллельно не запускаем — геокодер имеет свой кэш)
     geo = await geocode_for_report(address)
 
-    sale_n = rent_n = 0
+    sale_n = rent_n = live_n = historical_n = 0
     error: Optional[str] = None
     timed_out = False
     # Ловим только логи поиска аналогов/парсера (не root) — иначе urllib/asyncio
@@ -180,6 +192,12 @@ async def run_one(case: Dict[str, Any], timeout_s: float) -> Dict[str, Any]:
         trace.final_offers = offers or []
         sale_n = sum(1 for o in offers if getattr(o, "type", "") == "sale")
         rent_n = sum(1 for o in offers if getattr(o, "type", "") == "rent")
+        live_n = sum(1 for offer in offers if is_live_derived_offer(offer))
+        historical_n = sum(
+            1
+            for offer in offers
+            if (getattr(offer, "source", "") or "") == "historical_csv"
+        )
     except asyncio.TimeoutError:
         timed_out = True
         error = f"timeout after {timeout_s:.0f}s (live CIAN search too slow)"
@@ -215,6 +233,8 @@ async def run_one(case: Dict[str, Any], timeout_s: float) -> Dict[str, Any]:
         "sale": sale_n,
         "rent": rent_n,
         "total": sale_n + rent_n,
+        "live_total": live_n,
+        "historical_total": historical_n,
         "elapsed": elapsed,
         "error": error,
         "timed_out": timed_out,
@@ -248,6 +268,10 @@ def print_result(r: Dict[str, Any], idx: int, total: int) -> None:
     print()
     print("=" * 92)
     print(f"[{idx}/{total}] {status}  ({r['elapsed']:.1f}s)  sale={r['sale']} rent={r['rent']} total={r['total']}")
+    print(
+        f"     sources: live={r.get('live_total', 0)} "
+        f"historical={r.get('historical_total', 0)}"
+    )
     print(f"     📍 {c['address']}")
     if geo.get("ok"):
         print(f"     🧭 geocode: ({geo['lat']:.5f}, {geo['lon']:.5f}) via {geo['source']}  "
@@ -469,6 +493,11 @@ async def amain() -> int:
                     help="Per-address таймаут, сек (live CIAN может быть долгим)")
     ap.add_argument("--clean-cache", action="store_true",
                     help="Удалить data/offers_cache.db перед прогоном (targeted reset)")
+    ap.add_argument(
+        "--require-live",
+        action="store_true",
+        help="Требовать хотя бы один реально полученный из CIAN аналог",
+    )
     ap.add_argument("--telegram", action="store_true", help="Слать сводку + trace в личку admin")
     ap.add_argument("--no-reports", action="store_true", help="Не писать reports/")
     args = ap.parse_args()
@@ -523,8 +552,14 @@ async def amain() -> int:
     write_outputs()
 
     failures = [r for r in results if not r["success"]]
-    print(f"\n{'✅ ALL OK' if not failures else '❌ ' + str(len(failures)) + ' address(es) with 0 analogs/errors'}")
-    return 1 if failures else 0
+    has_live_proof = any(r.get("live_total", 0) > 0 for r in results)
+    if args.require_live and not has_live_proof:
+        print("\n❌ Deploy gate: ни один адрес не вернул live-derived CIAN аналоги")
+    else:
+        print(
+            f"\n{'✅ ALL OK' if not failures else '❌ ' + str(len(failures)) + ' address(es) with 0 analogs/errors'}"
+        )
+    return 1 if failures or (args.require_live and not has_live_proof) else 0
 
 
 def main() -> int:

@@ -5,15 +5,15 @@
 ## ⚡ Важные принципы
 
 1. **Старый проект — эталон:** `/Users/artemsidnev/Documents/Projects/ГОША ПРОЕКТ/commercial_real_estate_analysis_olddd/` — всегда сверяйся с ним при написании кода для парсинга, Chrome, драйверов
-2. **Chrome через прокси** — `parser/chrome_singleton.py` использует авторизованные прокси (proxy-market, CIAN-specific) через `parser/chrome_proxy.py` (MV3 proxy-auth extension primary, pproxy-forwarder fallback). torgi_async тоже через `parser/proxy_pool.py`. Переключатель: env `USE_PROXIES` (по умолч. 1), `CHROME_PROXY_MODE` (auto/extension/forwarder/none). Прокси-файл `proxies.txt` (gitignored), формат `ip:port@user:pass`.
+2. **CIAN route конфигурируемый** — production recovery сначала проверяет прямой маршрут (`USE_PROXIES=false`, `CHROME_PROXY_MODE=none`). Прокси включаются только явно; Telegram `TG_PROXY` не связан с CIAN route.
 3. **Один Chrome на всё приложение** — `parser/chrome_singleton.py` (ChromeSingleton), lazy init; headless=new (`CIAN_HEADLESS=true`), Xvfb — опц. fallback
 4. **SQLite кэш аналогов** — `parser/offers_cache.py` (OffersCache), TTL 24h, БД: `data/offers_cache.db`
 5. **5 пользователей, ~15 запросов/день** — не нужны pool'ы, очереди, сложная инфра
-6. **Сервер:** 192.168.10.122 (user `n8n`), `/opt/commercial_real_estate/` (по итогам разведки), сервис `cre-bot.service`
+6. **Production runtime:** Docker Compose в `/home/n8n/bots/commercial_real_estate_analysis`; старые `/opt` + systemd не являются production-путём
 
 ## 📊 Статус проекта
 
-**Последнее обновление:** 2026-03-05
+**Последнее обновление:** 2026-07-10
 
 | Компонент | Статус | Примечания |
 |-----------|--------|------------|
@@ -21,7 +21,7 @@
 | `/evaluate` | ✅ Работает | Оценка лота с KPI |
 | `/analogs` | ✅ Работает | Быстрый поиск аналогов |
 | `/download` | ✅ Работает | Скачивание аналогов в Excel |
-| Live CIAN Search | ✅ Работает | Multi-page + Tab-based, 80 офферов/район |
+| Live CIAN Search | ⚠️ Проверяется | Direct route + bounded Chrome probe; при классифицированном сбое — маркированный архив |
 | Финансовые расчёты | ✅ Исправлено | Yield, GAP, Payback, Капитализация |
 
 ## 🏗️ Архитектура

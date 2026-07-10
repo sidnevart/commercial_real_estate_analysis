@@ -17,7 +17,20 @@ services:
     volumes:
       - ./logs:/app/logs
       - ./data:/app/data
+      - ./bot_data:/app/bot_data
       - ./google-auth:/app/google-auth:ro
+      - type: bind
+        source: ./cian_sale_all.csv
+        target: /app/cian_sale_all.csv
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./cian_rent_all.csv
+        target: /app/cian_rent_all.csv
+        read_only: true
+        bind:
+          create_host_path: false
       - /etc/localtime:/etc/localtime:ro
     healthcheck:
       test: ["CMD", "python", "-m", "core.healthcheck"]
@@ -40,4 +53,3 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-

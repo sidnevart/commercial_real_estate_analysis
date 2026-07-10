@@ -1,221 +1,92 @@
 # Деплой Commercial Real Estate Bot
 
-## Сервер
+Production работает в Docker Compose. Канонический путь приложения:
+`/home/n8n/bots/commercial_real_estate_analysis`. Старые инструкции для
+`/opt`, systemd и Xvfb больше не являются production-путём.
 
-- **IP:** 192.168.10.122 (приватный LAN — нужен Tailscale/VPN для доступа; см. ниже)
-- **User:** n8n
-- **Password:** `<SERVER_PASSWORD>` (GitHub-секрет `SERVER_PASSWORD`)
-- **Путь:** /opt/commercial_real_estate/
-- **Service:** cre-bot.service
-- **Bot:** @nedvizhka_analys_with_ai_bot
+## Перед первым деплоем
 
-> ⚠️ `192.168.10.122` — приватный IP. GitHub-hosted раннер из публичного интернета до него не достучится.
-> Деплой из CI возможен только если раннер joins tailnet (Tailscale github-action + `TS_AUTHKEY`),
-> либо self-hosted раннер в той же сети, либо у сервера есть публичный IP/порт-форвард.
+На сервере должны существовать и быть непустыми:
 
-## Первичная настройка сервера (один раз)
+- `.env` с `TELEGRAM_BOT_TOKEN`, `YANDEX_GEOCODER_API_KEY` и
+  `GPT_TUNNEL_API_KEY`;
+- `google-auth/sa_gsheet.json`;
+- `cian_sale_all.csv` и `cian_rent_all.csv`, соответствующие SHA-256 из
+  `historical_cian_snapshots.json`.
 
-`deploy/setup_server.sh` — idempotent: apt-deps + Chrome, клон репо, venv + pip install,
-установка `cre-bot.service`, enable. Запускать на сервере под `n8n` (нужен passwordless sudo):
+Архивные CSV — только исторический ориентир от 27.07.2025. Они не считаются
+активными объявлениями, не публикуют ссылки и не записываются обратно в листы
+актуальных офферов.
 
-```bash
-scp deploy/setup_server.sh n8n@192.168.10.122:/tmp/
-ssh n8n@192.168.10.122 'bash /tmp/setup_server.sh'
-```
+## Ручной деплой
 
-После этого первый деплой из GitHub Actions зольёт `.env` / `proxies.txt` / `sa_gsheet.json` и запустит сервис.
-
-## Ручной деплой (обновление кода) — основной способ сейчас
-
-Авто-деплой по push отключён (сервер приватный). Деплой — с локальной машины,
-когда она в сети сервера (Tailscale `up --accept-routes` / та же LAN):
+Нужен SSH-ключ с доступом к Docker-хосту:
 
 ```bash
-cd "/Users/artemsidnev/Documents/Projects/contracts/ГОША ПРОЕКТ/commercial_real_estate_analysis"
-bash deploy/deploy_local.sh
+export DEPLOY_HOST="production-host"
+export DEPLOY_USER="production-user"
+export DEPLOY_SSH_PORT="22"
+export DEPLOY_SSH_KEY="$HOME/.ssh/production_key"
+export APP_DIR="/home/n8n/bots/commercial_real_estate_analysis"
+bash scripts/deploy.sh
 ```
 
-`deploy_local.sh` делает всё: rsync кода → `.env` (с prod-флагами `LOCAL_MODE=false`,
-`USE_PROXIES=true`, `CHROME_PROXY_MODE=forwarder`, `CIAN_HEADLESS=false`) →
-`proxies.txt` и отдельные `proxies_cian.txt`/`proxies_torgi.txt` →
-`google-auth/sa_gsheet.json` → `bot_data/*.session` → установка Xvfb → `pip install`
-и `sudo systemctl restart cre-xvfb`/`cre-bot` → smoke-check.
-Production Chrome работает в Xvfb на `DISPLAY=:99`, а не в headless. Для отдельных
-маршрутов можно передать `CIAN_PROXIES_FILE` и `TORGI_PROXIES_FILE`; если они не
-заданы, используется общий `PROXIES_FILE`.
-Параметры через env: `SSH_HOST`, `SSH_USER`, `SERVER_PASSWORD`, `DEPLOY_PATH`, `PROXIES_FILE`.
+Совместимый entrypoint `deploy/deploy_local.sh` делегирует в тот же скрипт и
+принимает старые имена `SSH_HOST`, `SSH_USER`, `SSH_PORT`, `DEPLOY_PATH`.
 
----
+## Обязательные ворота
 
-## Быстрый деплой (обновление кода)
+`scripts/deploy.sh` останавливается до замены production-контейнера, если не
+выполнено хотя бы одно условие:
+
+1. полный локальный non-E2E pytest не зелёный;
+2. exact-address прогон после удаления только `data/offers_cache.db` не дал ни
+   одного live-derived CIAN аналога;
+3. runtime secrets, Google credentials или архивные CSV отсутствуют;
+4. SHA-256 архивных CSV не совпадает с manifest;
+5. на сервере меньше 4 GiB свободного места;
+6. новый Docker image не проходит healthcheck, runtime check, ограниченный
+   Chrome/CIAN probe или серверный exact-address прогон.
+
+Новый image собирается и проверяется до `docker compose up`. Команда обновляет
+только сервис `bot`; несвязанные контейнеры не останавливаются. При нездоровом
+новом контейнере скрипт пытается вернуть предыдущий image и завершает deploy с
+ошибкой.
+
+## Сохраняемое состояние
+
+Синхронизация кода не удаляет и не перезаписывает:
+
+- `.env`, `google-auth/`, proxy-файлы;
+- `data/*.db`, включая `offers_cache.db`, `deduplication.db` и
+  `cian_streets.db`;
+- `data/daily_counter.json`;
+- `bot_data/` с подписчиками, геокэшами и Telegram sessions;
+- `cian_sale_all.csv`, `cian_rent_all.csv`;
+- `logs/`.
+
+`bot_data`, `data`, логи, credentials и архивные CSV подключаются в контейнер
+через bind mounts. Для CSV запрещено автоматическое создание отсутствующего
+host-path.
+
+## После деплоя
+
+Выполнить реальные Telegram flows `/market` и `/evaluate`. Пока в логах есть
+прогресс парсинга, ждать до 15 минут и не останавливать сервис. Проверять:
 
 ```bash
-# 1. Копируем изменённые файлы на сервер
-scp requirements.txt root@45.11.93.22:/opt/commercial_real_estate/
-scp parser/google_sheets.py root@45.11.93.22:/opt/commercial_real_estate/parser/
-scp core/geocoder.py root@45.11.93.22:/opt/commercial_real_estate/core/
-
-# 2. На сервере: установить зависимости и перезапустить
-ssh root@45.11.93.22 << 'EOF'
-cd /opt/commercial_real_estate
-source venv/bin/activate
-pip install -r requirements.txt
-systemctl restart cre-bot.service
-journalctl -u cre-bot.service -n 20
-EOF
+cd /home/n8n/bots/commercial_real_estate_analysis
+docker compose ps
+docker compose logs -f --since=15m bot
 ```
 
----
+В логах не должно быть restart loop, live timeout без классификации, выхода за
+радиус, снятых CIAN-офферов или повторяющихся ссылок. Если live CIAN возвращает
+классифицированный block/timeout/startup error, ответ может использовать только
+явно маркированный исторический ориентир.
 
-## Полный деплой (все файлы)
+## GitHub Actions
 
-```bash
-# 1. Создаём архив (исключаем лишнее)
-cd "/Users/artemsidnev/Documents/Projects/ГОША ПРОЕКТ/commercial_real_estate_analysis"
-tar -czvf deploy.tar.gz \
-  --exclude='*.pyc' \
-  --exclude='__pycache__' \
-  --exclude='.git' \
-  --exclude='ci-venv' \
-  --exclude='venv' \
-  --exclude='logs/*' \
-  --exclude='*.session' \
-  --exclude='deploy.tar.gz' \
-  .
-
-# 2. Копируем на сервер
-scp deploy.tar.gz root@45.11.93.22:/tmp/
-
-# 3. Распаковываем и перезапускаем
-ssh root@45.11.93.22 << 'EOF'
-systemctl stop cre-bot.service
-cd /opt/commercial_real_estate
-
-# Бэкап важных данных
-cp -r bot_data bot_data_backup_$(date +%Y%m%d_%H%M%S) 2>/dev/null || true
-
-# Распаковываем
-tar -xzvf /tmp/deploy.tar.gz --overwrite
-
-# Устанавливаем зависимости
-source venv/bin/activate
-pip install -r requirements.txt
-
-# Запускаем
-systemctl start cre-bot.service
-systemctl status cre-bot.service
-EOF
-
-# 4. Удаляем локальный архив
-rm deploy.tar.gz
-```
-
----
-
-## Полезные команды
-
-```bash
-# SSH подключение
-ssh root@45.11.93.22
-
-# Статус бота
-systemctl status cre-bot.service
-
-# Логи в реальном времени
-journalctl -u cre-bot.service -f --no-pager
-
-# Последние 50 строк логов
-journalctl -u cre-bot.service -n 50 --no-pager
-
-# Перезапуск бота
-systemctl restart cre-bot.service
-
-# Остановка бота
-systemctl stop cre-bot.service
-
-# Запуск бота
-systemctl start cre-bot.service
-
-# Проверка окружения
-cd /opt/commercial_real_estate && source venv/bin/activate && pip list
-```
-
----
-
-## Конфигурация systemd
-
-Файл `/etc/systemd/system/cre-bot.service`:
-
-```ini
-[Unit]
-Description=Commercial Real Estate Telegram Bot
-After=network.target
-
-[Service]
-Type=simple
-User=root
-WorkingDirectory=/opt/commercial_real_estate
-Environment=PATH=/opt/commercial_real_estate/venv/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/opt/commercial_real_estate/venv/bin/python run_bot.py
-Restart=always
-RestartSec=10
-
-[Install]
-WantedBy=multi-user.target
-```
-
----
-
-## Ключевые файлы
-
-| Файл | Описание |
-|------|----------|
-| `config.yaml` | API ключи, радиус поиска |
-| `bot_data/subscribers.json` | Подписчики |
-| `bot_data/geocode_cache.json` | Кэш геокодирования |
-| `cian_sale_all.csv` | Аналоги продажа |
-| `cian_rent_all.csv` | Аналоги аренда |
-
----
-
-## Зависимости
-
-Ключевые библиотеки:
-- `aiogram>=3.24.0` - Telegram Bot
-- `yandex-geocoder>=3.0.0` - Геокодер
-- `geopy>=2.4.0` - OSM fallback
-- `selenium>=4.40.0` - CIAN парсер
-- `google-api-python-client` - Google Sheets
-- `fuzzywuzzy + python-Levenshtein` - Нечёткий поиск
-- `pytz`, `schedule` - Таймзоны, планировщик
-
----
-
-## Troubleshooting
-
-**"TelegramConflictError"** - бот уже запущен:
-```bash
-ssh root@45.11.93.22 "systemctl stop cre-bot.service"
-```
-
-**"ModuleNotFoundError"** - зависимость не установлена:
-```bash
-ssh root@45.11.93.22 "cd /opt/commercial_real_estate && source venv/bin/activate && pip install MODULE_NAME"
-```
-
-**"Адрес не найден"** - проблема геокодера:
-1. Проверить API ключ в config.yaml
-2. Лимит 1000 запросов/день
-3. OSM fallback должен работать
-
----
-
-## Лимиты
-
-- **Yandex Geocoder:** 1000 запросов/день
-- **На пользователя:** 200 геокодирований/день (5 пользователей)
-- **Оптимизация:** 1 геокодирование на запрос пользователя
-- **Кэш:** персистентный (geocode_cache.json)
-- **Аналоги:** 5 на тип (sale/rent)
-
-5 пользователей × 200 запросов = 1000 геокодирований/день ✅
+Workflow `.github/workflows/deploy.yml` запускается вручную. Он атомарно
+устанавливает `.env` и Google credentials, после чего вызывает тот же
+`scripts/deploy.sh`. Cutover нельзя отменить параллельным запуском workflow.

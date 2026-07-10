@@ -83,3 +83,72 @@ def test_compose_forwards_production_runtime_contract():
     assert bot["environment"]["CIAN_HEADLESS"] == "${CIAN_HEADLESS:-true}"
     assert bot["environment"]["CHROME_PROXY_MODE"] == "${CHROME_PROXY_MODE:-none}"
     assert "./google-auth:/app/google-auth:ro" in bot["volumes"]
+
+
+def test_compose_persists_bot_state_and_mounts_historical_snapshots_read_only():
+    compose = yaml.safe_load(
+        (PROJECT_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    )
+    volumes = compose["services"]["bot"]["volumes"]
+
+    assert "./bot_data:/app/bot_data" in volumes
+    archive_mounts = {
+        volume["source"]: volume
+        for volume in volumes
+        if isinstance(volume, dict)
+    }
+    for source, target in (
+        ("./cian_sale_all.csv", "/app/cian_sale_all.csv"),
+        ("./cian_rent_all.csv", "/app/cian_rent_all.csv"),
+    ):
+        mount = archive_mounts[source]
+        assert mount["target"] == target
+        assert mount["read_only"] is True
+        assert mount["bind"]["create_host_path"] is False
+
+
+def test_docker_deploy_preserves_state_and_builds_before_replacing_service():
+    deploy_script = (PROJECT_ROOT / "scripts" / "deploy.sh").read_text(
+        encoding="utf-8"
+    )
+
+    for protected_path in (
+        "data/*.db",
+        "data/daily_counter.json",
+        "bot_data/",
+        "google-auth/",
+        "proxies_cian.txt",
+        "proxies_torgi.txt",
+        "cian_sale_all.csv",
+        "cian_rent_all.csv",
+    ):
+        assert protected_path in deploy_script
+
+    assert "compose down" not in deploy_script
+    assert deploy_script.index('build bot') < deploy_script.index('up -d --no-deps bot')
+    assert '"$PYTHON_BIN" -m pytest' in deploy_script
+    assert "run_address_regression.py" in deploy_script
+    assert "--clean-cache" in deploy_script
+    assert "--require-live" in deploy_script
+    assert "check_chrome_ready.py" in deploy_script
+
+
+def test_legacy_local_deploy_delegates_to_canonical_docker_path():
+    legacy_script = (PROJECT_ROOT / "deploy" / "deploy_local.sh").read_text(
+        encoding="utf-8"
+    )
+
+    assert 'exec "$REPO_ROOT/scripts/deploy.sh"' in legacy_script
+    assert "systemctl" not in legacy_script
+    assert "rsync" not in legacy_script
+
+
+def test_github_deploy_uses_canonical_docker_path_without_cancellable_cutover():
+    workflow = (PROJECT_ROOT / ".github" / "workflows" / "deploy.yml").read_text(
+        encoding="utf-8"
+    )
+
+    assert "cancel-in-progress: false" in workflow
+    assert "scripts/deploy.sh" in workflow
+    assert "systemctl" not in workflow
+    assert "cre-xvfb" not in workflow
