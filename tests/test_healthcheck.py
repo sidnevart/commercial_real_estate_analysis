@@ -188,3 +188,20 @@ class TestHealthcheckMainDirectly:
             
             assert result == 1
             assert "telegram_bot_token" in captured.err
+
+    def test_main_rejects_missing_telegram_proxy_transport(
+        self, monkeypatch, capsys
+    ):
+        import importlib.util
+
+        from core import healthcheck
+
+        monkeypatch.setenv("TG_PROXY", "socks5://127.0.0.1:1080")
+        monkeypatch.setattr(importlib.util, "find_spec", lambda _name: None)
+
+        with patch.object(
+            healthcheck, "CONFIG", {"telegram_bot_token": "valid_token"}
+        ):
+            assert healthcheck.main() == 1
+
+        assert "aiohttp-socks" in capsys.readouterr().err

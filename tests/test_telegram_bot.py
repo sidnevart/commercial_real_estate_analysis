@@ -420,6 +420,24 @@ class TestRealEstateBotInit:
         mock_bot.assert_called_once()
         assert bot.daily_lot_counter >= 0
         assert bot.group_id == -100123
+
+    @patch('bot.telegram_bot.Bot')
+    @patch('bot.telegram_bot.Dispatcher')
+    @patch('bot.telegram_bot.feature_flags')
+    @patch('bot.telegram_bot.CONFIG', {'telegram_group_id': -100123})
+    def test_bot_uses_configured_telegram_proxy_session(
+        self, mock_flags, mock_dispatcher, mock_bot, monkeypatch
+    ):
+        from aiogram.client.session.aiohttp import AiohttpSession
+
+        mock_flags.private_chat_mode = False
+        monkeypatch.setenv("TG_PROXY", "socks5://127.0.0.1:1080")
+
+        from bot.telegram_bot import RealEstateBot
+        RealEstateBot("test_token_12345")
+
+        session = mock_bot.call_args.kwargs["session"]
+        assert isinstance(session, AiohttpSession)
     
     @patch('bot.telegram_bot.Bot')
     @patch('bot.telegram_bot.Dispatcher')

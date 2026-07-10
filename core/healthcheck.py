@@ -6,6 +6,8 @@
 а критичные env-переменные заданы.
 """
 
+import importlib.util
+import os
 import sys
 from core.config import CONFIG
 
@@ -20,11 +22,18 @@ def main() -> int:
         print("telegram_bot_token is not configured (set TELEGRAM_BOT_TOKEN env or config.yaml)", file=sys.stderr)
         return 1
 
+    if os.getenv("TG_PROXY", "").strip():
+        if importlib.util.find_spec("aiohttp_socks") is None:
+            print(
+                "TG_PROXY requires the aiohttp-socks transport",
+                file=sys.stderr,
+            )
+            return 1
+
     print("OK")
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
 

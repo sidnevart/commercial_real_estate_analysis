@@ -5,10 +5,19 @@ services:
     environment:
       TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN}"
       YANDEX_GEOCODER_API_KEY: "${YANDEX_GEOCODER_API_KEY:-}"
+      GPT_TUNNEL_API_KEY: "${GPT_TUNNEL_API_KEY:-}"
+      TG_PROXY: "${TG_PROXY:-}"
+      USE_PROXIES: "${USE_PROXIES:-false}"
+      CIAN_HEADLESS: "${CIAN_HEADLESS:-true}"
+      CHROME_PROXY_MODE: "${CHROME_PROXY_MODE:-none}"
+      ANALOG_SEARCH_LIVE_ONLY: "${ANALOG_SEARCH_LIVE_ONLY:-true}"
+      PARSER_ENABLED: "${PARSER_ENABLED:-false}"
+      GSHEET_CREDS_PATH: "${GSHEET_CREDS_PATH:-/app/google-auth/sa_gsheet.json}"
       TZ: "Europe/Moscow"
     volumes:
       - ./logs:/app/logs
       - ./data:/app/data
+      - ./google-auth:/app/google-auth:ro
       - /etc/localtime:/etc/localtime:ro
     healthcheck:
       test: ["CMD", "python", "-m", "core.healthcheck"]
@@ -31,5 +40,4 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-
 

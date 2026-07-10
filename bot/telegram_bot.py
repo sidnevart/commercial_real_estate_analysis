@@ -3,6 +3,7 @@ Telegram Bot для анализа коммерческой недвижимос
 """
 import asyncio
 import logging
+import os
 import time
 from aiohttp import ClientTimeout
 from aiogram import Bot, Dispatcher, types
@@ -27,13 +28,23 @@ class RealEstateBot:
             from bot.message_formatter import MessageFormatter
             self.message_formatter = MessageFormatter()
             
-            logger.info(f"Initializing bot with token: {token[:20]}...")
+            logger.info("Initializing Telegram bot")
             # Устанавливаем таймауты для HTTP клиента чтобы избежать TelegramNetworkError
             timeout = ClientTimeout(total=60, connect=10, sock_read=30, sock_connect=10)
+            bot_options = {
+                "token": token,
+                "default": DefaultBotProperties(parse_mode="HTML"),
+                "timeout": timeout,
+            }
+            telegram_proxy = os.getenv("TG_PROXY", "").strip()
+            if telegram_proxy:
+                from aiogram.client.session.aiohttp import AiohttpSession
+
+                bot_options["session"] = AiohttpSession(proxy=telegram_proxy)
+                logger.info("Telegram proxy transport configured")
+
             self.bot = Bot(
-                token=token,
-                default=DefaultBotProperties(parse_mode="HTML"),
-                timeout=timeout
+                **bot_options
             )
             self.dp = Dispatcher()
             self.daily_lot_counter = 0

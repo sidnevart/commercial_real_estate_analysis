@@ -2,6 +2,7 @@
 """Validate the non-headless server runtime before starting the bot."""
 from __future__ import annotations
 
+import importlib.util
 import os
 import sys
 from pathlib import Path
@@ -47,6 +48,12 @@ def main() -> int:
     mode = os.getenv("CHROME_PROXY_MODE", "auto").lower()
     if mode not in {"auto", "extension", "forwarder", "none"}:
         errors.append(f"Неизвестный CHROME_PROXY_MODE={mode}")
+
+    if os.getenv("TG_PROXY", "").strip():
+        if importlib.util.find_spec("aiohttp_socks") is None:
+            errors.append(
+                "TG_PROXY задан, но transport aiohttp-socks не установлен"
+            )
 
     if errors:
         for error in errors:

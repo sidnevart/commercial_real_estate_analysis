@@ -9,14 +9,23 @@ WORKDIR /app
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-    ca-certificates curl git \
-    chromium chromium-driver fonts-liberation \
+    ca-certificates curl git gnupg \
+    fonts-liberation \
     libxml2-dev libxslt-dev python3-dev gcc \
+    && curl -fsSL https://dl.google.com/linux/linux_signing_key.pub \
+       | gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg \
+    && echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" \
+       > /etc/apt/sources.list.d/google-chrome.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends google-chrome-stable \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
 
 RUN pip install --no-cache-dir -r requirements.txt
+
+RUN google-chrome --version \
+    && python -c "import aiohttp_socks"
 
 COPY . .
 
@@ -27,5 +36,3 @@ HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
   CMD python -m core.healthcheck || exit 1
 
 CMD ["python", "run_bot.py"]
-
-
