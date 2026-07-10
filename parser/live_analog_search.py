@@ -34,6 +34,11 @@ from core.models import Offer
 
 logger = logging.getLogger(__name__)
 
+
+class LiveSearchTimeoutError(RuntimeError):
+    """Live CIAN exhausted its time budget without a recoverable cache result."""
+
+
 # ─── Конфиг ──────────────────────────────────────────────────────────────────
 
 # Таймаут live-поиска (секунды)
@@ -1060,7 +1065,7 @@ async def search_analogs_live(
     2. Если кэш пуст — запускает live-парсинг через ChromeSingleton
     3. Результаты сохраняются в SQLite + CSV
     """
-    from parser.chrome_singleton import CianAccessBlockedError
+    from parser.chrome_singleton import CianAccessBlockedError, ChromeStartupError
 
     if not is_live_search_enabled():
         logger.info("⏭️ Live-поиск отключён (live_analog_search: false)")
@@ -1121,9 +1126,14 @@ async def search_analogs_live(
             rent = []
         if sale or rent:
             return sale, rent
-        return [], []
+        raise LiveSearchTimeoutError(
+            f"Live CIAN search exceeded {LIVE_SEARCH_TIMEOUT}s and produced no cached result"
+        )
     except CianAccessBlockedError:
         logger.error("❌ Live-поиск остановлен: CIAN заблокировал браузерный маршрут")
+        raise
+    except ChromeStartupError:
+        logger.error("❌ Live-поиск остановлен: Chrome не удалось запустить")
         raise
     except Exception as e:
         logger.error(f"❌ Ошибка live-поиска: {e}", exc_info=True)

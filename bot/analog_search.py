@@ -711,6 +711,7 @@ class AnalogSearchService:
             lot_coords: (lon, lat) для расчёта расстояния
         """
         from parser.live_analog_search import (
+            LiveSearchTimeoutError,
             search_analogs_live,
             is_live_search_enabled,
         )
@@ -748,8 +749,49 @@ class AnalogSearchService:
                 search_trace.search_mode = search_mode
 
         try:
-            from parser.google_sheets import find_analogs_by_address_in_sheets, reset_geocode_counter
+            from parser.chrome_singleton import (
+                ChromeStartupError,
+                CianAccessBlockedError,
+            )
+            from parser.google_sheets import (
+                find_analogs_by_address_in_sheets,
+                find_historical_analogs_by_address,
+                reset_geocode_counter,
+            )
             reset_geocode_counter()
+
+            live_failure: Optional[Exception] = None
+
+            async def _search_live_or_classify(**kwargs):
+                nonlocal live_failure
+                if live_failure is not None:
+                    return [], []
+                try:
+                    return await search_analogs_live(**kwargs)
+                except (
+                    CianAccessBlockedError,
+                    ChromeStartupError,
+                    LiveSearchTimeoutError,
+                ) as exc:
+                    live_failure = exc
+                    if isinstance(exc, LiveSearchTimeoutError):
+                        failure_detail = "live_timeout"
+                    elif isinstance(exc, ChromeStartupError):
+                        failure_detail = "chrome_startup"
+                    else:
+                        failure_detail = "cian_access_blocked"
+                    logger.warning(
+                        "Live CIAN failed (%s); preparing historical fallback",
+                        failure_detail,
+                    )
+                    if search_trace is not None:
+                        search_trace.add(
+                            "live_failure",
+                            "⚠️",
+                            "Live CIAN недоступен",
+                            detail=failure_detail,
+                        )
+                    return [], []
 
             # ── Tier-1: CSV ───────────────────────────────────────────────────
             if ANALOG_SEARCH_LIVE_ONLY:
@@ -826,7 +868,7 @@ class AnalogSearchService:
                             f"(sale={valid_sale_count}, rent={valid_rent_count}, "
                             f"min={MIN_CSV_ANALOGS}), запускаем live-поиск"
                         )
-                        live_sale, live_rent = await search_analogs_live(
+                        live_sale, live_rent = await _search_live_or_classify(
                             address=address,
                             area=area,
                             district=effective_district,
@@ -869,7 +911,7 @@ class AnalogSearchService:
                             )
                         )
 
-                        if (
+                        if live_failure is None and (
                             (need_sale and refreshed_sale_count < MIN_CSV_ANALOGS)
                             or (need_rent and refreshed_rent_count < MIN_CSV_ANALOGS)
                         ):
@@ -889,7 +931,7 @@ class AnalogSearchService:
                                     refreshed_sale_count,
                                     refreshed_rent_count,
                                 )
-                                fresh_sale, fresh_rent = await search_analogs_live(
+                                fresh_sale, fresh_rent = await _search_live_or_classify(
                                     address=address,
                                     area=area,
                                     district=effective_district,
@@ -1014,6 +1056,14 @@ class AnalogSearchService:
                 final_analogs = await AnalogSearchService._filter_unpublished_final_offers(
                     sorted_analogs
                 )
+                if search_trace is not None:
+                    search_trace.add(
+                        "final_validation",
+                        "🔗",
+                        "Проверка активности объявлений",
+                        count_in=len(sorted_analogs),
+                        count_out=len(final_analogs),
+                    )
                 if record_failures and sorted_analogs and not final_analogs:
                     AnalogSearchService._record_regression_case(
                         reason="final_unpublished_filter_removed_all",
@@ -1041,7 +1091,10 @@ class AnalogSearchService:
                 need_postfilter_sale = "sale" in requested_offer_types and final_sale_count < MIN_CSV_ANALOGS
                 need_postfilter_rent = "rent" in requested_offer_types and final_rent_count < MIN_CSV_ANALOGS
 
-                if need_postfilter_sale or need_postfilter_rent:
+                if (
+                    live_failure is None
+                    and (need_postfilter_sale or need_postfilter_rent)
+                ):
                     logger.info(
                         "🔁 Post-filter live top-up: после locality/area/radius осталось "
                         "недостаточно аналогов (sale=%s, rent=%s, min=%s). "
@@ -1051,7 +1104,7 @@ class AnalogSearchService:
                         MIN_CSV_ANALOGS,
                     )
                     tier2_attempted = True
-                    fresh_sale, fresh_rent = await search_analogs_live(
+                    fresh_sale, fresh_rent = await _search_live_or_classify(
                         address=address,
                         area=area,
                         district=effective_district,
@@ -1074,6 +1127,77 @@ class AnalogSearchService:
                     final_analogs = await _finalize_analogs(record_failures=True)
             else:
                 final_analogs = await _finalize_analogs(record_failures=True)
+
+            if not final_analogs and live_failure is not None:
+                try:
+                    historical_analogs = find_historical_analogs_by_address(
+                        address=address,
+                        radius_km=effective_radius,
+                        district=effective_district,
+                        street=effective_street,
+                        city=effective_city,
+                        segment_key=normalized_segment_key,
+                        required_offer_types=requested_offer_types,
+                    )
+                except Exception:
+                    logger.exception(
+                        "Historical snapshot fallback failed; preserving live error"
+                    )
+                    raise live_failure
+                historical_analogs = AnalogSearchService._filter_by_segment(
+                    historical_analogs,
+                    segment_key=normalized_segment_key,
+                )
+                sale_csv = [
+                    AnalogSearchService._normalize_offer_pricing(offer)
+                    for offer in historical_analogs
+                    if getattr(offer, "type", "") == "sale"
+                ]
+                rent_csv = [
+                    AnalogSearchService._normalize_offer_pricing(offer)
+                    for offer in historical_analogs
+                    if getattr(offer, "type", "") == "rent"
+                ]
+                if search_trace is not None:
+                    snapshot_dates = sorted(
+                        {
+                            getattr(offer, "source_snapshot_date", "")
+                            for offer in historical_analogs
+                            if getattr(offer, "source_snapshot_date", "")
+                        }
+                    )
+                    search_trace.add(
+                        "historical_fallback",
+                        "🗄️",
+                        "Исторический CSV fallback",
+                        count_out=len(historical_analogs),
+                        detail=",".join(snapshot_dates),
+                    )
+                final_analogs = await _finalize_analogs(record_failures=True)
+                try:
+                    historical_limit = max(
+                        1,
+                        int(
+                            CONFIG.get("historical_fallback_limit_per_type", 5)
+                            or 5
+                        ),
+                    )
+                except (TypeError, ValueError):
+                    historical_limit = 5
+                historical_counts = {"sale": 0, "rent": 0}
+                limited_historical: List[Offer] = []
+                for offer in final_analogs:
+                    offer_type = getattr(offer, "type", "")
+                    if (
+                        historical_counts.get(offer_type, historical_limit)
+                        >= historical_limit
+                    ):
+                        continue
+                    historical_counts[offer_type] += 1
+                    limited_historical.append(offer)
+                final_analogs = limited_historical
+                if not final_analogs:
+                    raise live_failure
 
             if final_analogs:
                 analog_trace = [
@@ -1123,9 +1247,14 @@ class AnalogSearchService:
             return []
 
         except Exception as e:
-            from parser.chrome_singleton import CianAccessBlockedError
-            if isinstance(e, CianAccessBlockedError):
-                logger.error("❌ CIAN WAF/captcha блокирует live-маршрут; отдаём ошибку вызывающему flow")
+            if isinstance(
+                e,
+                (CianAccessBlockedError, ChromeStartupError, LiveSearchTimeoutError),
+            ):
+                logger.error(
+                    "❌ Live CIAN завершился классифицированной ошибкой; "
+                    "отдаём её вызывающему flow"
+                )
                 raise
             logger.exception(f"Ошибка поиска аналогов для {address}: {e}")
             AnalogSearchService._record_regression_case(
@@ -1719,7 +1848,9 @@ class AnalogSearchService:
 
         for offer in offers:
             offer_source = getattr(offer, "source", "") or ""
-            skip_validation = live_only_mode and offer_source in ("live", "map_api")
+            skip_validation = offer_source == "historical_csv" or (
+                live_only_mode and offer_source in ("live", "map_api")
+            )
             if not skip_validation and checked < max_checks and AnalogSearchService._should_validate_offer_url(offer):
                 checked += 1
                 is_active = await asyncio.to_thread(

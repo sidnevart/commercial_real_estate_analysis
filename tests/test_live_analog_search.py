@@ -319,6 +319,50 @@ async def test_search_analogs_live_timeout_uses_delayed_cache():
 
 
 @pytest.mark.asyncio
+async def test_search_analogs_live_timeout_without_cache_is_classified():
+    from parser import live_analog_search as las
+
+    with patch.object(las, "is_live_search_enabled", return_value=True), \
+         patch.object(las, "_read_cached_results", return_value=([], [])), \
+         patch.object(las, "_wait_for_cache_after_timeout", new=AsyncMock(return_value=([], []))), \
+         patch("parser.live_analog_search.asyncio.get_event_loop", return_value=_DummyLoop()), \
+         patch("parser.live_analog_search.asyncio.wait_for", new=AsyncMock(side_effect=asyncio.TimeoutError)):
+        with pytest.raises(las.LiveSearchTimeoutError):
+            await las.search_analogs_live(
+                address="Москва, Тверская 1",
+                area=70.0,
+                district="тверской",
+                city="москва",
+                lot_coords=(37.61, 55.75),
+            )
+
+
+@pytest.mark.asyncio
+async def test_search_analogs_live_propagates_chrome_startup_error():
+    from parser import live_analog_search as las
+    from parser.chrome_singleton import ChromeStartupError
+
+    startup_error = ChromeStartupError("Chrome failed")
+    with patch.object(las, "is_live_search_enabled", return_value=True), \
+         patch.object(las, "_read_cached_results", return_value=([], [])), \
+         patch("parser.live_analog_search.asyncio.get_event_loop", return_value=_DummyLoop()), \
+         patch(
+             "parser.live_analog_search.asyncio.wait_for",
+             new=AsyncMock(side_effect=startup_error),
+         ):
+        with pytest.raises(ChromeStartupError) as caught:
+            await las.search_analogs_live(
+                address="Москва, Тверская 1",
+                area=70.0,
+                district="тверской",
+                city="москва",
+                lot_coords=(37.61, 55.75),
+            )
+
+    assert caught.value is startup_error
+
+
+@pytest.mark.asyncio
 async def test_search_analogs_live_force_refresh_skips_cache():
     from parser import live_analog_search as las
 

@@ -56,6 +56,24 @@ class TestPersistOnDemandAnalogs:
             lot_uuid = persist_on_demand_analogs([_offer("s1", "sale")], "/market")
         assert lot_uuid == ""  # неудача → пустой uuid, но исключения нет
 
+    def test_historical_rows_are_not_republished_as_current_offers(self):
+        from bot.sheets_persist import persist_on_demand_analogs, SALE_SHEET
+
+        current = _offer("live-1", "sale")
+        current.source = "live"
+        historical = _offer("archive-1", "sale")
+        historical.source = "historical_csv"
+
+        with patch("parser.google_sheets.push_offers") as mock_push:
+            lot_uuid = persist_on_demand_analogs(
+                [current, historical], "/market"
+            )
+
+        assert lot_uuid
+        mock_push.assert_called_once_with(SALE_SHEET, [current])
+        assert current.lot_uuid == lot_uuid
+        assert historical.lot_uuid == ""
+
 
 class TestPersistOnDemandSummary:
     def _svc_with_header(self, header_present: bool):

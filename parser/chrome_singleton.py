@@ -49,6 +49,10 @@ class CianAccessBlockedError(RuntimeError):
     """CIAN returned a captcha/WAF page instead of a usable browser route."""
 
 
+class ChromeStartupError(RuntimeError):
+    """Chrome could not become ready after all bounded startup attempts."""
+
+
 def _raise_driver_creation_error(
     last_error: Optional[Exception],
     last_cian_block: Optional[CianAccessBlockedError],
@@ -58,7 +62,7 @@ def _raise_driver_creation_error(
             "CIAN заблокировал все проверенные браузерные маршруты; "
             "нужен разрешённый exit IP/сессия или ручное прохождение captcha"
         ) from last_cian_block
-    raise RuntimeError(
+    raise ChromeStartupError(
         f"Не удалось создать Chrome за {_MAX_RESTART_ATTEMPTS} попыток"
     ) from last_error
 

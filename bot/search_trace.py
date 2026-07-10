@@ -140,6 +140,9 @@ class SearchTrace:
                 url = getattr(offer, "url", "") or ""
                 search_url = getattr(offer, "search_url", "") or ""
                 offer_id = getattr(offer, "id", "") or ""
+                is_historical = (
+                    (getattr(offer, "source", "") or "") == "historical_csv"
+                )
 
                 # Строка с расстоянием и площадью
                 meta_parts = []
@@ -151,13 +154,17 @@ class SearchTrace:
                     meta_parts.append(f"{ppm:,.0f}₽/м²")
                 meta = " · ".join(meta_parts)
 
-                if url:
+                if url and not is_historical:
                     link = f'<a href="{url}">№{offer_id}</a>'
                 else:
                     link = f"№{offer_id}"
 
                 # Ссылка на страницу поиска (откуда взялось объявление)
-                src_link = f' · <a href="{search_url}">📄 поиск</a>' if search_url else ""
+                src_link = (
+                    f' · <a href="{search_url}">📄 поиск</a>'
+                    if search_url and not is_historical
+                    else ""
+                )
 
                 lines.append(f"{i}. {link}")
                 lines.append(f"   via {via}{src_link}" + (f" · {meta}" if meta else ""))
@@ -205,6 +212,9 @@ def _offer_via_label(offer: "Offer") -> str:
         return f"📦 кэш (orig: {orig_label})"
     if source == "csv":
         return "📂 CSV"
+    if source == "historical_csv":
+        snapshot_date = getattr(offer, "source_snapshot_date", "") or "?"
+        return f"🗄️ архив ({snapshot_date})"
     if source == "live":
         if fallback:
             return f"🔄 cat.php ({fallback})"

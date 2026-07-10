@@ -1,0 +1,10 @@
+{
+  "cian_rent_all.csv": {
+    "sha256": "f2f8c8dd52ce57146cbab8b146d79b70b25cd6aa95d0d91a0d3236a8387d7671",
+    "snapshot_date": "2025-07-27"
+  },
+  "cian_sale_all.csv": {
+    "sha256": "a126cbfdf9c9eb215e240251a8f205a8a0c3ce296d87c16cae88111618a45f0a",
+    "snapshot_date": "2025-07-27"
+  }
+}

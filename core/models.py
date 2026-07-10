@@ -98,6 +98,7 @@ class Offer:
     price_per_sqm: float = 0.0
     segment_key: str = ""
     source: str = ""
+    source_snapshot_date: str = ""
     search_url: str = ""
     search_map_url: str = ""
     lat: float = 0.0   # координаты оффера (из map API или геокодирования)

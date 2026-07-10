@@ -203,6 +203,29 @@ class TestFormatAnalogsList:
         
         assert isinstance(result, str)
 
+    def test_format_historical_analogs_warns_and_omits_listing_link(self):
+        from bot.message_formatter import MessageFormatter
+        from core.models import Offer
+
+        historical = Offer(
+            id="700",
+            title="Исторический аналог",
+            address="Москва, Тверская улица, 12с17",
+            area=100.0,
+            price=20_000_000,
+            url="https://www.cian.ru/sale/commercial/700/",
+            type="sale",
+            lot_uuid="archive-lot",
+            source="historical_csv",
+            source_snapshot_date="2025-07-15",
+        )
+
+        result = MessageFormatter.format_analogs_list([historical])
+
+        assert "ИСТОРИЧЕСКИЙ ОРИЕНТИР" in result
+        assert "15.07.2025" in result
+        assert "https://www.cian.ru/sale/commercial/700/" not in result
+
 
 class TestFormatSubscriptionStats:
     """Тесты для format_subscription_stats"""

@@ -1431,6 +1431,183 @@ class TestMunicipalityCsvFallback:
         assert offers[0].price == pytest.approx(113_526_000.0)
         assert offers[0].price_per_sqm == pytest.approx(112_625.0)
 
+    def test_historical_loader_marks_snapshot_and_never_reads_sheets(
+        self, tmp_path, monkeypatch
+    ):
+        import hashlib
+        import json
+
+        import parser.google_sheets as google_sheets
+
+        sale_path = tmp_path / "cian_sale_all.csv"
+        self._write_csv(
+            sale_path,
+            [
+                {
+                    "ID объявления": "700",
+                    "Адрес": "Москва, Тверская улица, 12с17",
+                    "Район": "Тверской",
+                    "Площадь, м²": "100",
+                    "Цена за м²": "200000",
+                    "Общая стоимость, ₽": "20000000",
+                    "UUID лота": "archive-lot",
+                    "Ссылка": "https://www.cian.ru/sale/commercial/700/",
+                    "Сегмент": "office",
+                }
+            ],
+        )
+        manifest_path = tmp_path / "historical_cian_snapshots.json"
+        manifest_path.write_text(
+            json.dumps(
+                {
+                    sale_path.name: {
+                        "snapshot_date": "2025-07-15",
+                        "sha256": hashlib.sha256(sale_path.read_bytes()).hexdigest(),
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(
+            google_sheets,
+            "HISTORICAL_CSV_PATHS",
+            {"sale": sale_path, "rent": tmp_path / "missing-rent.csv"},
+            raising=False,
+        )
+        monkeypatch.setattr(
+            google_sheets,
+            "HISTORICAL_SNAPSHOT_MANIFEST_PATH",
+            manifest_path,
+            raising=False,
+        )
+
+        with patch.object(
+            google_sheets, "_get_offers_by_address_from_google_sheet"
+        ) as sheet_search:
+            offers = google_sheets.find_historical_analogs_by_address(
+                address="Москва, Тверская улица, 12с17",
+                radius_km=5.0,
+                district="Тверской",
+                street="Тверская улица",
+                city="Москва",
+                segment_key="office",
+                required_offer_types=("sale",),
+            )
+
+        assert [offer.id for offer in offers] == ["700"]
+        assert offers[0].source == "historical_csv"
+        assert offers[0].source_snapshot_date == "2025-07-15"
+        sheet_search.assert_not_called()
+
+        sale_path.write_text(
+            sale_path.read_text(encoding="utf-8") + "\n",
+            encoding="utf-8",
+        )
+        tampered = google_sheets.find_historical_analogs_by_address(
+            address="Москва, Тверская улица, 12с17",
+            radius_km=5.0,
+            district="Тверской",
+            street="Тверская улица",
+            city="Москва",
+            segment_key="office",
+            required_offer_types=("sale",),
+        )
+        assert tampered == []
+
+    @pytest.mark.asyncio
+    async def test_historical_fallback_filters_full_snapshot_before_limit(
+        self, tmp_path, monkeypatch
+    ):
+        import hashlib
+        import json
+
+        from bot.analog_search import AnalogSearchService
+        import parser.google_sheets as google_sheets
+        from parser.chrome_singleton import CianAccessBlockedError
+
+        sale_path = tmp_path / "cian_sale_all.csv"
+        rows = [
+            {
+                "ID объявления": str(index),
+                "Адрес": "Москва, Тверская улица, 12с17",
+                "Район": "Тверской",
+                "Площадь, м²": "1000",
+                "Цена за м²": "200000",
+                "Общая стоимость, ₽": "200000000",
+                "UUID лота": f"archive-{index}",
+                "Ссылка": f"https://www.cian.ru/sale/commercial/{index}/",
+                "Сегмент": "office",
+            }
+            for index in range(1, 7)
+        ]
+        rows.append(
+            {
+                "ID объявления": "700",
+                "Адрес": "Москва, Тверская улица, 12с17",
+                "Район": "Тверской",
+                "Площадь, м²": "100",
+                "Цена за м²": "200000",
+                "Общая стоимость, ₽": "20000000",
+                "UUID лота": "archive-relevant",
+                "Ссылка": "https://www.cian.ru/sale/commercial/700/",
+                "Сегмент": "office",
+            }
+        )
+        self._write_csv(sale_path, rows)
+        manifest_path = tmp_path / "historical_cian_snapshots.json"
+        manifest_path.write_text(
+            json.dumps(
+                {
+                    sale_path.name: {
+                        "snapshot_date": "2025-07-15",
+                        "sha256": hashlib.sha256(sale_path.read_bytes()).hexdigest(),
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(
+            google_sheets,
+            "HISTORICAL_CSV_PATHS",
+            {"sale": sale_path, "rent": tmp_path / "missing-rent.csv"},
+            raising=False,
+        )
+        monkeypatch.setattr(
+            google_sheets,
+            "HISTORICAL_SNAPSHOT_MANIFEST_PATH",
+            manifest_path,
+            raising=False,
+        )
+
+        with patch("parser.google_sheets.reset_geocode_counter"), \
+             patch("bot.analog_search.ANALOG_SEARCH_LIVE_ONLY", True), \
+             patch("parser.live_analog_search.is_live_search_enabled", return_value=True), \
+             patch(
+                 "parser.live_analog_search.search_analogs_live",
+                 new_callable=AsyncMock,
+                 side_effect=CianAccessBlockedError("CIAN WAF"),
+             ), \
+             patch.dict(
+                 "bot.analog_search.CONFIG",
+                 {"final_offer_validation_enabled": True},
+                 clear=False,
+             ), \
+             patch.object(
+                 AnalogSearchService, "_is_offer_url_active_sync"
+             ) as validate_url:
+            result = await AnalogSearchService.find_analogs_for_address(
+                address="Москва, Тверская улица, 12с17",
+                district="Тверской",
+                street="Тверская улица",
+                city="Москва",
+                area=100.0,
+                segment_key="office",
+                required_offer_types=("sale",),
+            )
+
+        assert [offer.id for offer in result] == ["700"]
+        validate_url.assert_not_called()
+
 
 # ---------------------------------------------------------------------------
 # Новые тесты: Tier-2 live search
@@ -1464,6 +1641,245 @@ class TestTier2LiveSearch:
             url=f"https://cian.ru/{id_val}",
             lot_uuid="test-uuid",
         )
+
+    @pytest.mark.asyncio
+    async def test_live_access_block_falls_back_to_labeled_historical_benchmark(self):
+        from bot.analog_search import AnalogSearchService
+        from bot.search_trace import SearchTrace
+        from parser.chrome_singleton import CianAccessBlockedError
+
+        historical = self._make_offer(
+            700,
+            "sale",
+            price=20_000_000,
+            address="Москва, Тверская улица, 12с17",
+        )
+        historical.area = 100.0
+        historical.price_per_sqm = 200_000.0
+        historical.source = "historical_csv"
+        historical.source_snapshot_date = "2025-07-15"
+        trace = SearchTrace()
+        blocked = CianAccessBlockedError("CIAN WAF")
+
+        with patch("parser.google_sheets.reset_geocode_counter"), \
+             patch("bot.analog_search.ANALOG_SEARCH_LIVE_ONLY", True), \
+             patch("parser.live_analog_search.is_live_search_enabled", return_value=True), \
+             patch(
+                 "parser.live_analog_search.search_analogs_live",
+                 new_callable=AsyncMock,
+                 side_effect=blocked,
+             ) as mock_live, \
+             patch(
+                 "parser.google_sheets.find_historical_analogs_by_address",
+                 return_value=[historical],
+                 create=True,
+             ), \
+             patch.dict(
+                 "bot.analog_search.CONFIG",
+                 {"final_offer_validation_enabled": True},
+                 clear=False,
+             ), \
+             patch.object(
+                 AnalogSearchService, "_is_offer_url_active_sync"
+             ) as validate_url:
+            result = await AnalogSearchService.find_analogs_for_address(
+                address="Москва, Тверская улица, 12с17",
+                district="Тверской",
+                street="Тверская улица",
+                city="Москва",
+                area=100.0,
+                segment_key="office",
+                required_offer_types=("sale",),
+                search_trace=trace,
+            )
+
+        assert [offer.id for offer in result] == ["700"]
+        assert result[0].source == "historical_csv"
+        assert result[0].source_snapshot_date == "2025-07-15"
+        mock_live.assert_awaited_once()
+        stages = [event.stage for event in trace.events]
+        assert stages.index("live_failure") < stages.index("historical_fallback")
+        assert "final_validation" in stages
+        validate_url.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_live_timeout_falls_back_to_labeled_historical_benchmark(self):
+        from bot.analog_search import AnalogSearchService
+        from bot.search_trace import SearchTrace
+        from parser.live_analog_search import LiveSearchTimeoutError
+
+        historical = self._make_offer(
+            702,
+            "sale",
+            price=20_000_000,
+            address="Москва, Тверская улица, 12с17",
+        )
+        historical.area = 100.0
+        historical.price_per_sqm = 200_000.0
+        historical.source = "historical_csv"
+        historical.source_snapshot_date = "2025-07-15"
+        trace = SearchTrace()
+        timed_out = LiveSearchTimeoutError("live search timed out")
+
+        with patch("parser.google_sheets.reset_geocode_counter"), \
+             patch("bot.analog_search.ANALOG_SEARCH_LIVE_ONLY", True), \
+             patch("parser.live_analog_search.is_live_search_enabled", return_value=True), \
+             patch(
+                 "parser.live_analog_search.search_analogs_live",
+                 new_callable=AsyncMock,
+                 side_effect=timed_out,
+             ) as mock_live, \
+             patch(
+                 "parser.google_sheets.find_historical_analogs_by_address",
+                 return_value=[historical],
+             ), \
+             patch.dict(
+                 "bot.analog_search.CONFIG",
+                 {"final_offer_validation_enabled": True},
+                 clear=False,
+             ), \
+             patch.object(
+                 AnalogSearchService, "_is_offer_url_active_sync"
+             ) as validate_url:
+            result = await AnalogSearchService.find_analogs_for_address(
+                address="Москва, Тверская улица, 12с17",
+                district="Тверской",
+                street="Тверская улица",
+                city="Москва",
+                area=100.0,
+                segment_key="office",
+                required_offer_types=("sale",),
+                search_trace=trace,
+            )
+
+        assert [offer.id for offer in result] == ["702"]
+        mock_live.assert_awaited_once()
+        live_failure_event = next(
+            event for event in trace.events if event.stage == "live_failure"
+        )
+        assert live_failure_event.detail == "live_timeout"
+        validate_url.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_chrome_startup_failure_uses_historical_fallback(self):
+        from bot.analog_search import AnalogSearchService
+        from parser.chrome_singleton import ChromeStartupError
+
+        historical = self._make_offer(
+            703,
+            "sale",
+            price=20_000_000,
+            address="Москва, Тверская улица, 12с17",
+        )
+        historical.area = 100.0
+        historical.source = "historical_csv"
+        historical.source_snapshot_date = "2025-07-15"
+
+        with patch("parser.google_sheets.reset_geocode_counter"), \
+             patch("bot.analog_search.ANALOG_SEARCH_LIVE_ONLY", True), \
+             patch("parser.live_analog_search.is_live_search_enabled", return_value=True), \
+             patch(
+                 "parser.live_analog_search.search_analogs_live",
+                 new_callable=AsyncMock,
+                 side_effect=ChromeStartupError("Chrome failed"),
+             ), \
+             patch(
+                 "parser.google_sheets.find_historical_analogs_by_address",
+                 return_value=[historical],
+             ), \
+             patch.dict(
+                 "bot.analog_search.CONFIG",
+                 {"final_offer_validation_enabled": True},
+                 clear=False,
+             ):
+            result = await AnalogSearchService.find_analogs_for_address(
+                address="Москва, Тверская улица, 12с17",
+                district="Тверской",
+                street="Тверская улица",
+                city="Москва",
+                area=100.0,
+                segment_key="office",
+                required_offer_types=("sale",),
+            )
+
+        assert [offer.id for offer in result] == ["703"]
+
+    @pytest.mark.asyncio
+    async def test_irrelevant_historical_rows_preserve_original_live_error(self):
+        from bot.analog_search import AnalogSearchService
+        from parser.chrome_singleton import CianAccessBlockedError
+
+        irrelevant = self._make_offer(
+            701,
+            "sale",
+            price=100_000_000,
+            address="Москва, Тверская улица, 12с17",
+        )
+        irrelevant.area = 1_000.0
+        irrelevant.source = "historical_csv"
+        irrelevant.source_snapshot_date = "2025-07-15"
+        blocked = CianAccessBlockedError("CIAN WAF")
+
+        with patch("parser.google_sheets.reset_geocode_counter"), \
+             patch("bot.analog_search.ANALOG_SEARCH_LIVE_ONLY", True), \
+             patch("parser.live_analog_search.is_live_search_enabled", return_value=True), \
+             patch(
+                 "parser.live_analog_search.search_analogs_live",
+                 new_callable=AsyncMock,
+                 side_effect=blocked,
+             ), \
+             patch(
+                 "parser.google_sheets.find_historical_analogs_by_address",
+                 return_value=[irrelevant],
+             ), \
+             patch.dict(
+                 "bot.analog_search.CONFIG",
+                 {"final_offer_validation_enabled": False},
+                 clear=False,
+             ):
+            with pytest.raises(CianAccessBlockedError) as caught:
+                await AnalogSearchService.find_analogs_for_address(
+                    address="Москва, Тверская улица, 12с17",
+                    district="Тверской",
+                    street="Тверская улица",
+                    city="Москва",
+                    area=100.0,
+                    segment_key="office",
+                    required_offer_types=("sale",),
+                )
+
+        assert caught.value is blocked
+
+    @pytest.mark.asyncio
+    async def test_historical_loader_failure_preserves_original_live_error(self):
+        from bot.analog_search import AnalogSearchService
+        from parser.chrome_singleton import CianAccessBlockedError
+
+        blocked = CianAccessBlockedError("CIAN WAF")
+        with patch("parser.google_sheets.reset_geocode_counter"), \
+             patch("bot.analog_search.ANALOG_SEARCH_LIVE_ONLY", True), \
+             patch("parser.live_analog_search.is_live_search_enabled", return_value=True), \
+             patch(
+                 "parser.live_analog_search.search_analogs_live",
+                 new_callable=AsyncMock,
+                 side_effect=blocked,
+             ), \
+             patch(
+                 "parser.google_sheets.find_historical_analogs_by_address",
+                 side_effect=OSError("snapshot unreadable"),
+             ):
+            with pytest.raises(CianAccessBlockedError) as caught:
+                await AnalogSearchService.find_analogs_for_address(
+                    address="Москва, Тверская улица, 12с17",
+                    district="Тверской",
+                    street="Тверская улица",
+                    city="Москва",
+                    area=100.0,
+                    segment_key="office",
+                    required_offer_types=("sale",),
+                )
+
+        assert caught.value is blocked
 
     @pytest.mark.asyncio
     async def test_csv_enough_no_live(self):

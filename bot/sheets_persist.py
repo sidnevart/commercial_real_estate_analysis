@@ -61,7 +61,19 @@ def persist_on_demand_analogs(offers: List[Offer], source: str) -> str:
     Returns: сгенерированный lot_uuid (пустая строка при неудаче).
     """
     lot_uuid = str(uuid.uuid4())
-    sale, rent = _split_by_type(offers)
+    current_offers = [
+        offer
+        for offer in (offers or [])
+        if (getattr(offer, "source", "") or "") != "historical_csv"
+    ]
+    skipped_historical = len(offers or []) - len(current_offers)
+    if skipped_historical:
+        logger.info(
+            "On-demand persist (%s): skipped %d historical CSV offers",
+            source,
+            skipped_historical,
+        )
+    sale, rent = _split_by_type(current_offers)
     for o in sale + rent:
         try:
             o.lot_uuid = lot_uuid

@@ -27,6 +27,7 @@ from core.geocoder import geocode_address
 from core.market_analyzer import Segment, DealType
 from core.config import CONFIG
 from bot.handlers.shared import heavy_semaphore, get_waiting_message
+from bot.message_formatter import MessageFormatter
 from core.lot_evaluator import (
     LotEvaluationInput,
     LotEvaluationResult,
@@ -1280,6 +1281,12 @@ def format_evaluation_result(result: LotEvaluationResult) -> str:
         f"• {price_per_sqm_label}: {result.price_per_sqm:,.0f} {price_per_sqm_unit}\n"
         f"• {market_price_per_sqm_label}: {result.market_price_per_sqm:,.0f} {price_per_sqm_unit}\n"
     )
+
+    historical_warning = MessageFormatter.historical_benchmark_warning(
+        result.all_analogs or result.analogs
+    )
+    if historical_warning:
+        text += f"\n{historical_warning}\n"
     
     # Отклонение с эмодзи
     if result.market_deviation_percent < 0:

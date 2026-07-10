@@ -659,6 +659,38 @@ class TestFindAnalogs:
         assert kwargs["street"] == ""
         assert kwargs["required_offer_types"] == ("sale",)
 
+    @pytest.mark.asyncio
+    async def test_find_analogs_preserves_classified_live_timeout(self):
+        from core.market_analyzer import (
+            DealType,
+            MarketAnalysisInput,
+            MarketAnalyzer,
+            Segment,
+        )
+        from parser.live_analog_search import LiveSearchTimeoutError
+
+        analyzer = MarketAnalyzer()
+        input_data = MarketAnalysisInput(
+            address="Москва, Тверская улица, 12с17",
+            normalized_address="Москва, Тверская улица, 12с17",
+            latitude=55.76,
+            longitude=37.61,
+            segment=Segment.OFFICE,
+            area=100.0,
+            deal_type=DealType.SALE,
+        )
+        timed_out = LiveSearchTimeoutError("live search timed out")
+
+        with patch(
+            "bot.analog_search.AnalogSearchService.find_analogs_for_address",
+            new_callable=AsyncMock,
+            side_effect=timed_out,
+        ):
+            with pytest.raises(LiveSearchTimeoutError) as caught:
+                await analyzer._find_analogs(input_data)
+
+        assert caught.value is timed_out
+
 
 class TestDealTypeFiltering:
     """Tests for deal type filtering in analyze"""

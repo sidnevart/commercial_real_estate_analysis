@@ -58,3 +58,13 @@ def test_cian_block_remains_typed_when_pool_is_exhausted_afterwards():
             RuntimeError("рабочий пул прокси пуст"),
             CianAccessBlockedError("cian-captcha"),
         )
+
+
+def test_generic_driver_creation_error_is_classified():
+    from parser.chrome_singleton import (
+        ChromeStartupError,
+        _raise_driver_creation_error,
+    )
+
+    with pytest.raises(ChromeStartupError, match="Не удалось создать Chrome"):
+        _raise_driver_creation_error(RuntimeError("driver mismatch"), None)

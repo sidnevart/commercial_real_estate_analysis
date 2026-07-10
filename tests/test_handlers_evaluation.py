@@ -823,6 +823,43 @@ class TestFormatEvaluationResult:
         assert "Тверская" in formatted
         assert "100" in formatted  # площадь
         assert "12.0%" in formatted  # доходность
+
+    def test_format_always_warns_about_historical_benchmark(self):
+        from core.lot_evaluator import LotEvaluationResult, Verdict
+        from core.models import Offer
+
+        historical = Offer(
+            id="700",
+            title="Исторический аналог",
+            address="Москва, Тверская улица, 12с17",
+            area=100.0,
+            price=20_000_000,
+            url="https://www.cian.ru/sale/commercial/700/",
+            type="sale",
+            lot_uuid="archive-lot",
+            source="historical_csv",
+            source_snapshot_date="2025-07-15",
+        )
+        result = LotEvaluationResult(
+            success=True,
+            address="Москва, ул. Тверская, д. 1",
+            segment="Офис",
+            area=100.0,
+            price=10_000_000,
+            price_per_sqm=100_000,
+            market_price_per_sqm=120_000,
+            market_deviation_percent=-16.7,
+            verdict=Verdict.PROFITABLE,
+            explanation="Историческая оценка.",
+            deal_type="Покупка",
+            all_analogs=[historical],
+        )
+
+        formatted = format_evaluation_result(result)
+
+        assert "ИСТОРИЧЕСКИЙ ОРИЕНТИР" in formatted
+        assert "15.07.2025" in formatted
+        assert "не подтверждает активность объявлений" in formatted
     
     def test_format_not_profitable_result(self):
         """Форматирование невыгодного результата"""

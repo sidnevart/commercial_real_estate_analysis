@@ -21,9 +21,46 @@ class MessageFormatter:
             return "CIAN live"
         if source == "csv":
             return "локальная CSV/таблица"
+        if source == "historical_csv":
+            snapshot_date = getattr(offer, "source_snapshot_date", "") or ""
+            suffix = f" ({snapshot_date})" if snapshot_date else ""
+            return f"исторический CSV{suffix}"
         if source == "offers_cache":
             return "SQLite-кэш"
         return source or "неизвестно"
+
+    @staticmethod
+    def historical_benchmark_warning(offers: List[Offer]) -> str:
+        historical = [
+            offer
+            for offer in (offers or [])
+            if (getattr(offer, "source", "") or "") == "historical_csv"
+        ]
+        if not historical:
+            return ""
+
+        snapshot_dates = sorted(
+            {
+                getattr(offer, "source_snapshot_date", "") or ""
+                for offer in historical
+                if getattr(offer, "source_snapshot_date", "")
+            }
+        )
+        display_dates = []
+        for value in snapshot_dates:
+            try:
+                display_dates.append(
+                    datetime.strptime(value, "%Y-%m-%d").strftime("%d.%m.%Y")
+                )
+            except ValueError:
+                display_dates.append(value)
+        date_suffix = (
+            f" · снимок от {', '.join(display_dates)}" if display_dates else ""
+        )
+        return (
+            f"⚠️ <b>ИСТОРИЧЕСКИЙ ОРИЕНТИР</b>{date_suffix}\n"
+            "Снимок помогает оценить рынок, но не подтверждает активность объявлений."
+        )
 
     @staticmethod
     def _analog_trace_markdown(offer: Offer) -> str:
@@ -241,7 +278,8 @@ class MessageFormatter:
         sale_offers = [o for o in offers if getattr(o, 'type', 'sale') == 'sale']
         rent_offers = [o for o in offers if getattr(o, 'type', 'rent') == 'rent']
         
-        message = ""
+        historical_warning = MessageFormatter.historical_benchmark_warning(offers)
+        message = f"{historical_warning}\n\n" if historical_warning else ""
         
         # Продажа
         if sale_offers:
@@ -276,7 +314,9 @@ class MessageFormatter:
                     message += f"   • *Район:* {offer.district}\n"
                 
                 # Ссылка если есть
-                if hasattr(offer, 'url') and offer.url:
+                if getattr(offer, "source", "") == "historical_csv":
+                    message += "   🗄️ Архивная строка (ссылка не публикуется)\n"
+                elif hasattr(offer, 'url') and offer.url:
                     message += f"   🔗 [Ссылка]({offer.url})\n"
 
                 if MessageFormatter.analog_debug_enabled():
@@ -312,7 +352,9 @@ class MessageFormatter:
                     message += f"   • *Район:* {offer.district}\n"
                 
                 # Ссылка если есть
-                if hasattr(offer, 'url') and offer.url:
+                if getattr(offer, "source", "") == "historical_csv":
+                    message += "   🗄️ Архивная строка (ссылка не публикуется)\n"
+                elif hasattr(offer, 'url') and offer.url:
                     message += f"   🔗 [Ссылка]({offer.url})\n"
 
                 if MessageFormatter.analog_debug_enabled():

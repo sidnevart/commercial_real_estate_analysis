@@ -621,3 +621,39 @@ class TestFormatResult:
             formatted = format_market_analysis_result(result)
 
         assert "raw source: CIAN live" in formatted
+
+    def test_format_always_warns_about_historical_benchmark(self):
+        analog = MagicMock()
+        analog.address = "Москва, ул. Тверская, д. 5"
+        analog.area = 120
+        analog.price = 18_000_000
+        analog.url = "https://www.cian.ru/sale/commercial/700/"
+        analog.source = "historical_csv"
+        analog.source_snapshot_date = "2025-07-15"
+        analog.distance_to_lot = 1.2
+        analog.district = "тверской"
+        analog.search_url = ""
+        analog.search_map_url = ""
+
+        result = MagicMock()
+        result.deal_type = "Покупка"
+        result.address = "Москва, ул. Тверская, д. 1"
+        result.segment = "Офис"
+        result.area = 150
+        result.median_price_per_sqm = 200000
+        result.min_price_per_sqm = 150000
+        result.max_price_per_sqm = 300000
+        result.estimated_value = 30000000
+        result.gap_yearly = 0
+        result.gap_monthly = 0
+        result.analogs_count = 1
+        result.market_comment = "Историческая оценка"
+        result.analogs = [analog]
+
+        formatted = format_market_analysis_result(result)
+
+        assert "ИСТОРИЧЕСКИЙ ОРИЕНТИР" in formatted
+        assert "15.07.2025" in formatted
+        assert "не подтверждает активность объявлений" in formatted
+        assert "Архивная строка" in formatted
+        assert '<a href="https://www.cian.ru/sale/commercial/700/">Открыть</a>' not in formatted

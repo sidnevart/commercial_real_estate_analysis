@@ -72,6 +72,12 @@ class TestOfferViaLabel:
         offer = _make_offer(source="csv")
         assert self.label_fn(offer) == "📂 CSV"
 
+    def test_historical_csv_includes_snapshot_date(self):
+        offer = _make_offer(source="historical_csv")
+        offer.source_snapshot_date = "2025-07-15"
+
+        assert self.label_fn(offer) == "🗄️ архив (2025-07-15)"
+
     def test_live_no_fallback(self):
         offer = _make_offer(source="live", fallback_strategy="")
         assert self.label_fn(offer) == "🔄 cat.php"
@@ -202,6 +208,21 @@ class TestSearchTraceRender:
         trace.final_offers = [offer]
         rendered = trace.render_telegram()
         assert "map_api" in rendered
+
+    def test_historical_offer_trace_omits_stale_listing_link(self):
+        trace = self.SearchTrace()
+        offer = _make_offer(
+            source="historical_csv",
+            offer_id="700",
+            url="https://www.cian.ru/sale/commercial/700/",
+        )
+        offer.source_snapshot_date = "2025-07-15"
+        trace.final_offers = [offer]
+
+        rendered = trace.render_telegram()
+
+        assert "🗄️ архив (2025-07-15)" in rendered
+        assert "https://www.cian.ru/sale/commercial/700/" not in rendered
 
     def test_truncation_never_splits_anchor_tag(self):
         """

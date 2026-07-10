@@ -569,6 +569,12 @@ def format_market_analysis_result(result) -> str:
         f"• Диапазон: {result.min_price_per_sqm:,.0f} — {result.max_price_per_sqm:,.0f} {price_unit}\n"
         f"• {value_label}: <b>{result.estimated_value:,.0f}</b> ₽"
     )
+
+    historical_warning = MessageFormatter.historical_benchmark_warning(
+        result.analogs
+    )
+    if historical_warning:
+        text += f"\n\n{historical_warning}"
     
     if result.gap_yearly > 0:
         text += f"\n• ГАП (годовой): <b>{result.gap_yearly:,.0f}</b> ₽"
@@ -624,7 +630,9 @@ def format_market_analysis_result(result) -> str:
                 text += "\n"
             elif district_name:
                 text += f"   📍 {district_name}\n"
-            if analog.url:
+            if getattr(analog, "source", "") == "historical_csv":
+                text += "   🗄️ Архивная строка (ссылка не публикуется)\n"
+            elif analog.url:
                 _su = getattr(analog, "search_url", "") or ""
                 _smu = getattr(analog, "search_map_url", "") or ""
                 _src_url = _su or _smu

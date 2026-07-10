@@ -1,4 +1,5 @@
 from __future__ import annotations
+import hashlib
 import logging
 import json
 import os
@@ -25,6 +26,13 @@ _geocode_request_counter: int = 0
 
 logger = logging.getLogger(__name__)
 LEGACY_CSV_DEFAULT_SEGMENT_KEY = "office"
+HISTORICAL_CSV_PATHS = {
+    "sale": Path(__file__).parent.parent / "cian_sale_all.csv",
+    "rent": Path(__file__).parent.parent / "cian_rent_all.csv",
+}
+HISTORICAL_SNAPSHOT_MANIFEST_PATH = (
+    Path(__file__).parent.parent / "historical_cian_snapshots.json"
+)
 
 
 _BROAD_CITY_FALLBACK_BLOCKLIST = {
@@ -914,6 +922,96 @@ def _get_offers_from_local_csv(
     except Exception as e:
         logger.error(f"❌ Ошибка чтения CSV: {e}")
         return []
+
+
+def find_historical_analogs_by_address(
+    address: str,
+    radius_km: float = 3.0,
+    district: str = "",
+    street: str = "",
+    city: str = "",
+    segment_key: str = LEGACY_CSV_DEFAULT_SEGMENT_KEY,
+    required_offer_types: Tuple[str, ...] = ("sale", "rent"),
+) -> List[Offer]:
+    """Load a verified, dated local snapshot without using Google Sheets."""
+    result: List[Offer] = []
+    try:
+        manifest = json.loads(
+            Path(HISTORICAL_SNAPSHOT_MANIFEST_PATH).read_text(encoding="utf-8")
+        )
+    except (OSError, ValueError, TypeError) as exc:
+        logger.warning("Historical snapshot manifest is unavailable: %s", exc)
+        return result
+    if not isinstance(manifest, dict):
+        logger.warning("Historical snapshot manifest must be a JSON object")
+        return result
+
+    requested_types = tuple(
+        offer_type
+        for offer_type in required_offer_types
+        if offer_type in HISTORICAL_CSV_PATHS
+    )
+
+    for offer_type in requested_types:
+        csv_path = Path(HISTORICAL_CSV_PATHS[offer_type])
+        if not csv_path.is_file():
+            logger.warning(
+                "Historical %s snapshot is missing: %s",
+                offer_type,
+                csv_path,
+            )
+            continue
+
+        metadata = manifest.get(csv_path.name, {})
+        if not isinstance(metadata, dict):
+            logger.warning(
+                "Historical %s snapshot metadata is invalid",
+                offer_type,
+            )
+            continue
+        snapshot_date = str(metadata.get("snapshot_date", "")).strip()
+        expected_sha256 = str(metadata.get("sha256", "")).strip().lower()
+        try:
+            datetime.strptime(snapshot_date, "%Y-%m-%d")
+        except ValueError:
+            logger.warning(
+                "Historical %s snapshot has no valid immutable date metadata",
+                offer_type,
+            )
+            continue
+
+        try:
+            actual_sha256 = hashlib.sha256(csv_path.read_bytes()).hexdigest()
+        except OSError as exc:
+            logger.warning(
+                "Historical %s snapshot cannot be read: %s",
+                offer_type,
+                exc,
+            )
+            continue
+        if not expected_sha256 or actual_sha256 != expected_sha256:
+            logger.warning(
+                "Historical %s snapshot does not match its manifest checksum",
+                offer_type,
+            )
+            continue
+
+        offers = _get_offers_from_local_csv(
+            csv_path=csv_path,
+            address=address,
+            radius_km=radius_km,
+            offer_type=offer_type,
+            district=district,
+            street=street,
+            city=city,
+            segment_key=segment_key,
+        )
+        for offer in offers:
+            offer.source = "historical_csv"
+            offer.source_snapshot_date = snapshot_date
+        result.extend(offers)
+
+    return result
 
 
 def _get_offers_by_address_from_google_sheet(
