@@ -13,6 +13,13 @@ import time
 from dataclasses import dataclass
 from typing import Sequence
 
+# Worker-сабпроцесс исполняет этот же файл (--worker) с scripts/ в sys.path[0],
+# но без корня проекта — иначе `from parser.chrome_singleton import ...` падает с
+# ModuleNotFoundError и probe ложно рапортует startup_error. Добавляем корень проекта.
+_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, _PROJECT_ROOT)
+
 
 RESULT_PREFIX = "CHROME_PROBE_RESULT="
 VALID_STATUSES = {"ready", "startup_error", "cian_blocked", "timeout"}
