@@ -109,7 +109,14 @@ class ChromeSingleton:
             if self._driver and self._is_alive():
                 return self._driver
             logger.info("🔄 Chrome driver отсутствует или мёртв — (пере)создаём...")
-            self._create_driver()
+            try:
+                self._create_driver()
+            except (PermissionError, OSError) as e:
+                # Предстартовая подготовка (очистка zombie, профиль, temp-файлы)
+                # может упасть на permission/OS-ошибке (напр. psutil в macOS sandbox).
+                # Классифицируем как ChromeStartupError, чтобы верхний слой
+                # historical-fallback сработал, а не молчаливо выродилось в «0 аналогов».
+                raise ChromeStartupError(f"Не удалось подготовить Chrome: {e}") from e
             return self._driver
 
     def restart(self, reason: str = "", ban_proxy: bool = False) -> None:
@@ -177,7 +184,12 @@ class ChromeSingleton:
         self._cleanup_zombie_chrome(profile_dir)
 
     def _cleanup_zombie_chrome(self, profile_dir: Optional[str] = None) -> None:
-        """Убить зависшие chrome-процессы."""
+        """Убить зависшие chrome-процессы (best-effort).
+
+        Перечисление процессов — косметика очистки, а не требование корректности:
+        если прав на него нет (macOS sandbox, sysctl PermissionError), просто
+        пропускаем, не роняя создание Chrome и не маскируя это под «0 аналогов».
+        """
         try:
             import psutil
 
@@ -192,13 +204,17 @@ class ChromeSingleton:
                         ):
                             proc.kill()
                             killed += 1
-                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                except (psutil.NoSuchProcess, psutil.AccessDenied, PermissionError):
                     pass
             if killed:
                 logger.info(f"🔫 Убито {killed} zombie chrome процессов")
                 time.sleep(2)
         except ImportError:
             pass
+        except (PermissionError, OSError) as e:
+            logger.debug(
+                "zombie-cleanup пропущен: нет прав на перечисление процессов (%s)", e
+            )
 
     @staticmethod
     def _cleanup_temp_files() -> None:

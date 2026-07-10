@@ -1,4 +1,5 @@
 import pytest
+from unittest.mock import patch
 
 
 def test_detect_chrome_major_uses_explicit_override(monkeypatch):
@@ -68,3 +69,27 @@ def test_generic_driver_creation_error_is_classified():
 
     with pytest.raises(ChromeStartupError, match="Не удалось создать Chrome"):
         _raise_driver_creation_error(RuntimeError("driver mismatch"), None)
+
+
+def test_get_driver_classifies_pre_startup_cleanup_error():
+    from parser.chrome_singleton import ChromeSingleton, ChromeStartupError
+
+    chrome = ChromeSingleton()
+    chrome._driver = None
+    with patch.object(
+        chrome,
+        "_create_driver",
+        side_effect=PermissionError("process enumeration denied"),
+    ):
+        with pytest.raises(ChromeStartupError, match="подготовить Chrome"):
+            chrome.get_driver()
+
+
+def test_zombie_cleanup_is_best_effort_when_process_listing_is_denied():
+    from parser.chrome_singleton import ChromeSingleton
+
+    with patch(
+        "psutil.process_iter",
+        side_effect=PermissionError("sysctl denied"),
+    ):
+        ChromeSingleton()._cleanup_zombie_chrome()
