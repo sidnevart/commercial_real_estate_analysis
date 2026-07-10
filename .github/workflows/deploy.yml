@@ -25,6 +25,7 @@ jobs:
       SERVER_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
       PROXIES_FILE: ${{ secrets.PROXIES_FILE }}
       TELEGRAM_E2E_SESSION_B64: ${{ secrets.TELEGRAM_E2E_SESSION_B64 }}
+      DEPLOY_USE_PROXIES: ${{ vars.DEPLOY_USE_PROXIES || 'false' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -44,7 +45,11 @@ jobs:
           test -n "${{ secrets.SSH_PRIVATE_KEY_B64 }}"
           test -n "${{ secrets.PROD_ENV_FILE }}"
           test -n "${{ secrets.GSHEET_SERVICE_ACCOUNT_JSON_B64 }}"
-          test -n "${{ secrets.PROXIES_FILE }}"
+          case "$DEPLOY_USE_PROXIES" in
+            true) test -n "${{ secrets.PROXIES_FILE }}" ;;
+            false) ;;
+            *) echo "DEPLOY_USE_PROXIES must be true or false" >&2; exit 2 ;;
+          esac
 
       - name: Install deploy tools
         run: |
@@ -117,6 +122,7 @@ jobs:
             ./ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/"
 
       - name: Upload proxies file
+        if: ${{ env.DEPLOY_USE_PROXIES == 'true' }}
         run: |
           printf "%s" "$PROXIES_FILE" > proxies.txt
           scp -i ~/.ssh/deploy_key -P "$SSH_PORT" proxies.txt "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/proxies.txt"
@@ -170,9 +176,9 @@ jobs:
              fi
              echo 'parser_enabled set to true'
              if grep -q '^USE_PROXIES=' '$DEPLOY_PATH/.env'; then
-               sed -i 's/^USE_PROXIES=.*/USE_PROXIES=true/' '$DEPLOY_PATH/.env'
+               sed -i 's/^USE_PROXIES=.*/USE_PROXIES=$DEPLOY_USE_PROXIES/' '$DEPLOY_PATH/.env'
              else
-               echo 'USE_PROXIES=true' >> '$DEPLOY_PATH/.env'
+               echo 'USE_PROXIES=$DEPLOY_USE_PROXIES' >> '$DEPLOY_PATH/.env'
              fi
              if grep -q '^CHROME_PROXY_MODE=' '$DEPLOY_PATH/.env'; then
                sed -i 's/^CHROME_PROXY_MODE=.*/CHROME_PROXY_MODE=forwarder/' '$DEPLOY_PATH/.env'
@@ -194,7 +200,7 @@ jobs:
              else
                echo 'TORGI_PROXY_FILE=$DEPLOY_PATH/proxies_torgi.txt' >> '$DEPLOY_PATH/.env'
              fi
-             echo 'proxy/Xvfb flags set'"
+             echo 'proxy/Xvfb flags set: USE_PROXIES=$DEPLOY_USE_PROXIES'"
 
       - name: Install dependencies and restart service
         run: |

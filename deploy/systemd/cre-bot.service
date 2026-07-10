@@ -14,7 +14,6 @@ Environment=PYTHONUNBUFFERED=1
 Environment=DISPLAY=:99
 Environment=XDG_RUNTIME_DIR=/run/cre-bot
 Environment=CIAN_CHROME_PROFILE_DIR=/var/lib/cre-bot/cian-profile
-Environment=USE_PROXIES=true
 Environment=CHROME_PROXY_MODE=forwarder
 Environment=CIAN_HEADLESS=false
 ExecStart=/opt/commercial_real_estate/venv/bin/python run_bot.py

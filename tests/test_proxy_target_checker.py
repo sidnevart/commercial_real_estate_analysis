@@ -81,7 +81,19 @@ def test_deployment_keeps_browser_windowed_under_xvfb():
     assert "Environment=DISPLAY=:99" in service
     assert "Environment=CIAN_HEADLESS=false" in service
     assert "Environment=CHROME_PROXY_MODE=forwarder" in service
+    assert "Environment=USE_PROXIES=" not in service
     assert "CIAN_CHROME_PROFILE_DIR=/var/lib/cre-bot/cian-profile" in service
     assert "Requires=cre-xvfb.service" in service
     assert "ExecStartPre=/usr/bin/rm -f /tmp/.X99-lock" in xvfb
     assert "ExecStart=/usr/bin/Xvfb :99" in xvfb
+
+
+def test_deploy_route_can_be_selected_without_editing_systemd_unit():
+    root = Path(__file__).resolve().parents[1]
+    deploy_local = (root / "deploy/deploy_local.sh").read_text(encoding="utf-8")
+    workflow = (root / ".github/workflows/deploy.yml").read_text(encoding="utf-8")
+
+    assert 'DEPLOY_USE_PROXIES="${DEPLOY_USE_PROXIES:-true}"' in deploy_local
+    assert '"USE_PROXIES=$DEPLOY_USE_PROXIES"' in deploy_local
+    assert "DEPLOY_USE_PROXIES: ${{ vars.DEPLOY_USE_PROXIES || 'false' }}" in workflow
+    assert "USE_PROXIES=$DEPLOY_USE_PROXIES" in workflow

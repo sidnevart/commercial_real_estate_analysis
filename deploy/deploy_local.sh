@@ -10,6 +10,7 @@
 #   PROXIES_FILE="$HOME/Downloads/Proxy Servers.txt"
 #   CIAN_PROXIES_FILE=/path/to/cian-proxies.txt
 #   TORGI_PROXIES_FILE=/path/to/torgi-proxies.txt
+#   DEPLOY_USE_PROXIES=false  # прямой доступ к CIAN/Torgi
 #   SERVICE_NAME=cre-bot.service
 #
 # Что делает: rsync кода -> scp .env/proxies/sa_gsheet/session -> pip install ->
@@ -27,6 +28,13 @@ SERVICE_NAME="${SERVICE_NAME:-cre-bot.service}"
 PROXIES_FILE="${PROXIES_FILE:-$HOME/Downloads/Proxy Servers.txt}"
 CIAN_PROXIES_FILE="${CIAN_PROXIES_FILE:-$PROXIES_FILE}"
 TORGI_PROXIES_FILE="${TORGI_PROXIES_FILE:-$PROXIES_FILE}"
+DEPLOY_USE_PROXIES="${DEPLOY_USE_PROXIES:-true}"
+DEPLOY_USE_PROXIES="$(printf '%s' "$DEPLOY_USE_PROXIES" | tr '[:upper:]' '[:lower:]')"
+
+case "$DEPLOY_USE_PROXIES" in
+  true|false) ;;
+  *) echo "ERROR: DEPLOY_USE_PROXIES должен быть true или false" >&2; exit 2 ;;
+esac
 
 # Рабочая директория — корень репо (родитель deploy/)
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -67,9 +75,9 @@ if [ ! -f "$REPO_ROOT/.env" ]; then
   echo "WARN: локальный .env не найден — .env не зальётся; создай его по .env.example"
 else
   cp "$REPO_ROOT/.env" /tmp/cre_env.prod
-  # Принудительно prod-режим + прокси + Xvfb (Chrome не headless)
+  # Принудительно prod-режим + выбранный сетевой маршрут + Xvfb.
   for kv in "LOCAL_MODE=false" "PARSER_ENABLED=true" "SCHEDULER_ENABLED=true" \
-            "USE_PROXIES=true" "CHROME_PROXY_MODE=forwarder" "CIAN_HEADLESS=false" \
+            "USE_PROXIES=$DEPLOY_USE_PROXIES" "CHROME_PROXY_MODE=forwarder" "CIAN_HEADLESS=false" \
             "CIAN_PROXY_FILE=$DEPLOY_PATH/proxies_cian.txt" \
             "TORGI_PROXY_FILE=$DEPLOY_PATH/proxies_torgi.txt"; do
     k="${kv%%=*}"
