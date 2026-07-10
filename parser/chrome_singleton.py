@@ -49,6 +49,32 @@ def _cian_block_marker(page_source: str) -> str | None:
     return next((marker for marker in _CIAN_BLOCK_MARKERS if marker in lowered), None)
 
 
+def _normal_chrome_ua(chrome_major: Optional[int]) -> str:
+    """Обычный User-Agent Chrome БЕЗ подстроки 'HeadlessChrome'.
+
+    В headless-режиме undetected-chromedriver оставляет 'HeadlessChrome' в UA, и
+    CIAN WAF блокирует ровно по этому маркеру (страница 'Ошибка - Циан',
+    код cian_waf_block). Подставляем нормальный UA под detected-версию Chrome:
+    на macOS — macOS-UA, на сервере (Linux) — Windows-UA (наименее подозрительный
+    десктоп). Эмпирически этого достаточно — CIAN грузится полностью в headless.
+    """
+    ver = chrome_major or 149
+    plat = "Macintosh; Intel Mac OS X 10_15_7" if sys.platform == "darwin" else "Windows NT 10.0; Win64; x64"
+    return (
+        f"Mozilla/5.0 ({plat}) AppleWebKit/537.36 (KHTML, like Gecko) "
+        f"Chrome/{ver}.0.0.0 Safari/537.36"
+    )
+
+
+# CDP-стелс для headless: убираем navigator.webdriver и фиксируем languages.
+# Запускается на каждом новом документе через Page.addScriptToEvaluateOnNewDocument.
+_HEADLESS_STEALTH_JS = (
+    "Object.defineProperty(navigator,'webdriver',{get:()=>undefined});"
+    "Object.defineProperty(navigator,'languages',{get:()=>['ru-RU','ru','en-US','en']});"
+    "window.chrome = window.chrome || {runtime:{}};"
+)
+
+
 class CianAccessBlockedError(RuntimeError):
     """CIAN returned a captcha/WAF page instead of a usable browser route."""
 
@@ -299,7 +325,10 @@ class ChromeSingleton:
                 opts.add_argument("--disable-plugins")
                 # НЕ используем --disable-javascript — CIAN показывает Captcha!
                 # НЕ используем --disable-images — маркер бота
-                # НЕ ставим фиксированный user-agent — UC сам патчит его
+                # Фиксированный user-agent нужен ТОЛЬКО в headless: UC оставляет
+                # 'HeadlessChrome' в UA, и CIAN WAF блокирует по нему (см. _normal_chrome_ua).
+                if use_headless:
+                    opts.add_argument(f"--user-agent={_normal_chrome_ua(chrome_major)}")
                 opts.add_argument("--ignore-certificate-errors")
                 opts.add_argument("--ignore-ssl-errors")
                 opts.add_argument("--disable-background-timer-throttling")
@@ -363,6 +392,21 @@ class ChromeSingleton:
                     driver_kwargs["headless"] = "new"
 
                 driver = uc.Chrome(**driver_kwargs)
+
+                # В headless дополнительно закрепляем нормальный UA и стелс через CDP
+                # (на каждом новом документе), чтобы CIAN WAF не детектил headless.
+                if use_headless:
+                    try:
+                        driver.execute_cdp_cmd(
+                            "Page.addScriptToEvaluateOnNewDocument",
+                            {"source": _HEADLESS_STEALTH_JS},
+                        )
+                        driver.execute_cdp_cmd(
+                            "Network.setUserAgentOverride",
+                            {"userAgent": _normal_chrome_ua(chrome_major)},
+                        )
+                    except Exception as e:
+                        logger.warning("headless stealth CDP не применился: %s", e)
 
                 # Таймауты как в старом проекте (120s / 30s)
                 driver.set_page_load_timeout(120)
