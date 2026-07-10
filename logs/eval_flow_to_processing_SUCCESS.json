@@ -1,54 +1,54 @@
 {
   "test_name": "eval_flow_to_processing",
-  "started_at": "2026-03-05T12:26:22.587265",
-  "finished_at": "2026-03-05T12:26:42.604110",
+  "started_at": "2026-07-10T11:31:36.321909",
+  "finished_at": "2026-07-10T11:31:55.221452",
   "success": true,
   "steps": [
     {
       "step_num": 1,
       "step_type": "send_message",
-      "timestamp": "2026-03-05T12:26:22.701162",
+      "timestamp": "2026-07-10T11:31:36.441690",
       "description": "Send: /cancel",
       "data": {
         "text": "/cancel",
-        "message_id": 1578406
+        "message_id": 1687170
       },
       "success": true,
       "error": null,
-      "duration_ms": 113
+      "duration_ms": 119
     },
     {
       "step_num": 2,
       "step_type": "send_message",
-      "timestamp": "2026-03-05T12:26:23.850107",
+      "timestamp": "2026-07-10T11:31:37.521309",
       "description": "Send: /evaluate",
       "data": {
         "text": "/evaluate",
-        "message_id": 1578407
+        "message_id": 1687171
       },
       "success": true,
       "error": null,
-      "duration_ms": 148
+      "duration_ms": 78
     },
     {
       "step_num": 3,
       "step_type": "receive_message",
-      "timestamp": "2026-03-05T12:26:25.700470",
+      "timestamp": "2026-07-10T11:31:39.376981",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1578408,
+        "message_id": 1687172,
         "text": "🎯 **Оценка лота**\n\nВведите данные объекта для оценки:\n\n• Адрес объекта, или\n• Ссылку на CIAN, или\n• ID лота с torgi.gov.ru\n\n**Примеры:**\n• Москва, Ленинский пр-т 42\n• 21000005000000029048\n• https://torgi.gov.ru/new/public/lots/lot/...\n\nДля отмены введите /cancel",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 1848
+      "duration_ms": 1855
     },
     {
       "step_num": 4,
       "step_type": "assertion",
-      "timestamp": "2026-03-05T12:26:25.700616",
+      "timestamp": "2026-07-10T11:31:39.377079",
       "description": "Assert 'адрес' in response evaluate start prompt",
       "data": {
         "expected": "адрес",
@@ -61,23 +61,23 @@
     {
       "step_num": 5,
       "step_type": "send_message",
-      "timestamp": "2026-03-05T12:26:25.845348",
+      "timestamp": "2026-07-10T11:31:39.690669",
       "description": "Enter address: Москва, Тверская 12",
       "data": {
         "text": "Москва, Тверская 12",
-        "message_id": 1578409
+        "message_id": 1687173
       },
       "success": true,
       "error": null,
-      "duration_ms": 144
+      "duration_ms": 313
     },
     {
       "step_num": 6,
       "step_type": "receive_message",
-      "timestamp": "2026-03-05T12:26:28.049668",
+      "timestamp": "2026-07-10T11:31:41.761126",
       "description": "Wait geocoding",
       "data": {
-        "message_id": 1578412,
+        "message_id": 1687176,
         "text": "📍 **Найден адрес:**\nРоссия, Москва, Тверская улица, 12с17\n\nЭто верный адрес?",
         "has_buttons": true,
         "has_location": false,
@@ -94,12 +94,12 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 2203
+      "duration_ms": 2070
     },
     {
       "step_num": 7,
       "step_type": "assertion",
-      "timestamp": "2026-03-05T12:26:28.049796",
+      "timestamp": "2026-07-10T11:31:41.761240",
       "description": "Assert 'адрес' in response confirm prompt",
       "data": {
         "expected": "адрес",
@@ -112,7 +112,7 @@
     {
       "step_num": 8,
       "step_type": "click_button",
-      "timestamp": "2026-03-05T12:26:28.551168",
+      "timestamp": "2026-07-10T11:31:41.912557",
       "description": "Confirm address",
       "data": {
         "button_text": "✅ Да, верно",
@@ -120,15 +120,15 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 501
+      "duration_ms": 150
     },
     {
       "step_num": 9,
       "step_type": "receive_message",
-      "timestamp": "2026-03-05T12:26:30.375694",
+      "timestamp": "2026-07-10T11:31:43.645560",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1578412,
+        "message_id": 1687176,
         "text": "✅ Адрес подтверждён!\n\n🏢 **Выберите сегмент недвижимости:**",
         "has_buttons": true,
         "has_location": false,
@@ -158,10 +158,6 @@
             "data": "eval_seg_land"
           },
           {
-            "text": "❓ Другое",
-            "data": "eval_seg_other"
-          },
-          {
             "text": "❌ Отмена",
             "data": "eval_cancel"
           }
@@ -169,12 +165,12 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 1823
+      "duration_ms": 1732
     },
     {
       "step_num": 10,
       "step_type": "assertion",
-      "timestamp": "2026-03-05T12:26:30.375819",
+      "timestamp": "2026-07-10T11:31:43.645691",
       "description": "Assert 'сегмент' in response segment prompt",
       "data": {
         "expected": "сегмент",
@@ -187,7 +183,7 @@
     {
       "step_num": 11,
       "step_type": "click_button",
-      "timestamp": "2026-03-05T12:26:30.599154",
+      "timestamp": "2026-07-10T11:31:43.830589",
       "description": "Select Office",
       "data": {
         "button_text": "🏢 Офис",
@@ -195,27 +191,27 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 223
+      "duration_ms": 184
     },
     {
       "step_num": 12,
       "step_type": "receive_message",
-      "timestamp": "2026-03-05T12:26:32.368851",
+      "timestamp": "2026-07-10T11:31:45.560734",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1578412,
+        "message_id": 1687176,
         "text": "✅ Сегмент: **Офис**\n\n📐 **Введите площадь объекта в м²:**\n\nПримеры: 150, 500.5, 1200",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 1768
+      "duration_ms": 1729
     },
     {
       "step_num": 13,
       "step_type": "assertion",
-      "timestamp": "2026-03-05T12:26:32.368998",
+      "timestamp": "2026-07-10T11:31:45.560908",
       "description": "Assert 'площад' in response area prompt",
       "data": {
         "expected": "площад",
@@ -228,39 +224,39 @@
     {
       "step_num": 14,
       "step_type": "send_message",
-      "timestamp": "2026-03-05T12:26:32.480431",
+      "timestamp": "2026-07-10T11:31:45.640703",
       "description": "Enter area: 100",
       "data": {
         "text": "100",
-        "message_id": 1578413
+        "message_id": 1687177
       },
       "success": true,
       "error": null,
-      "duration_ms": 111
+      "duration_ms": 79
     },
     {
       "step_num": 15,
       "step_type": "receive_message",
-      "timestamp": "2026-03-05T12:26:34.243638",
+      "timestamp": "2026-07-10T11:31:47.375309",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1578414,
-        "text": "✅ Площадь: **100 м²**\n\n💵 **Введите цену объекта в рублях:**\n\nПримеры: 15000000, 25 500 000, 8.5 млн",
+        "message_id": 1687178,
+        "text": "✅ Площадь: **100 м²**\n\n💵 **Введите цену в рублях:**\n\n• Для покупки — полная цена объекта\n• Для аренды — ставка за месяц за весь объект\n\nПримеры: 15000000, 25 500 000, 8.5 млн",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 1762
+      "duration_ms": 1734
     },
     {
       "step_num": 16,
       "step_type": "assertion",
-      "timestamp": "2026-03-05T12:26:34.243797",
+      "timestamp": "2026-07-10T11:31:47.375592",
       "description": "Assert 'цен' in response price prompt",
       "data": {
         "expected": "цен",
-        "actual_preview": "✅ Площадь: **100 м²**\n\n💵 **Введите цену объекта в рублях:**\n\nПримеры: 15000000, 25 500 000, 8.5 млн"
+        "actual_preview": "✅ Площадь: **100 м²**\n\n💵 **Введите цену в рублях:**\n\n• Для покупки — полная цена объекта\n• Для аренды — ставка за месяц за весь объект\n\nПримеры: 15000000, 25 500 000, 8.5 млн"
       },
       "success": true,
       "error": null,
@@ -269,24 +265,24 @@
     {
       "step_num": 17,
       "step_type": "send_message",
-      "timestamp": "2026-03-05T12:26:34.351975",
+      "timestamp": "2026-07-10T11:31:47.451814",
       "description": "Enter price: 20000000",
       "data": {
         "text": "20000000",
-        "message_id": 1578415
+        "message_id": 1687179
       },
       "success": true,
       "error": null,
-      "duration_ms": 108
+      "duration_ms": 76
     },
     {
       "step_num": 18,
       "step_type": "receive_message",
-      "timestamp": "2026-03-05T12:26:36.175280",
+      "timestamp": "2026-07-10T11:31:49.260024",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1578416,
-        "text": "✅ Цена: **20,000,000 ₽**\n\n💼 **Выберите тип сделки:**",
+        "message_id": 1687180,
+        "text": "✅ Цена: **20,000,000 ₽**\n\n💼 **Выберите тип сделки:**\n__Если выберете аренду, сумма будет трактоваться как ₽/мес за весь объект.__",
         "has_buttons": true,
         "has_location": false,
         "buttons": [
@@ -310,12 +306,12 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 1822
+      "duration_ms": 1807
     },
     {
       "step_num": 19,
       "step_type": "click_button",
-      "timestamp": "2026-03-05T12:26:36.440466",
+      "timestamp": "2026-07-10T11:31:49.399535",
       "description": "Select Покупка",
       "data": {
         "button_text": "💰 Покупка",
@@ -323,15 +319,15 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 264
+      "duration_ms": 139
     },
     {
       "step_num": 20,
       "step_type": "receive_message",
-      "timestamp": "2026-03-05T12:26:38.233554",
+      "timestamp": "2026-07-10T11:31:51.132339",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1578416,
+        "message_id": 1687180,
         "text": "✅ Тип сделки: **Покупка**\n\n📊 **Выберите базу для сравнения:**\n\n🤖 **Автоматическая** — система подберёт аналоги\n⚙️ **Кастомная** — настроить параметры вручную",
         "has_buttons": true,
         "has_location": false,
@@ -356,12 +352,12 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 1792
+      "duration_ms": 1732
     },
     {
       "step_num": 21,
       "step_type": "assertion",
-      "timestamp": "2026-03-05T12:26:38.233679",
+      "timestamp": "2026-07-10T11:31:51.132493",
       "description": "Assert 'базу' in response comparison prompt",
       "data": {
         "expected": "базу",
@@ -374,7 +370,7 @@
     {
       "step_num": 22,
       "step_type": "click_button",
-      "timestamp": "2026-03-05T12:26:38.426223",
+      "timestamp": "2026-07-10T11:31:51.270846",
       "description": "Select Auto",
       "data": {
         "button_text": "🤖 Автоматическая",
@@ -382,15 +378,15 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 192
+      "duration_ms": 137
     },
     {
       "step_num": 23,
       "step_type": "receive_message",
-      "timestamp": "2026-03-05T12:26:40.250811",
+      "timestamp": "2026-07-10T11:31:53.010252",
       "description": "Wait for bot response",
       "data": {
-        "message_id": 1578416,
+        "message_id": 1687180,
         "text": "📈 **Пороговые значения KPI:**\n\n• Мин. доходность: 15.0%\n• Мин. капитализация: 8.0%\n• Макс. срок окупаемости: 15.0 лет\n\nИспользовать эти значения или изменить?",
         "has_buttons": true,
         "has_location": false,
@@ -415,12 +411,12 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 1824
+      "duration_ms": 1739
     },
     {
       "step_num": 24,
       "step_type": "assertion",
-      "timestamp": "2026-03-05T12:26:40.250872",
+      "timestamp": "2026-07-10T11:31:53.010356",
       "description": "Assert 'kpi' in response KPI prompt",
       "data": {
         "expected": "kpi",
@@ -433,7 +429,7 @@
     {
       "step_num": 25,
       "step_type": "click_button",
-      "timestamp": "2026-03-05T12:26:40.498301",
+      "timestamp": "2026-07-10T11:31:53.153866",
       "description": "Use default KPI",
       "data": {
         "button_text": "✅ Использовать (доход. 15.0%, капит. 8.0%)",
@@ -441,22 +437,22 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 247
+      "duration_ms": 143
     },
     {
       "step_num": 26,
       "step_type": "receive_message",
-      "timestamp": "2026-03-05T12:26:42.603807",
+      "timestamp": "2026-07-10T11:31:55.221096",
       "description": "Wait for processing msg",
       "data": {
-        "message_id": 1578416,
+        "message_id": 1687180,
         "text": "⏳ **Оцениваю объект...**\n\n📍 Россия, Москва, Тверская улица, 12с17\n🏢 Офис\n📐 100 м²\n💵 20,000,000 ₽",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 2105
+      "duration_ms": 2066
     }
   ],
   "errors": [],

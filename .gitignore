@@ -68,3 +68,6 @@ Screenshot*.png
 
 # Multi-session coordination artifacts (orchestrator)
 .claude/coord/
+
+# Chrome user-data-dir dump artefact (profile path collapsed to literal "None" at runtime)
+/None/
