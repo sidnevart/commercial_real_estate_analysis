@@ -216,6 +216,12 @@ class TestAddLot:
         stats = db.get_stats()
         assert stats["total_lots"] == 2
 
+    def test_add_lot_is_idempotent(self, db, sample_lot):
+        db.add_lot(sample_lot)
+        db.add_lot(sample_lot)
+
+        assert db.get_stats()["total_lots"] == 1
+
 
 class TestProcessedLots:
     """Тесты обработанных лотов"""
@@ -247,6 +253,14 @@ class TestProcessedLots:
         # Проверяем статистику
         stats = db.get_stats()
         assert stats["processed_lots"] >= 1
+        assert db.has_analytics(lot_id) is True
+
+    def test_lot_without_completed_analytics_remains_retryable(self, db):
+        lot_id = "lot-retry"
+
+        db.mark_processed(lot_id, has_analytics=False)
+
+        assert db.has_analytics(lot_id) is False
     
     def test_mark_processed_with_telegram(self, db):
         """Тест пометки отправки в Telegram"""

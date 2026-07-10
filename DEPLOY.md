@@ -2,12 +2,48 @@
 
 ## Сервер
 
-- **IP:** 45.11.93.22
-- **User:** root
-- **Password:** <SERVER_PASSWORD_FROM_.env>
+- **IP:** 192.168.10.122 (приватный LAN — нужен Tailscale/VPN для доступа; см. ниже)
+- **User:** n8n
+- **Password:** `<SERVER_PASSWORD>` (GitHub-секрет `SERVER_PASSWORD`)
 - **Путь:** /opt/commercial_real_estate/
 - **Service:** cre-bot.service
 - **Bot:** @nedvizhka_analys_with_ai_bot
+
+> ⚠️ `192.168.10.122` — приватный IP. GitHub-hosted раннер из публичного интернета до него не достучится.
+> Деплой из CI возможен только если раннер joins tailnet (Tailscale github-action + `TS_AUTHKEY`),
+> либо self-hosted раннер в той же сети, либо у сервера есть публичный IP/порт-форвард.
+
+## Первичная настройка сервера (один раз)
+
+`deploy/setup_server.sh` — idempotent: apt-deps + Chrome, клон репо, venv + pip install,
+установка `cre-bot.service`, enable. Запускать на сервере под `n8n` (нужен passwordless sudo):
+
+```bash
+scp deploy/setup_server.sh n8n@192.168.10.122:/tmp/
+ssh n8n@192.168.10.122 'bash /tmp/setup_server.sh'
+```
+
+После этого первый деплой из GitHub Actions зольёт `.env` / `proxies.txt` / `sa_gsheet.json` и запустит сервис.
+
+## Ручной деплой (обновление кода) — основной способ сейчас
+
+Авто-деплой по push отключён (сервер приватный). Деплой — с локальной машины,
+когда она в сети сервера (Tailscale `up --accept-routes` / та же LAN):
+
+```bash
+cd "/Users/artemsidnev/Documents/Projects/contracts/ГОША ПРОЕКТ/commercial_real_estate_analysis"
+bash deploy/deploy_local.sh
+```
+
+`deploy_local.sh` делает всё: rsync кода → `.env` (с prod-флагами `LOCAL_MODE=false`,
+`USE_PROXIES=true`, `CHROME_PROXY_MODE=forwarder`, `CIAN_HEADLESS=false`) →
+`proxies.txt` и отдельные `proxies_cian.txt`/`proxies_torgi.txt` →
+`google-auth/sa_gsheet.json` → `bot_data/*.session` → установка Xvfb → `pip install`
+и `sudo systemctl restart cre-xvfb`/`cre-bot` → smoke-check.
+Production Chrome работает в Xvfb на `DISPLAY=:99`, а не в headless. Для отдельных
+маршрутов можно передать `CIAN_PROXIES_FILE` и `TORGI_PROXIES_FILE`; если они не
+заданы, используется общий `PROXIES_FILE`.
+Параметры через env: `SSH_HOST`, `SSH_USER`, `SERVER_PASSWORD`, `DEPLOY_PATH`, `PROXIES_FILE`.
 
 ---
 

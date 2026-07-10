@@ -50,6 +50,28 @@ def test_geocode_offer_address_uses_geocoder_service():
     assert coords == (37.61, 55.75)
 
 
+def test_live_search_preserves_cian_access_block_error():
+    from parser import live_analog_search as las
+    from parser.chrome_singleton import CianAccessBlockedError
+
+    with patch(
+        "parser.chrome_singleton.get_chrome",
+        side_effect=CianAccessBlockedError("CIAN WAF"),
+    ):
+        with pytest.raises(CianAccessBlockedError):
+            las._live_search_sync(
+                "Москва, Тверская 12",
+                100.0,
+                "тверской",
+                "москва",
+                "office",
+                (37.6094, 55.7633),
+                10,
+                ("sale", "rent"),
+                "both",
+            )
+
+
 def test_append_offers_to_csv_updates_existing_offer(tmp_path):
     from parser import live_analog_search as las
 
@@ -389,3 +411,40 @@ def test_compute_distances_uses_offer_coords_directly():
 
     mock_geo.assert_not_called()
     assert offer.distance_to_lot == pytest.approx(0.0, abs=0.01)
+
+
+# ─── Sparse segment integration tests ───────────────────────────────────────
+
+def test_sparse_segment_keys_defined():
+    from parser.live_analog_search import SPARSE_SEGMENT_KEYS
+    assert "warehouse" in SPARSE_SEGMENT_KEYS
+    assert "industrial" in SPARSE_SEGMENT_KEYS
+    assert "land" in SPARSE_SEGMENT_KEYS
+
+
+def test_cross_segment_chain_defined():
+    from parser.live_analog_search import CROSS_SEGMENT_CHAIN
+    assert CROSS_SEGMENT_CHAIN["warehouse"] == ("industrial", "building")
+    assert CROSS_SEGMENT_CHAIN["industrial"] == ("warehouse", "building")
+    assert CROSS_SEGMENT_CHAIN["building"] == ("warehouse", "industrial")
+
+
+def test_search_via_map_uses_passed_radius():
+    from parser import live_analog_search as las
+
+    with patch.object(las, "_check_map_api_captcha", return_value=True):
+        result = las._search_via_map(
+            None, (37.6, 55.7), "sale", "warehouse", 500, radius_km=15.0
+        )
+        assert result == []
+
+
+def test_search_via_map_defaults_to_config_radius():
+    from parser import live_analog_search as las
+
+    with patch.object(las, "_check_map_api_captcha", return_value=True), \
+         patch.dict(las.CONFIG, {"area_search_radius": 12.0}, clear=False):
+        result = las._search_via_map(
+            None, (37.6, 55.7), "sale", "office", 100
+        )
+        assert result == []

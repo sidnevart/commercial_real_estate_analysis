@@ -4,9 +4,11 @@
 /google-auth
 .env
 proxies.txt
+/proxies_*.txt
 /cian_debug_logs
 .DS_Store
-config.yaml
+# config.yaml: tracked (secrets are null in the committed template; real secrets live in .env).
+# Removed the ignore line so the schedule config (send_time, parse_send_offset_hours) is committed.
 deploy.tar.gz
 *.session
 
@@ -37,6 +39,14 @@ checkpoint_*.pkl
 logs/
 logs/docs-site/node_modules/
 
+# Generated test/regression/proxy reports
+/reports
+
+# Root-level generated test/regression report dumps (artifacts, not prod code)
+MARKET_FLOW_TEST_REPORT.internal.md
+ОТЧЁТ_ДЛЯ_ЗАКАЗЧИКА.md
+ПЕРЕТЕСТ_RUN2_СРАВНЕНИЕ.md
+
 # Verification reports (generated locally by verify_address_corpus.py)
 data/address_verification*.jsonl
 
@@ -52,5 +62,12 @@ data/*.db
 *.pages
 Screenshot*.png
 
-# Root-level debug/experiment scripts (not part of prod codebase)
-test_*.py
+# Root-level debug/experiment scripts (not part of prod codebase) — root ONLY
+# (leading "/" so tests/test_*.py is NOT ignored — the real test suite lives in tests/)
+/test_*.py
+
+# Multi-session coordination artifacts (orchestrator)
+.claude/coord/
+
+# Chrome user-data-dir dump artefact (profile path collapsed to literal "None" at runtime)
+/None/

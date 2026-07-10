@@ -12,6 +12,13 @@ CONFIG_FILE_PATH = Path(os.path.dirname(os.path.dirname(__file__))) / "config.ya
 DEFAULT_CONFIG = {
     "search_area_granularity": "район",
     "area_search_radius": 2,
+    # Расписание парсинга/отправки (см. core/schedule_utils.py):
+    # parse_time = send_time - parse_send_offset_hours
+    "send_time": "10:00",
+    "parse_send_offset_hours": 7,
+    # Stage 4: рассылка подписчикам «парсинг не работает» (включить ПОСЛЕ стабилизации парсинга)
+    "subscriber_failure_alerts_enabled": False,
+    "parse_failure_alert_threshold": 2,
     "daily_check_enabled": True,
     "gpt_analysis_enabled": True,
     "advantage_price_threshold": -30,

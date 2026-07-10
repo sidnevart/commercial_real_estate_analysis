@@ -127,6 +127,7 @@ class FlowTester:
         self.client = client
         self.bot = bot_entity
         self.step_num = 0
+        self._last_bot_message_key = None
         self.report = FlowReport(
             test_name=test_name,
             started_at=datetime.now().isoformat()
@@ -134,6 +135,19 @@ class FlowTester:
     
     def _now(self) -> str:
         return datetime.now().isoformat()
+
+    @staticmethod
+    def _message_key(message: "Message"):
+        """Fingerprint text/buttons so edited callback messages count as new."""
+        buttons = []
+        markup = getattr(message, "reply_markup", None)
+        for row in getattr(markup, "rows", []) or []:
+            for button in getattr(row, "buttons", []) or []:
+                data = getattr(button, "data", None)
+                if isinstance(data, bytes):
+                    data = data.decode(errors="replace")
+                buttons.append((getattr(button, "text", ""), data))
+        return (getattr(message, "id", None), message.text or "", tuple(buttons))
     
     async def send(self, text: str, description: str = None) -> Message:
         """Отправить сообщение боту"""
@@ -187,6 +201,10 @@ class FlowTester:
         while elapsed < timeout:
             async for msg in self.client.iter_messages(self.bot, limit=1):
                 if not msg.out:  # Не наше сообщение
+                    message_key = self._message_key(msg)
+                    if message_key == self._last_bot_message_key:
+                        continue
+                    self._last_bot_message_key = message_key
                     duration = int((datetime.now() - start).total_seconds() * 1000)
                     
                     # Собираем данные о сообщении
@@ -241,6 +259,29 @@ class FlowTester:
         self.report.add_step(step)
         
         return None
+
+    async def wait_for_terminal_response(
+        self,
+        timeout: float = 180.0,
+        pending_markers: tuple[str, ...] = ("⏳", "ищем аналоги", "анализирую", "оцениваю"),
+        description: str = "Wait for terminal bot response",
+    ) -> Optional[Message]:
+        """Wait through progress edits until a non-progress response arrives."""
+        deadline = asyncio.get_running_loop().time() + timeout
+        pending = tuple(marker.lower() for marker in pending_markers)
+        while True:
+            remaining = deadline - asyncio.get_running_loop().time()
+            if remaining <= 0:
+                return None
+            response = await self.wait_response(
+                timeout=min(30.0, remaining),
+                description=description,
+            )
+            if response is None:
+                continue
+            text = (response.text or "").lower()
+            if not any(marker in text for marker in pending):
+                return response
     
     async def click_button(self, message: Message, button_text: str, description: str = None) -> bool:
         """Нажать кнопку в сообщении"""
@@ -540,6 +581,10 @@ async def flow_client():
         )
     
     await client.start()
+    # Give a freshly started polling process time to register before sending
+    # the first command; otherwise Telegram may deliver /cancel and /evaluate
+    # while the bot is still booting and the flow becomes a false negative.
+    await asyncio.sleep(2)
     
     yield client
     
@@ -674,33 +719,49 @@ class TestRealMarketAnalysisFlow:
             clicked = await flow.click_button(response, "Покупка", "Select Sale deal type")
             assert clicked, "Failed to click Sale button"
             
-            # Ждём результат анализа - это может занять время
-            response = await flow.wait_response(timeout=30, description="Wait for market analysis result")
+            # First require the processing state, then wait for the edited
+            # message with either a result or a truthful external error.
+            processing_response = await flow.wait_response(
+                timeout=30,
+                description="Wait for market analysis processing",
+            )
+            assert processing_response is not None, "No market processing message received"
+            flow.assert_contains(processing_response.text, "анализирую", "market processing")
+            response = await flow.wait_for_terminal_response(
+                timeout=180,
+                description="Wait for final market analysis result",
+            )
             
             # === STAGE 7: Проверка результата ===
             logger.info("\n" + "="*60)
             logger.info("📊 STAGE 7: Проверка результата анализа")
             logger.info("="*60)
             
-            assert response is not None, "No analysis result received"
+            assert response is not None, "No terminal analysis response received"
             
             text = response.text or ""
             logger.info(f"📊 FULL RESULT:\n{text}")
             
             # Проверяем ключевые компоненты результата
+            text_lower = text.lower()
+            if any(marker in text_lower for marker in (
+                "анализ не удался",
+                "ошибка анализа",
+                "cian заблокировал",
+                "не найдено аналогов",
+            )):
+                pytest.fail(f"Market analysis returned an external/source failure: {text[:500]}")
+
             has_market_data = any([
                 "медиан" in text.lower(),
                 "₽/м²" in text,
                 "аналог" in text.lower(),
-                "рынок" in text.lower(),
                 "цена" in text.lower(),
                 "стоимость" in text.lower(),
             ])
-            
-            if not has_market_data:
-                logger.warning("⚠️ Market data indicators not found in result")
-            else:
-                logger.info("✅ Market data found in result")
+
+            assert has_market_data, "Market result has no market-data indicators"
+            logger.info("✅ Market data found in result")
             
             # Сохраняем отчёт
             flow.report.save("market_office_sale_SUCCESS.json")

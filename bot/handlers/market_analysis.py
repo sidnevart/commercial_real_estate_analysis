@@ -484,6 +484,14 @@ async def _run_market_analysis(callback: types.CallbackQuery, state: FSMContext)
                     response,
                     reply_markup=get_result_keyboard()
                 )
+                # Записываем on-demand результат в ту же Google-таблицу, что и утренний
+                # парсинг (cian_sale_all/cian_rent_all + сводка в on_demand_results).
+                # В фоне через to_thread — не блокирует ответ пользователю.
+                try:
+                    from bot.sheets_persist import persist_market_analysis, fire_and_forget
+                    fire_and_forget(persist_market_analysis, result, input_data, callback.from_user.id)
+                except Exception:
+                    logger.exception("persist_market_analysis scheduling failed")
             else:
                 await callback.message.edit_text(
                     f"❌ <b>Анализ не удался</b>\n\n"

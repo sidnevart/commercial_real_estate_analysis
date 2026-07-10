@@ -581,8 +581,10 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
         logger.info("🚀 ЗАПУСК ИСПРАВЛЕННОГО MAIN_V2")
         logger.info("=" * 80)
 
-        logger.info("🚀 Инициализация пула драйверов...")
-        driver_pool.initialize_pool()
+        # CianParserV2 obtains the shared ChromeSingleton lazily.  Initializing
+        # the historical pool here created two extra browsers before the real
+        # parser and made the daily path diverge from /market and /evaluate.
+        logger.info("🚀 Общий Chrome будет инициализирован при первом лоте...")
         
         bot_service.initialize()
         
@@ -612,20 +614,25 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
                 
                 logger.info(f"🔄 Восстановлено из чекпоинта: {len(lots)} лотов, начинаем с {start_idx}")
             else:
-                lots = await fetch_lots(max_pages)
+                lots = await fetch_lots(max_pages, strict=True)
                 processed_indices = set()
                 start_idx = 0
         else:
             logger.info("📥 Загружаем лоты с торгов...")
-            lots = await fetch_lots(max_pages)
+            lots = await fetch_lots(max_pages, strict=True)
             processed_indices = set()
             start_idx = 0
         
         logger.info(f"✅ Получено {len(lots)} лотов для обработки")
+        if not lots:
+            raise RuntimeError(
+                "Источник Torgi вернул 0 подходящих лотов; Chrome и Google Sheets запись не запускались"
+            )
         
         new_lots = []
         if production_mode:
             updated_lots = []
+            retry_lots = []
             duplicate_count = 0
             
             logger.info("🔍 Проверка дубликатов лотов...")
@@ -634,24 +641,33 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
                 is_duplicate, info = dedup_db.is_duplicate(lot)
                 
                 if is_duplicate:
-                    duplicate_count += 1
-                    if duplicate_count <= 5:
-                        logger.info(f"🔄 Дубликат: {lot.id} - {lot.name[:50]}...")
+                    existing_id = (info or {}).get("lot_id", lot.id)
+                    if not dedup_db.has_analytics(existing_id):
+                        retry_lots.append(lot)
+                        logger.info(
+                            f"🔁 Повтор незавершённого лота: {lot.id} - {lot.name[:50]}..."
+                        )
+                    else:
+                        duplicate_count += 1
+                        if duplicate_count <= 5:
+                            logger.info(f"🔄 Дубликат: {lot.id} - {lot.name[:50]}...")
                 else:
                     if info and info.get("price_changed"):
                         updated_lots.append(lot)
+                        dedup_db.mark_processed(
+                            info.get("lot_id", lot.id), has_analytics=False
+                        )
                         logger.info(f"💰 Цена изменилась: {lot.id} - {info['old_price']:,.0f} → {lot.price:,.0f}")
                     else:
                         new_lots.append(lot)
-                    
-                    dedup_db.add_lot(lot)
             
             logger.info(f"📊 Результаты дедупликации:")
             logger.info(f"   • Новых лотов: {len(new_lots)}")
             logger.info(f"   • Обновленных лотов: {len(updated_lots)}")
+            logger.info(f"   • Повтор незавершённых: {len(retry_lots)}")
             logger.info(f"   • Дубликатов: {duplicate_count}")
             
-            lots_to_process = new_lots + updated_lots
+            lots_to_process = new_lots + updated_lots + retry_lots
             
             if not lots_to_process:
                 logger.info("✅ Нет новых лотов для обработки")
@@ -794,6 +810,7 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
                         cian_parser.refresh_session()
                 
                 if production_mode:
+                    dedup_db.add_lot(lot)
                     dedup_db.mark_processed(lot.id, has_analytics=True)
                 
                 logger.info(f"✅ Лот {lot.id} обработан")
@@ -828,7 +845,9 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
                 push_district_stats(district_offer_count_dict)
         
         logger.info("🎨 Применение форматирования к таблицам...")
-        apply_all_formatting()
+        formatting_result = apply_all_formatting()
+        if formatting_result is False:
+            raise RuntimeError("Не удалось применить форматирование Google Sheets")
         
         # Telegram сводка
     
@@ -872,6 +891,8 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
             if 'cian_parser' in locals():
                 cian_parser.__del__()
             driver_pool.close_all()
+            from parser.chrome_singleton import get_chrome
+            get_chrome().quit()
         except:
             pass
 

@@ -101,7 +101,57 @@ class BotService:
                 logger.info(f"Daily summary sent: {total_lots} total, {recommended_lots} recommended")
         except Exception as e:
             logger.error(f"Error sending daily summary: {e}")
-    
+
+    async def send_admin_alert(self, text: str) -> None:
+        """Отправляет уведомление всем админам (admin_user_ids из config).
+
+        Используется для алертов о провале/восстановлении парсинга (Stage 3).
+        Никогда не пробрасывает исключения. Текст отправляется как plain text
+        (parse_mode=None), чтобы символы < > из трейсбеков не ломали разметку.
+        """
+        if not self._initialized or not self.bot:
+            logger.debug("Bot not initialized, skip admin alert")
+            return
+        admin_ids = CONFIG.get("admin_user_ids") or []
+        if not admin_ids:
+            return
+        for admin_id in admin_ids:
+            try:
+                await self.bot.send_message(chat_id=int(admin_id), text=str(text)[:4000], parse_mode=None)
+                await asyncio.sleep(0.2)
+            except Exception as e:
+                logger.warning(f"Failed to send admin alert to {admin_id}: {e}")
+
+    async def broadcast_to_subscribers(self, text: str) -> int:
+        """Массовая рассылка всем подписчикам (bot_data/subscribers.json).
+
+        Используется для уведомлений «парсинг не работает» / «восстановлен» (Stage 4).
+        Возвращает количество успешно отправленных сообщений. Никогда не пробрасывает
+        исключения — ошибка отправки одному подписчику не роняет рассылку остальным.
+        """
+        if not self._initialized or not self.bot:
+            logger.debug("Bot not initialized, skip broadcast")
+            return 0
+        try:
+            from bot.subscribers import load_subscribers
+        except Exception as e:
+            logger.error(f"Cannot import subscribers module: {e}")
+            return 0
+        ids = load_subscribers()
+        if not ids:
+            return 0
+        rate_limit = float(CONFIG.get("bot_rate_limit_delay", 0.3))
+        sent = 0
+        for cid in ids:
+            try:
+                await self.bot.send_message(chat_id=int(cid), text=str(text)[:4000], parse_mode=None)
+                sent += 1
+                await asyncio.sleep(rate_limit)
+            except Exception as e:
+                logger.warning(f"Broadcast to subscriber {cid} failed: {e}")
+        logger.info(f"Broadcast sent to {sent}/{len(ids)} subscribers")
+        return sent
+
     async def start_bot_polling(self):
         """Запуск бота в режиме polling"""
         if not self._initialized or not self.bot:

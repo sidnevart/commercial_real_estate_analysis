@@ -1,6 +1,7 @@
 import asyncio
 from datetime import datetime
 from typing import List
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -61,7 +62,7 @@ class DummyCianParser:
 async def _run_main_v2_once(monkeypatch: pytest.MonkeyPatch):
     """Запускает main_v2 в сильно замоканном окружении."""
 
-    async def fake_fetch_lots(max_pages: int = 1) -> List[Lot]:
+    async def fake_fetch_lots(max_pages: int = 1, strict: bool = False) -> List[Lot]:
         now = datetime.now()
         lot = Lot(
             id="lot-1",
@@ -111,7 +112,7 @@ async def _run_main_v2_once(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(main_v2, "push_lots", lambda lots, sheet_name: None)
     monkeypatch.setattr(main_v2, "push_offers", lambda sheet_name, offers: None)
     monkeypatch.setattr(main_v2, "push_district_stats", lambda stats: None)
-    monkeypatch.setattr(main_v2, "apply_all_formatting", lambda: None)
+    monkeypatch.setattr(main_v2, "apply_all_formatting", lambda: True)
 
     async def fake_classify_property(lot: Lot) -> PropertyClassification:
         return PropertyClassification(category="test", size_category="100-200")
@@ -130,3 +131,60 @@ def test_main_v2_e2e_smoke(monkeypatch: pytest.MonkeyPatch):
     asyncio.run(_run_main_v2_once(monkeypatch))
 
 
+def test_production_does_not_commit_dedup_before_cian_starts(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    from parser.chrome_singleton import CianAccessBlockedError
+
+    async def fake_fetch_lots(max_pages: int = 1, strict: bool = False) -> List[Lot]:
+        now = datetime.now()
+        return [
+            Lot(
+                id="retry-after-waf",
+                name="Лот для повтора",
+                address="г Москва, ул Арбат, дом 10",
+                coords=None,
+                area=100.0,
+                price=10_000_000.0,
+                notice_number="N-WAF",
+                lot_number=1,
+                auction_type="auction",
+                sale_type="sale",
+                law_reference="Закон",
+                application_start=now,
+                application_end=now,
+                auction_start=now,
+                cadastral_number="77:01:0000000:2",
+                property_category="commercial",
+                ownership_type="ownership",
+                auction_step=100_000.0,
+                deposit=1_000_000.0,
+                recipient="Получатель",
+                recipient_inn="7700000000",
+                recipient_kpp="770001001",
+                bank_name="Банк",
+                bank_bic="044525225",
+                bank_account="40702810900000000001",
+                correspondent_account="30101810400000000225",
+                auction_url="https://example.com/retry-after-waf",
+            )
+        ]
+
+    class BlockedCianParser:
+        def __init__(self):
+            raise CianAccessBlockedError("cian-captcha")
+
+    add_lot = MagicMock()
+    monkeypatch.setattr(main_v2, "fetch_lots", fake_fetch_lots)
+    monkeypatch.setattr(main_v2, "CianParserV2", BlockedCianParser)
+    monkeypatch.setattr(main_v2, "setup_all_headers", lambda: True)
+    monkeypatch.setattr(main_v2.dedup_db, "is_duplicate", lambda _lot: (False, None))
+    monkeypatch.setattr(main_v2.dedup_db, "add_lot", add_lot)
+    monkeypatch.setattr(main_v2.bot_service, "initialize", lambda _token=None: None)
+    monkeypatch.setattr(main_v2.bot_service, "is_enabled", lambda: False)
+    monkeypatch.setattr(main_v2.driver_pool, "close_all", lambda: None)
+
+    with pytest.raises(CianAccessBlockedError):
+        asyncio.run(main_v2.main_v2(max_pages=1, production_mode=True))
+
+    add_lot.assert_not_called()

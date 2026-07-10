@@ -412,6 +412,10 @@ class MarketAnalyzer:
             return analogs
 
         except Exception as e:
+            from parser.chrome_singleton import CianAccessBlockedError
+            if isinstance(e, CianAccessBlockedError):
+                logger.error("CIAN WAF/captcha block is a source failure, not an empty market")
+                raise
             logger.exception(f"Ошибка поиска аналогов: {e}")
             return []
     

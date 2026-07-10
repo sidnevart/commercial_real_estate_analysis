@@ -1044,6 +1044,14 @@ async def run_evaluation(callback: types.CallbackQuery, state: FSMContext):
                     response,
                     reply_markup=get_result_keyboard()
                 )
+                # Записываем on-demand результат в ту же Google-таблицу, что и утренний
+                # парсинг (cian_sale_all/cian_rent_all + сводка в on_demand_results).
+                # В фоне через to_thread — не блокирует ответ пользователю.
+                try:
+                    from bot.sheets_persist import persist_lot_evaluation, fire_and_forget
+                    fire_and_forget(persist_lot_evaluation, result, input_data, user_id)
+                except Exception:
+                    logger.exception("persist_lot_evaluation scheduling failed")
             else:
                 await callback.message.edit_text(
                     f"❌ <b>Оценка не удалась</b>\n\n"
@@ -1138,6 +1146,14 @@ async def run_evaluation_from_message(message: types.Message, state: FSMContext,
                     response,
                     reply_markup=get_result_keyboard()
                 )
+                # Записываем on-demand результат в ту же Google-таблицу, что и утренний
+                # парсинг (cian_sale_all/cian_rent_all + сводка в on_demand_results).
+                # В фоне через to_thread — не блокирует ответ пользователю.
+                try:
+                    from bot.sheets_persist import persist_lot_evaluation, fire_and_forget
+                    fire_and_forget(persist_lot_evaluation, result, input_data, user_id)
+                except Exception:
+                    logger.exception("persist_lot_evaluation scheduling failed")
             else:
                 await processing_msg.edit_text(
                     f"❌ <b>Оценка не удалась</b>\n\n{result.error_message}",

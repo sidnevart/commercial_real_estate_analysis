@@ -11,6 +11,38 @@ def parser() -> CianParserV2:
 
 
 @pytest.mark.parametrize(
+    "page_source",
+    [
+        "<title>Captcha - база объявлений ЦИАН</title>",
+        "<div>Обнаружен подозрительный трафик</div><span>cian_waf_block</span>",
+        "<div>Вы не робот?</div>",
+        "<div>Доступ ограничен</div>",
+    ],
+)
+def test_has_captcha_detects_cian_waf_and_captcha_pages(
+    parser: CianParserV2, page_source: str
+) -> None:
+    assert parser.has_captcha(page_source) is True
+
+
+def test_extract_offer_links_accepts_current_commercial_href_shapes(
+    parser: CianParserV2,
+) -> None:
+    soup = BeautifulSoup(
+        """
+        <a href="/sale/commercial/123456/">sale</a>
+        """,
+        "html.parser",
+    )
+
+    links = parser.extract_offer_links(soup)
+
+    assert links == [
+        "https://www.cian.ru/sale/commercial/123456",
+    ]
+
+
+@pytest.mark.parametrize(
     ("address", "expected_district", "expected_city"),
     [
         ("Москва, район Арбат, ул. Арбат, 10", "арбат", "москва"),

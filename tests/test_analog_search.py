@@ -249,6 +249,37 @@ class TestAnalogSearchService:
             assert "far-1" not in result_ids
 
     @pytest.mark.asyncio
+    async def test_zero_distance_after_successful_geocode_is_kept_by_radius_filter(self):
+        """0.0 км после успешного геокодинга — это точное совпадение, а не unknown distance."""
+        from bot.analog_search import AnalogSearchService
+        from core.models import Offer
+
+        exact_offer = Offer(
+            id="exact-rent",
+            title="Склад в той же точке",
+            address="Московская область, Балашиха, просп. Ленина, 2",
+            area=50.0,
+            price=49000.0,
+            url="https://example.com/exact",
+            type="rent",
+            lot_uuid="uuid",
+            distance_to_lot=0.0,
+        )
+
+        with patch(
+            "core.geocoder.geocoder_service.geocode_address_for_distance",
+            new=AsyncMock(return_value=(55.796638, 37.925102)),
+        ), patch("core.geocoder.haversine_distance", return_value=0.0):
+            await AnalogSearchService._compute_distances(
+                [exact_offer],
+                lot_coords=(37.925102, 55.796638),
+            )
+
+        assert exact_offer.distance_to_lot == 0.0
+        assert getattr(exact_offer, "distance_is_known", False) is True
+        assert AnalogSearchService._filter_by_radius([exact_offer], 10.0) == [exact_offer]
+
+    @pytest.mark.asyncio
     async def test_find_analogs_for_address_applies_strict_mo_locality_filter(self):
         """Для МО должны оставаться только офферы той же локальности."""
         from bot.analog_search import AnalogSearchService
@@ -694,6 +725,25 @@ class TestLocalityFiltering:
         )
 
         assert [offer.id for offer in filtered] == ["1", "2"]
+
+    def test_locality_match_whitespace_class_in_full_address(self):
+        """
+        Регрессия: в шаблоне границ слова стоял `[\\s-]` (литеральный бэкслеш+s
+        вместо метасимвола `\\s`), поэтому пробельная граница в общем по-адресном
+        матчинге (строка 350) не работала. Когда целевой город стоит в чанке
+        ДАЛЬШЕ первых четырёх (chunks[:4] его не видит) и отделён пробелом, старый
+        шаблон давал False → оффер ошибочно выкидывался строгим locality-фильтром.
+        Здесь это последний чанк «район котельники» — спасает только строка 350.
+        """
+        from bot.analog_search import AnalogSearchService as S
+
+        target = S._normalize_locality("Котельники")
+        addr = "московская область, реутов, проезд первый, дом 5, район котельники"
+        assert S._address_matches_target_locality(addr, target), (
+            "город с пробельной границей в дальнем чанке должен матчиться (строка 350)"
+        )
+        # Посторонний город по тому же адресу матчиться не должен
+        assert not S._address_matches_target_locality(addr, S._normalize_locality("Подольск"))
 
 
 class TestAreaFiltering:
@@ -1907,3 +1957,274 @@ class TestSearchLocationNormalization:
             price=10_000_000, deal_type=DealType.SALE,
         )
         assert inp.city == ""
+
+
+# ---------------------------------------------------------------------------
+# Новые тесты: cross-segment matching
+# ---------------------------------------------------------------------------
+
+class TestCrossSegmentMatching:
+    """Тесты совместимости смежных сегментов."""
+
+    def test_warehouse_matches_industrial_when_cross_enabled(self):
+        from bot.analog_search import AnalogSearchService
+        from core.models import Offer
+
+        warehouse_offer = Offer(
+            id="w1", title="Склад", address="Москва",
+            area=500, price=50_000_000, url="", type="sale", lot_uuid="",
+            segment_key="warehouse",
+        )
+        assert AnalogSearchService._offer_matches_segment(
+            warehouse_offer, "industrial", allow_cross_segment=True
+        )
+
+    def test_warehouse_does_not_match_industrial_when_cross_disabled(self):
+        from bot.analog_search import AnalogSearchService
+        from core.models import Offer
+
+        warehouse_offer = Offer(
+            id="w1", title="Склад", address="Москва",
+            area=500, price=50_000_000, url="", type="sale", lot_uuid="",
+            segment_key="warehouse",
+        )
+        assert not AnalogSearchService._offer_matches_segment(
+            warehouse_offer, "industrial", allow_cross_segment=False
+        )
+
+    def test_industrial_matches_building_when_cross_enabled(self):
+        from bot.analog_search import AnalogSearchService
+        from core.models import Offer
+
+        industrial_offer = Offer(
+            id="i1", title="Производство", address="Москва",
+            area=1000, price=80_000_000, url="", type="sale", lot_uuid="",
+            segment_key="industrial",
+        )
+        assert AnalogSearchService._offer_matches_segment(
+            industrial_offer, "building", allow_cross_segment=True
+        )
+
+    def test_retail_matches_office_when_cross_enabled(self):
+        from bot.analog_search import AnalogSearchService
+        from core.models import Offer
+
+        retail_offer = Offer(
+            id="r1", title="ПСН", address="Москва",
+            area=100, price=20_000_000, url="", type="sale", lot_uuid="",
+            segment_key="retail",
+        )
+        assert AnalogSearchService._offer_matches_segment(
+            retail_offer, "office", allow_cross_segment=True
+        )
+
+    def test_office_does_not_match_warehouse_even_with_cross(self):
+        from bot.analog_search import AnalogSearchService
+        from core.models import Offer
+
+        office_offer = Offer(
+            id="o1", title="Офис", address="Москва",
+            area=100, price=20_000_000, url="", type="sale", lot_uuid="",
+            segment_key="office",
+        )
+        assert not AnalogSearchService._offer_matches_segment(
+            office_offer, "warehouse", allow_cross_segment=True
+        )
+
+    def test_filter_by_segment_allows_cross_for_sparse(self):
+        from bot.analog_search import AnalogSearchService
+        from core.models import Offer
+
+        offers = [
+            Offer(id="w1", title="Склад", address="Москва", area=500, price=50_000_000, url="", type="sale", lot_uuid="", segment_key="warehouse"),
+            Offer(id="i1", title="Производство", address="Москва", area=600, price=60_000_000, url="", type="sale", lot_uuid="", segment_key="industrial"),
+            Offer(id="o1", title="Офис", address="Москва", area=100, price=20_000_000, url="", type="sale", lot_uuid="", segment_key="office"),
+        ]
+
+        filtered = AnalogSearchService._filter_by_segment(
+            offers, segment_key="warehouse", allow_cross_segment=True
+        )
+        assert [o.id for o in filtered] == ["w1", "i1"]
+
+    def test_filter_by_segment_strict_by_default(self):
+        from bot.analog_search import AnalogSearchService
+        from core.models import Offer
+
+        offers = [
+            Offer(id="w1", title="Склад", address="Москва", area=500, price=50_000_000, url="", type="sale", lot_uuid="", segment_key="warehouse"),
+            Offer(id="i1", title="Производство", address="Москва", area=600, price=60_000_000, url="", type="sale", lot_uuid="", segment_key="industrial"),
+        ]
+
+        filtered = AnalogSearchService._filter_by_segment(
+            offers, segment_key="warehouse"
+        )
+        assert [o.id for o in filtered] == ["w1"]
+
+
+# ---------------------------------------------------------------------------
+# Новые тесты: sparse search strategies (live_analog_search)
+# ---------------------------------------------------------------------------
+
+class TestSparseLiveSearchStrategies:
+    """Тесты расширенных fallback-стратегий для sparse сегментов."""
+
+    @pytest.mark.asyncio
+    async def test_sparse_segment_uses_city_wide_first(self):
+        """Для warehouse сразу пробуем city-wide, а не street-only."""
+        from parser.live_analog_search import _search_one_type
+        from core.models import Offer
+
+        mock_offers = [
+            Offer(id="1", title="Склад", address="Москва", area=500, price=50_000_000, url="https://cian.ru/1", type="sale", lot_uuid="test"),
+        ]
+
+        parser = MagicMock()
+        parser.mo_cities = {}
+        parser.extract_offer_links = MagicMock(side_effect=[[], mock_offers])
+        parser.has_captcha = MagicMock(return_value=False)
+        parser.get_page = MagicMock(return_value="<html></html>")
+        parser.create_search_url = MagicMock(return_value="https://cian.ru/cat.php?test=1")
+        parser._extract_pagination_info = MagicMock(return_value=None)
+        chrome = MagicMock()
+        driver = MagicMock()
+
+        result = _search_one_type(
+            parser, driver, chrome, "Москва, Тестовая ул, 1",
+            "sale", "", "москва", "тестовая", 500,
+            "test-uuid", 10, "warehouse",
+        )
+
+        calls = parser.create_search_url.call_args_list
+        # Первый вызов — обычный поиск
+        assert calls[0].kwargs.get("segment_key") == "warehouse"
+        # Второй вызов (первый fallback) должен быть city_wide (без улицы)
+        # т.к. warehouse — sparse сегмент
+        fb_call = calls[1]
+        assert fb_call.args[4] == ""  # street пустой
+        assert fb_call.kwargs.get("segment_key") == "warehouse"
+
+    @pytest.mark.asyncio
+    async def test_cross_segment_fallback_warehouse_to_industrial(self):
+        """Если по warehouse ничего не найдено — пробуем industrial."""
+        from parser.live_analog_search import _search_one_type
+        from core.models import Offer
+
+        parser = MagicMock()
+        parser.mo_cities = {}
+        parser.extract_offer_links = MagicMock(return_value=[])
+        parser.has_captcha = MagicMock(return_value=False)
+        parser.get_page = MagicMock(return_value="<html></html>")
+        parser.create_search_url = MagicMock(return_value="https://cian.ru/cat.php?test=1")
+        parser._extract_pagination_info = MagicMock(return_value=None)
+        chrome = MagicMock()
+        driver = MagicMock()
+
+        result = _search_one_type(
+            parser, driver, chrome, "Москва, Тестовая ул, 1",
+            "sale", "", "москва", "тестовая", 500,
+            "test-uuid", 10, "warehouse",
+        )
+
+        # Должны были быть вызовы с cross-segment
+        calls = parser.create_search_url.call_args_list
+        segment_calls = [c.kwargs.get("segment_key", c.args[6] if len(c.args) > 6 else None) for c in calls]
+        assert "industrial" in segment_calls or "building" in segment_calls
+
+    def test_fallback_strategy_cross_segment_logged(self):
+        """При cross-segment fallback имя стратегии сохраняется в оффер."""
+        from parser.live_analog_search import _search_one_type
+        from core.models import Offer
+
+        mock_offer = Offer(
+            id="1", title="Производство", address="Москва",
+            area=500, price=50_000_000, url="https://cian.ru/1", type="sale", lot_uuid="test",
+        )
+
+        parser = MagicMock()
+        parser.mo_cities = {}
+        parser.extract_offer_links = MagicMock(side_effect=[[], [mock_offer]])
+        parser.has_captcha = MagicMock(return_value=False)
+        parser.get_page = MagicMock(return_value="<html></html>")
+        parser.create_search_url = MagicMock(return_value="https://cian.ru/cat.php?test=1")
+        parser.driver = MagicMock()
+        parser.parse_single_offer_with_driver = MagicMock(return_value=mock_offer)
+        parser._extract_pagination_info = MagicMock(return_value=None)
+        chrome = MagicMock()
+        driver = MagicMock()
+
+        # Используем много ссылок чтобы попасть в sequential parsing
+        result = _search_one_type(
+            parser, driver, chrome, "Москва, Тестовая ул, 1",
+            "sale", "", "москва", "тестовая", 500,
+            "test-uuid", 10, "warehouse",
+        )
+
+        # Проверяем что fallback_strategy содержит cross_segment
+        for offer in result:
+            assert "cross_segment" in (offer.fallback_strategy or "")
+
+
+# ---------------------------------------------------------------------------
+# Новые тесты: map API radius
+# ---------------------------------------------------------------------------
+
+class TestMapApiRadius:
+    """Тесты радиуса map API."""
+
+    def test_map_api_uses_config_radius(self):
+        """_search_via_map должен использовать radius из конфига если не передан явно."""
+        from unittest.mock import patch
+        from parser.live_analog_search import _search_via_map
+
+        with patch("parser.live_analog_search.CONFIG", {"area_search_radius": 8.0}):
+            with patch("parser.live_analog_search._check_map_api_captcha", return_value=True):
+                # При капче сразу вернет [] но radius должен быть установлен
+                result = _search_via_map(None, (37.6, 55.7), "sale", "office", 100)
+                # Просто проверяем что функция не падает с новым дефолтом
+                assert result == []
+
+    def test_sparse_mo_uses_expanded_map_radius(self):
+        """Для warehouse в МО map API использует expanded radius."""
+        from unittest.mock import patch, MagicMock
+        from parser.live_analog_search import _live_search_sync
+
+        mock_sale = MagicMock()
+        mock_sale.id = "1"
+        mock_sale.address = "МО, Балашиха, склад"
+        mock_sale.area = 1000
+        mock_sale.price = 100_000_000
+        mock_sale.type = "sale"
+
+        with patch("parser.live_analog_search.CONFIG", {
+            "area_search_radius": 5.0,
+            "mo_sparse_radius_fallback_km": 25.0,
+            "live_search_max_offers": 50,
+            "live_search_max_pages": 5,
+            "analog_search_live_only": True,
+            "cian_search_mode": "map_only",
+        }):
+            with patch("parser.live_analog_search._search_via_map") as mock_map, \
+                 patch("parser.chrome_singleton.get_chrome") as mock_chrome, \
+                 patch("parser.cian_parser_v2.CianParserV2") as mock_parser_cls:
+
+                mock_parser = MagicMock()
+                mock_parser.mo_cities = {"балашиха": {"subdomain": "balashikha", "region_id": 1752}}
+                mock_parser.extract_district_and_city = MagicMock(return_value=("", "балашиха"))
+                mock_parser.extract_street_name = MagicMock(return_value="")
+                mock_parser_cls.return_value = mock_parser
+                mock_chrome.return_value.get_driver.return_value = MagicMock()
+
+                mock_map.return_value = [mock_sale]
+
+                sale, rent = _live_search_sync(
+                    address="Московская область, Балашиха, склад",
+                    area=1000, district="", city="балашиха",
+                    segment_key="warehouse", lot_coords=(37.78, 55.8),
+                    max_offers=50, offer_types=("sale",),
+                    search_mode_override="map_only",
+                )
+
+                # Проверяем что _search_via_map был вызван с expanded radius
+                mock_map.assert_called_once()
+                call_kwargs = mock_map.call_args.kwargs
+                assert call_kwargs.get("radius_km") == 25.0

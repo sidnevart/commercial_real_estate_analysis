@@ -1,54 +1,54 @@
 {
   "test_name": "market_office_sale",
-  "started_at": "2026-03-04T20:52:12.306056",
-  "finished_at": "2026-03-04T20:52:25.811417",
-  "success": true,
+  "started_at": "2026-07-10T10:07:02.053563",
+  "finished_at": "2026-07-10T10:08:10.974799",
+  "success": false,
   "steps": [
     {
       "step_num": 1,
       "step_type": "send_message",
-      "timestamp": "2026-03-04T20:52:12.428749",
+      "timestamp": "2026-07-10T10:07:02.127970",
       "description": "Clear previous state",
       "data": {
         "text": "/cancel",
-        "message_id": 1577879
+        "message_id": 1687088
       },
       "success": true,
       "error": null,
-      "duration_ms": 122
+      "duration_ms": 73
     },
     {
       "step_num": 2,
       "step_type": "send_message",
-      "timestamp": "2026-03-04T20:52:13.555540",
+      "timestamp": "2026-07-10T10:07:03.215348",
       "description": "Start market analysis",
       "data": {
         "text": "/market",
-        "message_id": 1577880
+        "message_id": 1687089
       },
       "success": true,
       "error": null,
-      "duration_ms": 125
+      "duration_ms": 85
     },
     {
       "step_num": 3,
       "step_type": "receive_message",
-      "timestamp": "2026-03-04T20:52:15.330428",
+      "timestamp": "2026-07-10T10:07:04.963980",
       "description": "Wait for address prompt",
       "data": {
-        "message_id": 1577881,
+        "message_id": 1687090,
         "text": "📊 **Анализ рынка недвижимости**\n\nВведите адрес объекта для анализа.\n\n**Примеры:**\n• Москва, ул. Тверская, 12\n• Подольск, Ленина 15\n• МО, Химки, Юбилейный пр-т 1\n\n💡 __Совет: указывайте полный адрес для точного геокодирования.__\n\nДля отмены введите /cancel",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 1774
+      "duration_ms": 1748
     },
     {
       "step_num": 4,
       "step_type": "assertion",
-      "timestamp": "2026-03-04T20:52:15.330686",
+      "timestamp": "2026-07-10T10:07:04.964094",
       "description": "Assert 'адрес' in response address prompt",
       "data": {
         "expected": "адрес",
@@ -61,23 +61,23 @@
     {
       "step_num": 5,
       "step_type": "send_message",
-      "timestamp": "2026-03-04T20:52:15.446119",
+      "timestamp": "2026-07-10T10:07:05.038314",
       "description": "Enter address",
       "data": {
         "text": "Москва, Тверская 12",
-        "message_id": 1577882
+        "message_id": 1687091
       },
       "success": true,
       "error": null,
-      "duration_ms": 115
+      "duration_ms": 74
     },
     {
       "step_num": 6,
       "step_type": "receive_message",
-      "timestamp": "2026-03-04T20:52:17.559468",
+      "timestamp": "2026-07-10T10:07:07.181393",
       "description": "Wait for geocoding result",
       "data": {
-        "message_id": 1577885,
+        "message_id": 1687094,
         "text": "📍 **Найден адрес:**\nРоссия, Москва, Тверская улица, 12с17\n\nЭто верный адрес?",
         "has_buttons": true,
         "has_location": false,
@@ -94,12 +94,12 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 2112
+      "duration_ms": 2142
     },
     {
       "step_num": 7,
       "step_type": "assertion",
-      "timestamp": "2026-03-04T20:52:17.559565",
+      "timestamp": "2026-07-10T10:07:07.181605",
       "description": "Assert 'адрес' in response address confirmation",
       "data": {
         "expected": "адрес",
@@ -112,7 +112,7 @@
     {
       "step_num": 8,
       "step_type": "assertion",
-      "timestamp": "2026-03-04T20:52:17.559627",
+      "timestamp": "2026-07-10T10:07:07.181696",
       "description": "Assert message has buttons confirm address buttons",
       "data": {},
       "success": true,
@@ -122,7 +122,7 @@
     {
       "step_num": 9,
       "step_type": "click_button",
-      "timestamp": "2026-03-04T20:52:17.762943",
+      "timestamp": "2026-07-10T10:07:07.340889",
       "description": "Confirm address",
       "data": {
         "button_text": "✅ Да, верно",
@@ -130,15 +130,15 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 202
+      "duration_ms": 158
     },
     {
       "step_num": 10,
       "step_type": "receive_message",
-      "timestamp": "2026-03-04T20:52:19.543689",
+      "timestamp": "2026-07-10T10:07:09.071068",
       "description": "Wait for segment selection",
       "data": {
-        "message_id": 1577885,
+        "message_id": 1687094,
         "text": "✅ Адрес подтверждён!\n\n🏢 **Выберите сегмент недвижимости:**",
         "has_buttons": true,
         "has_location": false,
@@ -168,10 +168,6 @@
             "data": "market_seg_land"
           },
           {
-            "text": "❓ Другое",
-            "data": "market_seg_other"
-          },
-          {
             "text": "❌ Отмена",
             "data": "market_cancel"
           }
@@ -179,12 +175,12 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 1780
+      "duration_ms": 1729
     },
     {
       "step_num": 11,
       "step_type": "assertion",
-      "timestamp": "2026-03-04T20:52:19.543796",
+      "timestamp": "2026-07-10T10:07:09.071183",
       "description": "Assert 'сегмент' in response segment prompt",
       "data": {
         "expected": "сегмент",
@@ -197,7 +193,7 @@
     {
       "step_num": 12,
       "step_type": "assertion",
-      "timestamp": "2026-03-04T20:52:19.543874",
+      "timestamp": "2026-07-10T10:07:09.071280",
       "description": "Assert message has buttons segment buttons",
       "data": {},
       "success": true,
@@ -207,7 +203,7 @@
     {
       "step_num": 13,
       "step_type": "click_button",
-      "timestamp": "2026-03-04T20:52:19.745692",
+      "timestamp": "2026-07-10T10:07:09.266420",
       "description": "Select Office segment",
       "data": {
         "button_text": "🏢 Офис",
@@ -215,27 +211,27 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 201
+      "duration_ms": 194
     },
     {
       "step_num": 14,
       "step_type": "receive_message",
-      "timestamp": "2026-03-04T20:52:21.570324",
+      "timestamp": "2026-07-10T10:07:11.003375",
       "description": "Wait for area input",
       "data": {
-        "message_id": 1577885,
+        "message_id": 1687094,
         "text": "✅ Сегмент: **Офис**\n\n📐 **Введите площадь объекта в м²:**\n\nПримеры: 150, 500.5, 1200",
         "has_buttons": false,
         "has_location": false
       },
       "success": true,
       "error": null,
-      "duration_ms": 1824
+      "duration_ms": 1736
     },
     {
       "step_num": 15,
       "step_type": "assertion",
-      "timestamp": "2026-03-04T20:52:21.570434",
+      "timestamp": "2026-07-10T10:07:11.003601",
       "description": "Assert 'площад' in response area prompt",
       "data": {
         "expected": "площад",
@@ -248,23 +244,23 @@
     {
       "step_num": 16,
       "step_type": "send_message",
-      "timestamp": "2026-03-04T20:52:21.692703",
+      "timestamp": "2026-07-10T10:07:11.085971",
       "description": "Enter area",
       "data": {
         "text": "100",
-        "message_id": 1577886
+        "message_id": 1687095
       },
       "success": true,
       "error": null,
-      "duration_ms": 122
+      "duration_ms": 81
     },
     {
       "step_num": 17,
       "step_type": "receive_message",
-      "timestamp": "2026-03-04T20:52:23.495827",
+      "timestamp": "2026-07-10T10:07:12.819801",
       "description": "Wait for deal type selection",
       "data": {
-        "message_id": 1577887,
+        "message_id": 1687096,
         "text": "✅ Площадь: **100 м²**\n\n💼 **Выберите тип сделки:**",
         "has_buttons": true,
         "has_location": false,
@@ -289,12 +285,12 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 1802
+      "duration_ms": 1733
     },
     {
       "step_num": 18,
       "step_type": "assertion",
-      "timestamp": "2026-03-04T20:52:23.495908",
+      "timestamp": "2026-07-10T10:07:12.819951",
       "description": "Assert message has buttons deal type buttons",
       "data": {},
       "success": true,
@@ -304,7 +300,7 @@
     {
       "step_num": 19,
       "step_type": "click_button",
-      "timestamp": "2026-03-04T20:52:23.684414",
+      "timestamp": "2026-07-10T10:07:13.138933",
       "description": "Select Sale deal type",
       "data": {
         "button_text": "💰 Покупка",
@@ -312,16 +308,69 @@
       },
       "success": true,
       "error": null,
-      "duration_ms": 188
+      "duration_ms": 318
     },
     {
       "step_num": 20,
       "step_type": "receive_message",
-      "timestamp": "2026-03-04T20:52:25.810765",
-      "description": "Wait for market analysis result",
+      "timestamp": "2026-07-10T10:07:15.209292",
+      "description": "Wait for market analysis processing",
       "data": {
-        "message_id": 1577887,
-        "text": "📊 **АНАЛИЗ РЫНКА**\n\n📍 **Адрес:** Россия, Москва, Тверская улица, 12с17\n🏗️ **Сегмент:** Офис\n📐 **Площадь:** 100 м²\n💼 **Тип сделки:** Покупка\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n💰 **РЫНОЧНЫЕ ПОКАЗАТЕЛИ**\n\n• Медианная цена за м²: **212,000** ₽/м²\n• Диапазон: 212,000 — 212,000 ₽/м²\n• Оценка стоимости объекта: **21,200,000** ₽\n• Найдено аналогов: **1**\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n📝 **СИТУАЦИЯ НА РЫНКЕ**\n\nЦены на рынке относительно стабильные. Мало аналогов, оценка ориентировочная.\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n🔗 **ТОП ",
+        "message_id": 1687096,
+        "text": "⏳ **Анализирую рынок...**\n\n📍 Россия, Москва, Тверская улица, 12с17\n🏢 Офис\n📐 100 м²\n💼 Покупка  |  🔍 оба источника",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 2070
+    },
+    {
+      "step_num": 21,
+      "step_type": "assertion",
+      "timestamp": "2026-07-10T10:07:15.209333",
+      "description": "Assert 'анализирую' in response market processing",
+      "data": {
+        "expected": "анализирую",
+        "actual_preview": "⏳ **Анализирую рынок...**\n\n📍 Россия, Москва, Тверская улица, 12с17\n🏢 Офис\n📐 100 м²\n💼 Покупка  |  🔍 оба источника"
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": null
+    },
+    {
+      "step_num": 22,
+      "step_type": "receive_message",
+      "timestamp": "2026-07-10T10:07:28.955834",
+      "description": "Wait for final market analysis result",
+      "data": {
+        "message_id": 1687096,
+        "text": "⏳ **Ищем аналоги на CIAN...**\n\n📍 Россия, Москва, Тверская улица, 12с17\nЭто может занять до 5-7 минут.",
+        "has_buttons": false,
+        "has_location": false
+      },
+      "success": true,
+      "error": null,
+      "duration_ms": 13745
+    },
+    {
+      "step_num": 23,
+      "step_type": "receive_message",
+      "timestamp": "2026-07-10T10:08:07.745570",
+      "description": "Wait for final market analysis result",
+      "data": {},
+      "success": false,
+      "error": "Timeout after 30.0s",
+      "duration_ms": null
+    },
+    {
+      "step_num": 24,
+      "step_type": "receive_message",
+      "timestamp": "2026-07-10T10:08:10.974025",
+      "description": "Wait for final market analysis result",
+      "data": {
+        "message_id": 1687096,
+        "text": "❌ **Анализ не удался**\n\nНе найдено аналогов: поиск идёт по району/улице, в пределах радиуса и с фильтром по площади.\n\nПопробуйте изменить параметры поиска.",
         "has_buttons": true,
         "has_location": false,
         "buttons": [
@@ -331,20 +380,22 @@
           },
           {
             "text": "📋 Оценить лот",
-            "data": "start_evaluation"
+            "data": "market_start_evaluation"
           }
         ]
       },
       "success": true,
       "error": null,
-      "duration_ms": 2125
+      "duration_ms": 3227
     }
   ],
-  "errors": [],
+  "errors": [
+    "Step 23: Timeout after 30.0s"
+  ],
   "summary": {
-    "total_steps": 20,
-    "successful_steps": 20,
-    "failed_steps": 0,
-    "total_errors": 0
+    "total_steps": 24,
+    "successful_steps": 23,
+    "failed_steps": 1,
+    "total_errors": 1
   }
 }

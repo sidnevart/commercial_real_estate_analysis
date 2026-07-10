@@ -1,67 +1,62 @@
 {
   "test_name": "fin_expensive",
-  "started_at": "2026-02-26T18:08:09.452093",
-  "finished_at": "2026-02-26T18:08:28.329826",
+  "started_at": "2026-07-10T03:02:37.862553",
+  "finished_at": "2026-07-10T03:03:02.494025",
   "success": false,
   "steps": [
     {
       "step_num": 1,
       "step_type": "send_message",
-      "timestamp": "2026-02-26T18:08:09.603903",
+      "timestamp": "2026-07-10T03:02:37.935293",
       "description": "Send: /cancel",
       "data": {
         "text": "/cancel",
-        "message_id": 1573802
+        "message_id": 1686954
       },
       "success": true,
       "error": null,
-      "duration_ms": 151
+      "duration_ms": 71
     },
     {
       "step_num": 2,
       "step_type": "send_message",
-      "timestamp": "2026-02-26T18:08:10.727479",
+      "timestamp": "2026-07-10T03:02:39.006793",
       "description": "Send: /evaluate",
       "data": {
         "text": "/evaluate",
-        "message_id": 1573803
+        "message_id": 1686955
       },
       "success": true,
       "error": null,
-      "duration_ms": 122
+      "duration_ms": 70
     },
     {
       "step_num": 3,
       "step_type": "receive_message",
-      "timestamp": "2026-02-26T18:08:12.800549",
+      "timestamp": "2026-07-10T03:02:44.095178",
       "description": "Wait for bot response",
-      "data": {
-        "message_id": 1573804,
-        "text": "🎯 **Оценка лота**\n\nВведите данные объекта для оценки:\n\n• Адрес объекта, или\n• Ссылку на CIAN, или\n• ID лота с torgi.gov.ru\n\n**Примеры:**\n• Москва, Ленинский пр-т 42\n• 21000005000000029048\n• https://torgi.gov.ru/new/public/lots/lot/...\n\nДля отмены введите /cancel",
-        "has_buttons": false,
-        "has_location": false
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 2072
+      "data": {},
+      "success": false,
+      "error": "Timeout after 5s",
+      "duration_ms": null
     },
     {
       "step_num": 4,
       "step_type": "send_message",
-      "timestamp": "2026-02-26T18:08:12.911083",
+      "timestamp": "2026-07-10T03:02:44.168012",
       "description": "Send: Москва, Тверская 12",
       "data": {
         "text": "Москва, Тверская 12",
-        "message_id": 1573805
+        "message_id": 1686956
       },
       "success": true,
       "error": null,
-      "duration_ms": 110
+      "duration_ms": 72
     },
     {
       "step_num": 5,
       "step_type": "receive_message",
-      "timestamp": "2026-02-26T18:08:28.329638",
+      "timestamp": "2026-07-10T03:03:02.493709",
       "description": "Wait for bot response",
       "data": {},
       "success": false,
@@ -70,12 +65,13 @@
     }
   ],
   "errors": [
+    "Step 3: Timeout after 5s",
     "Step 5: Timeout after 15s"
   ],
   "summary": {
     "total_steps": 5,
-    "successful_steps": 4,
-    "failed_steps": 1,
-    "total_errors": 1
+    "successful_steps": 3,
+    "failed_steps": 2,
+    "total_errors": 2
   }
 }

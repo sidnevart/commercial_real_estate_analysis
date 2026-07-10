@@ -57,6 +57,16 @@ LEGACY_CSV_DEFAULT_SEGMENT_KEY = "office"
 SPARSE_MO_SEGMENT_KEYS = {"retail", "warehouse", "industrial", "land"}
 STRICT_MO_LOCALITY_SEGMENT_KEYS = {"office", "retail", "building", "land"}
 
+# Cross-segment compatibility: при недостатке аналогов sparse-сегменты
+# допускают смежные категории (склад ↔ производство ↔ здание).
+CROSS_SEGMENT_COMPATIBILITY: dict[str, tuple[str, ...]] = {
+    "warehouse": ("industrial", "building"),
+    "industrial": ("warehouse", "building"),
+    "building": ("warehouse", "industrial"),
+    "retail": ("office",),
+    "office": ("retail",),
+}
+
 # Плотно застроенные города МО рядом с Москвой: для них 20 км слишком широко.
 MO_DENSE_CITIES = {
     "балашиха", "люберцы", "красногорск", "одинцово", "королёв", "королев",
@@ -189,30 +199,44 @@ class AnalogSearchService:
         return aliases.get(value, value or LEGACY_CSV_DEFAULT_SEGMENT_KEY)
 
     @staticmethod
-    def _offer_matches_segment(offer: Offer, segment_key: str) -> bool:
+    def _offer_matches_segment(
+        offer: Offer,
+        segment_key: str,
+        *,
+        allow_cross_segment: bool = False,
+    ) -> bool:
         offer_segment_key = AnalogSearchService.normalize_segment_key(
             getattr(offer, "segment_key", "") or ""
         )
         if not offer_segment_key:
             return segment_key == LEGACY_CSV_DEFAULT_SEGMENT_KEY
-        return offer_segment_key == segment_key
+        if offer_segment_key == segment_key:
+            return True
+        if allow_cross_segment:
+            compatible = CROSS_SEGMENT_COMPATIBILITY.get(segment_key, ())
+            return offer_segment_key in compatible
+        return False
 
     @staticmethod
     def _filter_by_segment(
         offers: List[Offer],
         *,
         segment_key: str,
+        allow_cross_segment: bool = False,
     ) -> List[Offer]:
         normalized_segment_key = AnalogSearchService.normalize_segment_key(segment_key)
         filtered = [
             offer for offer in offers
-            if AnalogSearchService._offer_matches_segment(offer, normalized_segment_key)
+            if AnalogSearchService._offer_matches_segment(
+                offer, normalized_segment_key, allow_cross_segment=allow_cross_segment
+            )
         ]
         dropped = len(offers) - len(filtered)
         if dropped:
             logger.info(
-                "🏷️ Segment filter (%s): отброшено %s офферов другого сегмента",
+                "🏷️ Segment filter (%s%s): отброшено %s офферов другого сегмента",
                 normalized_segment_key,
+                "+cross" if allow_cross_segment else "",
                 dropped,
             )
         return filtered
@@ -320,10 +344,10 @@ class AnalogSearchService:
                 return True
             if target_city_norm in chunk_norm.split():
                 return True
-            if re.search(rf"(^|[\\s-]){re.escape(target_city_norm)}($|[\\s-])", chunk_norm):
+            if re.search(rf"(^|[\s-]){re.escape(target_city_norm)}($|[\s-])", chunk_norm):
                 return True
 
-        if re.search(rf"(^|[\\s,.-]){re.escape(target_city_norm)}($|[\\s,.-])", address_norm):
+        if re.search(rf"(^|[\s,.-]){re.escape(target_city_norm)}($|[\s,.-])", address_norm):
             return True
 
         return False
@@ -1099,6 +1123,10 @@ class AnalogSearchService:
             return []
 
         except Exception as e:
+            from parser.chrome_singleton import CianAccessBlockedError
+            if isinstance(e, CianAccessBlockedError):
+                logger.error("❌ CIAN WAF/captcha блокирует live-маршрут; отдаём ошибку вызывающему flow")
+                raise
             logger.exception(f"Ошибка поиска аналогов для {address}: {e}")
             AnalogSearchService._record_regression_case(
                 reason="analog_search_exception",
@@ -1152,6 +1180,7 @@ class AnalogSearchService:
                     offer.distance_to_lot = round(
                         haversine_distance(user_lat, user_lon, o_lat, o_lon), 2
                     )
+                    offer.distance_is_known = True
                     logger.debug(
                         f"📏 {offer.address[:40]} → {offer.distance_to_lot} км"
                     )
@@ -1167,7 +1196,12 @@ class AnalogSearchService:
         
         await asyncio.gather(*[_geocode_with_sem(o) for o in to_geocode])
         
-        geocoded = sum(1 for o in to_geocode if o.distance_to_lot > 0)
+        geocoded = sum(
+            1
+            for o in to_geocode
+            if getattr(o, "distance_is_known", False)
+            or getattr(o, "distance_to_lot", 0.0) > 0
+        )
         logger.info(f"📏 Геокодировано расстояний: {geocoded}/{len(to_geocode)}")
         if geocoded == 0 and to_geocode:
             logger.warning(
@@ -1198,12 +1232,15 @@ class AnalogSearchService:
                 distance = float(getattr(offer, "distance_to_lot", 0.0) or 0.0)
             except (TypeError, ValueError):
                 distance = 0.0
+            distance_is_known = bool(
+                getattr(offer, "distance_is_known", False) or distance > 0
+            )
 
             if distance > 0 and distance > radius_km:
                 dropped_far += 1
                 continue
 
-            if distance <= 0:
+            if not distance_is_known:
                 unknown_distance += 1
                 if RADIUS_DROP_UNKNOWN_DISTANCE:
                     dropped_unknown += 1

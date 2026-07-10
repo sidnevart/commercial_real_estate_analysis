@@ -12,6 +12,14 @@ import sys
 import time
 import logging
 
+import pytest
+
+# Live-Chrome tests: skipped in the pytest suite by default. Run manually on the
+# server:  DISPLAY=:99 PYTHONPATH=. python tests/test_multipage.py
+LIVE_CHROME = pytest.mark.skip(
+    reason="requires live Chrome + DISPLAY=:99 + CIAN network; run via `python tests/test_multipage.py`"
+)
+
 if not os.environ.get("DISPLAY"):
     os.environ["DISPLAY"] = ":99"
 
@@ -24,6 +32,7 @@ logging.basicConfig(
 logger = logging.getLogger("test_multipage")
 
 
+@LIVE_CHROME
 def test_pagination_detection():
     """Проверяем что пагинация определяется на поисковой странице."""
     from bs4 import BeautifulSoup
@@ -67,6 +76,7 @@ def test_pagination_detection():
     return len(links), pagination
 
 
+@LIVE_CHROME
 def test_multi_page_crawl():
     """Проверяем что парсер загружает ссылки с нескольких страниц."""
     from bs4 import BeautifulSoup
@@ -130,6 +140,7 @@ def test_multi_page_crawl():
     return unique
 
 
+@LIVE_CHROME
 def test_full_live_search():
     """Полный live-search с multi-page через search_analogs_live."""
     import asyncio

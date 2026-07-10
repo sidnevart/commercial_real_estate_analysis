@@ -55,6 +55,19 @@ LIVE_PAGE1_LINKS_ENOUGH = int(CONFIG.get("live_search_page1_links_enough", 20))
 LIVE_MO_FALLBACK_PAGE1_ONLY = bool(CONFIG.get("live_search_mo_fallback_page1_only", True))
 LIVE_PAGE1_ONLY_SEGMENT_KEYS = {"office", "retail"}
 LIVE_ONLY_MODE = bool(CONFIG.get("analog_search_live_only", True))
+LIVE_FALLBACK_BUDGET_SEC = float(CONFIG.get("live_fallback_budget_sec", 90))
+
+# Sparse-сегменты: склады, производство, земля — редкие, требуют расширенного поиска
+SPARSE_SEGMENT_KEYS = {"warehouse", "industrial", "land"}
+
+# Cross-segment fallback chain: если по сегменту 0 результатов,
+# пробуем смежные категории (live-поиск).
+CROSS_SEGMENT_CHAIN: dict[str, tuple[str, ...]] = {
+    "warehouse": ("industrial", "building"),
+    "industrial": ("warehouse", "building"),
+    "building": ("warehouse", "industrial"),
+    "land": ("building",),
+}
 
 # Режим поиска: "both" (map+list merge) | "list_only" (только cat.php) | "map_only" (только CIAN map API)
 # Переопределяется через env CIAN_SEARCH_MODE или config.yaml cian_search_mode.
@@ -319,7 +332,7 @@ def _live_search_sync(
     Использует ChromeSingleton (один Chrome на приложение) и
     CianParserV2 без собственного driver.
     """
-    from parser.chrome_singleton import get_chrome
+    from parser.chrome_singleton import CianAccessBlockedError, get_chrome
     from parser.cian_parser_v2 import CianParserV2
 
     location_part = (district or city or "search").lower().replace(' ', '_')
@@ -346,9 +359,17 @@ def _live_search_sync(
         effective_city = parser_city or city.lower().strip() or "москва"
         effective_street = parser_street or ""
 
+        # Радиус для map API: sparse сегменты в МО используют расширенный радиус
+        default_radius = float(CONFIG.get("area_search_radius", 5.0))
+        sparse_mo_radius = float(CONFIG.get("mo_sparse_radius_fallback_km", 20.0))
+        if segment_key in SPARSE_SEGMENT_KEYS and effective_city in parser.mo_cities:
+            effective_radius_km = sparse_mo_radius
+        else:
+            effective_radius_km = default_radius
+
         logger.info(
             f"📍 Live search: район='{effective_district}', город='{effective_city}', "
-            f"улица='{effective_street}'"
+            f"улица='{effective_street}', radius={effective_radius_km}км"
         )
 
         if effective_city == "москва" and not effective_district and not effective_street:
@@ -390,6 +411,7 @@ def _live_search_sync(
                     _map_region_id = MOSCOW_OBLAST_REGION_ID if effective_city in parser.mo_cities else MOSCOW_REGION_ID
                     map_offers = _search_via_map(
                         chrome.get_driver(), lot_coords, offer_type, segment_key, area,
+                        radius_km=effective_radius_km,
                         region_id=_map_region_id,
                     )
 
@@ -411,6 +433,8 @@ def _live_search_sync(
                     sale_offers.extend(offers)
                 else:
                     rent_offers.extend(offers)
+            except CianAccessBlockedError:
+                raise
             except Exception as e:
                 logger.exception(f"❌ Ошибка поиска {offer_type}: {e}")
 
@@ -440,6 +464,9 @@ def _live_search_sync(
 
         return sale_offers[:max_offers], rent_offers[:max_offers]
 
+    except CianAccessBlockedError:
+        logger.error("❌ Live CIAN недоступен: маршрут заблокирован CIAN WAF/captcha")
+        raise
     except Exception as e:
         logger.error(f"❌ Ошибка live-поиска CIAN: {e}", exc_info=True)
         # При ошибке — пробуем перезапустить Chrome для будущих запросов
@@ -502,7 +529,10 @@ def _search_one_type(
     # Проверяем captcha используя надёжный метод парсера
     if parser.has_captcha(search_page):
         logger.warning(f"⚠️ Captcha/блокировка на {offer_type}. Перезапуск Chrome...")
-        chrome.restart(reason=f"captcha on {offer_type}")
+        # A CIAN WAF/captcha response is tied to the current exit IP.  Rotate
+        # the proxy when one is configured; a plain restart would retry the
+        # same blocked route and waste the whole fallback budget.
+        chrome.restart(reason=f"captcha on {offer_type}", ban_proxy=True)
         driver = chrome.get_driver()
         parser.driver = driver
         time.sleep(random.uniform(5, 10))
@@ -524,18 +554,31 @@ def _search_one_type(
     successful_fallback_name = ""
     if not page1_urls:
         logger.info(f"⚠️ 0 ссылок для {offer_type}, пробуем fallback стратегии...")
+        fallback_deadline = time.monotonic() + LIVE_FALLBACK_BUDGET_SEC
 
         # Build a list of fallback strategies to try
         # Each: (name, district, city, street, skip_area_filter)
         fallback_strategies = []
 
-        # Strategy 1: Search by street only (clear district)
-        if street and district:
-            fallback_strategies.append(("street_only", "", city, street, False))
+        # Для sparse сегментов сразу ищем по городу — склады/производство редкие,
+        # по одной улице часто 0 результатов.
+        is_sparse = segment_key in SPARSE_SEGMENT_KEYS
 
-        # Strategy 2: City-wide search (no district, no street)
-        if district or street:
-            fallback_strategies.append(("city_wide", "", city, "", False))
+        if is_sparse:
+            # Strategy 0 (sparse): City-wide search — самый широкий, без улицы
+            if district or street:
+                fallback_strategies.append(("sparse_city_wide", "", city, "", False))
+            # Strategy 1 (sparse): Street only — если по городу слишком много
+            if street and district:
+                fallback_strategies.append(("sparse_street_only", "", city, street, False))
+        else:
+            # Strategy 1: Search by street only (clear district)
+            if street and district:
+                fallback_strategies.append(("street_only", "", city, street, False))
+
+            # Strategy 2: City-wide search (no district, no street)
+            if district or street:
+                fallback_strategies.append(("city_wide", "", city, "", False))
 
         # Strategy 3: Moscow oblast-wide search for MO cities
         if city and city.lower() in parser.mo_cities:
@@ -547,6 +590,13 @@ def _search_one_type(
             fallback_strategies.append(("mo_region_no_area", "", "московская_область", "", True))
 
         for strategy_name, fb_district, fb_city, fb_street, skip_area in fallback_strategies:
+            if time.monotonic() >= fallback_deadline:
+                logger.warning(
+                    "⏱️ Лимит fallback-поиска исчерпан для %s (%.0fs)",
+                    offer_type,
+                    LIVE_FALLBACK_BUDGET_SEC,
+                )
+                break
             fallback_url = parser.create_search_url(
                 fb_district, fb_city, offer_type, area, fb_street,
                 page=1, skip_area_filter=skip_area, segment_key=segment_key,
@@ -581,6 +631,52 @@ def _search_one_type(
                 break
 
             logger.info(f"ℹ️ Fallback '{strategy_name}': 0 ссылок для {offer_type}")
+
+        # ── Cross-segment fallback ────────────────────────────────────────
+        # Если по исходному сегменту ничего не найдено — пробуем смежные категории.
+        if not page1_urls and segment_key in CROSS_SEGMENT_CHAIN:
+            cross_segments = CROSS_SEGMENT_CHAIN[segment_key]
+            logger.info(
+                f"🔄 Cross-segment fallback для {offer_type}: "
+                f"'{segment_key}' → {cross_segments}"
+            )
+            for cross_seg in cross_segments:
+                if time.monotonic() >= fallback_deadline:
+                    logger.warning(
+                        "⏱️ Лимит cross-segment fallback исчерпан для %s",
+                        offer_type,
+                    )
+                    break
+                if cross_seg == segment_key:
+                    continue
+                cross_url = parser.create_search_url(
+                    effective_district, city, offer_type, area, effective_street,
+                    page=1, skip_area_filter=effective_skip_area, segment_key=cross_seg,
+                )
+                if not cross_url or cross_url == search_url:
+                    continue
+                logger.info(
+                    f"🔄 Cross-segment '{cross_seg}' ({offer_type}): {cross_url}"
+                )
+                time.sleep(random.uniform(2, 5))
+                cross_page = parser.get_page(cross_url)
+                if not cross_page:
+                    continue
+                if parser.has_captcha(cross_page):
+                    logger.warning(f"⚠️ Captcha на cross-segment '{cross_seg}'")
+                    continue
+                cross_soup = BeautifulSoup(cross_page, "lxml")
+                page1_urls = parser.extract_offer_links(cross_soup)
+                if page1_urls:
+                    logger.info(
+                        f"✅ Cross-segment '{cross_seg}': найдено {len(page1_urls)} ссылок "
+                        f"для {offer_type}!"
+                    )
+                    search_url = cross_url
+                    successful_fallback_name = f"cross_segment_{cross_seg}"
+                    # Помечаем офферы что они из cross-segment
+                    break
+                logger.info(f"ℹ️ Cross-segment '{cross_seg}': 0 ссылок для {offer_type}")
 
     if not page1_urls:
         if "по вашему запросу ничего не найдено" in search_page.lower():
@@ -777,6 +873,7 @@ def _compute_distances(
     geocoded = 0
     for offer in offers:
         if getattr(offer, "distance_to_lot", 0.0):
+            offer.distance_is_known = True
             geocoded += 1
             continue
         # Если у оффера уже есть координаты (из map API) — считаем напрямую
@@ -784,6 +881,7 @@ def _compute_distances(
             offer.distance_to_lot = _calculate_distance_km(
                 lot_lon, lot_lat, offer.lon, offer.lat
             )
+            offer.distance_is_known = True
             geocoded += 1
             continue
         offer_coords = _geocode_offer_address(offer.address)
@@ -791,6 +889,7 @@ def _compute_distances(
             offer.distance_to_lot = _calculate_distance_km(
                 lot_lon, lot_lat, offer_coords[0], offer_coords[1]
             )
+            offer.distance_is_known = True
             geocoded += 1
         else:
             # Не используем фиктивные 5км — это маскирует дальние офферы.
@@ -851,9 +950,11 @@ def _search_via_map(
     offer_type: str,
     segment_key: str,
     area: float,
-    radius_km: float = 2.0,
+    radius_km: float = None,
     region_id: int = 1,
 ) -> List[Offer]:
+    if radius_km is None:
+        radius_km = float(CONFIG.get("area_search_radius", 5.0))
     """
     Дополнительный поиск через CIAN map API (XHR-перехват).
 
@@ -959,6 +1060,8 @@ async def search_analogs_live(
     2. Если кэш пуст — запускает live-парсинг через ChromeSingleton
     3. Результаты сохраняются в SQLite + CSV
     """
+    from parser.chrome_singleton import CianAccessBlockedError
+
     if not is_live_search_enabled():
         logger.info("⏭️ Live-поиск отключён (live_analog_search: false)")
         return [], []
@@ -1019,6 +1122,9 @@ async def search_analogs_live(
         if sale or rent:
             return sale, rent
         return [], []
+    except CianAccessBlockedError:
+        logger.error("❌ Live-поиск остановлен: CIAN заблокировал браузерный маршрут")
+        raise
     except Exception as e:
         logger.error(f"❌ Ошибка live-поиска: {e}", exc_info=True)
         return [], []

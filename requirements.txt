@@ -94,3 +94,4 @@ yandex-geocoder>=3.0.0
 geopy>=2.4.0
 pytz>=2024.1
 schedule>=1.2.0
+pproxy>=2.7.0

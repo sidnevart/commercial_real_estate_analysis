@@ -5,11 +5,11 @@
 ## ⚡ Важные принципы
 
 1. **Старый проект — эталон:** `/Users/artemsidnev/Documents/Projects/ГОША ПРОЕКТ/commercial_real_estate_analysis_olddd/` — всегда сверяйся с ним при написании кода для парсинга, Chrome, драйверов
-2. **Chrome БЕЗ прокси** — прокси используются только для torgi_async (aiohttp), НЕ для Selenium/Chrome
-3. **Один Chrome на всё приложение** — `parser/chrome_singleton.py` (ChromeSingleton), lazy init
+2. **Chrome через прокси** — `parser/chrome_singleton.py` использует авторизованные прокси (proxy-market, CIAN-specific) через `parser/chrome_proxy.py` (MV3 proxy-auth extension primary, pproxy-forwarder fallback). torgi_async тоже через `parser/proxy_pool.py`. Переключатель: env `USE_PROXIES` (по умолч. 1), `CHROME_PROXY_MODE` (auto/extension/forwarder/none). Прокси-файл `proxies.txt` (gitignored), формат `ip:port@user:pass`.
+3. **Один Chrome на всё приложение** — `parser/chrome_singleton.py` (ChromeSingleton), lazy init; headless=new (`CIAN_HEADLESS=true`), Xvfb — опц. fallback
 4. **SQLite кэш аналогов** — `parser/offers_cache.py` (OffersCache), TTL 24h, БД: `data/offers_cache.db`
 5. **5 пользователей, ~15 запросов/день** — не нужны pool'ы, очереди, сложная инфра
-6. **Сервер:** 45.11.93.22, `/opt/commercial_real_estate/`, сервис `cre-bot.service`
+6. **Сервер:** 192.168.10.122 (user `n8n`), `/opt/commercial_real_estate/` (по итогам разведки), сервис `cre-bot.service`
 
 ## 📊 Статус проекта
 
@@ -48,7 +48,8 @@ commercial_real_estate_analysis/
 │   └── database.py         # SQLite обёртка
 │
 ├── parser/                 # CIAN парсер
-│   ├── chrome_singleton.py # Один Chrome на всё приложение (без прокси)
+│   ├── chrome_singleton.py # Один Chrome на всё приложение (через прокси + headless=new)
+│   ├── chrome_proxy.py     # MV3 proxy-auth extension / pproxy forwarder для Chrome
 │   ├── cian_parser_v2.py   # Selenium парсер (принимает внешний driver)
 │   ├── live_analog_search.py # Live поиск на CIAN через ChromeSingleton
 │   ├── offers_cache.py     # SQLite кэш аналогов (TTL 24ч)
@@ -77,7 +78,9 @@ commercial_real_estate_analysis/
 | `bot/analog_search.py` | Двухуровневый поиск: CSV → Live CIAN |
 | `core/market_analyzer.py` | `all_analogs` содержит sale+rent для расчёта yield |
 | `core/lot_evaluator.py` | Финансовые расчёты: yield, GAP, payback, капитализация |
-| `parser/chrome_singleton.py` | ChromeSingleton — один Chrome, lazy init, без прокси |
+| `parser/chrome_singleton.py` | ChromeSingleton — один Chrome, lazy init, через прокси (chrome_proxy.py), headless=new |
+| `parser/chrome_proxy.py` | MV3 proxy-auth extension + pproxy forwarder (apply_proxy_to_options) |
+| `parser/proxy_pool.py` | Универсальный парсинг прокси (ip:port@user:pass), ротация, get()/get_raw() |
 | `parser/live_analog_search.py` | Live поиск: OffersCache(24h) → Chrome → CIAN |
 | `parser/offers_cache.py` | SQLite кэш с search_key MD5, TTL 24ч |
 | `parser/cian_parser_v2.py` | Парсер CIAN (driver= внешний от singleton) |

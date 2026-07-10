@@ -1,80 +1,52 @@
 {
   "test_name": "market_office_rent",
-  "started_at": "2026-02-26T18:09:21.878847",
-  "finished_at": "2026-02-26T18:09:40.712055",
+  "started_at": "2026-07-10T03:00:02.040041",
+  "finished_at": "2026-07-10T03:00:08.355796",
   "success": false,
   "steps": [
     {
       "step_num": 1,
       "step_type": "send_message",
-      "timestamp": "2026-02-26T18:09:22.000061",
+      "timestamp": "2026-07-10T03:00:02.111911",
       "description": "Send: /cancel",
       "data": {
         "text": "/cancel",
-        "message_id": 1573825
+        "message_id": 1686918
       },
       "success": true,
       "error": null,
-      "duration_ms": 120
+      "duration_ms": 71
     },
     {
       "step_num": 2,
       "step_type": "send_message",
-      "timestamp": "2026-02-26T18:09:23.325811",
+      "timestamp": "2026-07-10T03:00:03.193750",
       "description": "Send: /market",
       "data": {
         "text": "/market",
-        "message_id": 1573826
+        "message_id": 1686919
       },
       "success": true,
       "error": null,
-      "duration_ms": 324
+      "duration_ms": 81
     },
     {
       "step_num": 3,
       "step_type": "receive_message",
-      "timestamp": "2026-02-26T18:09:25.119348",
-      "description": "Wait for bot response",
-      "data": {
-        "message_id": 1573827,
-        "text": "📊 **Анализ рынка недвижимости**\n\nВведите адрес объекта для анализа.\n\n**Примеры:**\n• Москва, ул. Тверская, 12\n• Подольск, Ленина 15\n• МО, Химки, Юбилейный пр-т 1\n\n💡 __Совет: указывайте полный адрес для точного геокодирования.__\n\nДля отмены введите /cancel",
-        "has_buttons": false,
-        "has_location": false
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 1792
-    },
-    {
-      "step_num": 4,
-      "step_type": "send_message",
-      "timestamp": "2026-02-26T18:09:25.227459",
-      "description": "Send: Москва, Ленинский проспект 15",
-      "data": {
-        "text": "Москва, Ленинский проспект 15",
-        "message_id": 1573828
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 108
-    },
-    {
-      "step_num": 5,
-      "step_type": "receive_message",
-      "timestamp": "2026-02-26T18:09:40.711731",
+      "timestamp": "2026-07-10T03:00:08.355316",
       "description": "Wait for bot response",
       "data": {},
       "success": false,
-      "error": "Timeout after 15s",
+      "error": "Timeout after 5s",
       "duration_ms": null
     }
   ],
   "errors": [
-    "Step 5: Timeout after 15s"
+    "Step 3: Timeout after 5s"
   ],
   "summary": {
-    "total_steps": 5,
-    "successful_steps": 4,
+    "total_steps": 3,
+    "successful_steps": 2,
     "failed_steps": 1,
     "total_errors": 1
   }

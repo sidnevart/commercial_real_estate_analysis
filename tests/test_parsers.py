@@ -216,6 +216,18 @@ class TestTorgiParser:
         # Должен вернуть пустой список, не упасть
         assert lots == []
 
+    @pytest.mark.asyncio
+    async def test_fetch_lots_strict_raises_when_no_page_is_available(self):
+        """Production mode must not turn a source outage into a successful empty run."""
+        from parser import torgi_async
+
+        async def mock_error(url: str):
+            raise TimeoutError("Torgi unavailable")
+
+        with patch.object(torgi_async, "_fetch_json", mock_error):
+            with pytest.raises(torgi_async.TorgiFetchError, match="no pages fetched"):
+                await torgi_async.fetch_lots(max_pages=1, strict=True)
+
     def test_char_extraction(self):
         """Тест извлечения характеристик из массива"""
         from parser.torgi_async import _char

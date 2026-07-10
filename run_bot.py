@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from bot.bot_service import bot_service
 from core.config import CONFIG
-from core.feature_flags import feature_flags, is_parser_enabled
+from core.feature_flags import feature_flags
 
 logging.basicConfig(
     level=logging.INFO,
@@ -92,12 +92,14 @@ async def main():
         
         scheduler_task = None
         
-        # Запускаем планировщик только если включён
-        if feature_flags.scheduler_enabled and is_parser_enabled():
+        # Планировщик запускается как подпроцесс, если включён scheduler_enabled.
+        # Гейт парсинга (parser_enabled) проверяется внутри планировщика каждый запуск
+        # и может переключаться из бота командами /parse_start|/parse_stop без рестарта.
+        if feature_flags.scheduler_enabled:
             scheduler_task = asyncio.create_task(_scheduler_supervisor())
             logger.info("⏰ Планировщик запущен в фоне")
         else:
-            logger.info("⏸️ Планировщик отключён (scheduler_enabled=False или parser_enabled=False)")
+            logger.info("⏸️ Планировщик отключён (scheduler_enabled=False)")
 
         # Запускаем polling
         bot_task = await bot_service.start_bot_polling()

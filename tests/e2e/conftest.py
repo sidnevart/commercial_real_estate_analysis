@@ -110,6 +110,7 @@ async def telegram_client(e2e_config) -> AsyncGenerator:
         )
     
     await client.start()
+    await asyncio.sleep(2)
     
     yield client
     

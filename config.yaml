@@ -5,11 +5,6 @@ analog_dedupe_area_tolerance_m2: 1.0
 analog_dedupe_price_tolerance_ratio: 0.03
 analog_regression_registry_path: data/analog_regressions.jsonl
 analog_search_live_only: true
-# Режим поиска аналогов: "both" (map+list), "list_only" (только cat.php), "map_only" (только CIAN map)
-# Переопределяется через env CIAN_SEARCH_MODE
-cian_search_mode: both
-# Спрашивать режим поиска у пользователя в каждом запросе (false = использовать cian_search_mode)
-cian_search_mode_ask_user: false
 analog_source_debug_enabled: false
 analogs_area_fallback_limit: 3
 analogs_area_hard_max_ratio: 2.0
@@ -24,6 +19,8 @@ bot_retry_attempts: 3
 cian_page_load_timeout_sec: 45
 cian_search_links_sparse_wait_sec: 18
 cian_search_links_wait_sec: 30
+cian_search_mode: both
+cian_search_mode_ask_user: false
 daily_check_enabled: true
 final_offer_validation_enabled: true
 final_offer_validation_max_checks: 12
@@ -42,6 +39,7 @@ gpt_prompt_template: "\nYou are a real estate classification expert. Based on th
   : \"size_range\", \"has_basement\": true/false, \"is_top_floor\": true/false}}\n"
 gpt_tunnel_api_key: null
 live_analog_search: true
+live_fallback_budget_sec: 90
 live_search_cache_hours: 6
 live_search_max_offers: 50
 live_search_max_pages: 5
@@ -65,9 +63,14 @@ min_capitalization_threshold: 500000
 mo_sparse_radius_fallback_enabled: true
 mo_sparse_radius_fallback_km: 20.0
 mo_sparse_radius_fallback_limit: 3
+parse_failure_alert_threshold: 2
+parse_send_offset_hours: 7
 radius_drop_unknown_distance: true
 search_area_granularity: район
+send_time: '10:00'
+sparse_segment_expanded_search: true
 strict_mo_locality_filter: true
+subscriber_failure_alerts_enabled: false
 telegram_api_hash: null
 telegram_api_id: null
 telegram_bot_token: null

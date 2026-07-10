@@ -1,67 +1,62 @@
 {
   "test_name": "edge_invalid_addr",
-  "started_at": "2026-02-26T18:12:19.138495",
-  "finished_at": "2026-02-26T18:12:32.405089",
+  "started_at": "2026-07-10T03:03:29.993379",
+  "finished_at": "2026-07-10T03:03:46.894020",
   "success": false,
   "steps": [
     {
       "step_num": 1,
       "step_type": "send_message",
-      "timestamp": "2026-02-26T18:12:19.243764",
+      "timestamp": "2026-07-10T03:03:30.065508",
       "description": "Send: /cancel",
       "data": {
         "text": "/cancel",
-        "message_id": 1573906
+        "message_id": 1686966
       },
       "success": true,
       "error": null,
-      "duration_ms": 104
+      "duration_ms": 71
     },
     {
       "step_num": 2,
       "step_type": "send_message",
-      "timestamp": "2026-02-26T18:12:20.353725",
+      "timestamp": "2026-07-10T03:03:31.146199",
       "description": "Send: /market",
       "data": {
         "text": "/market",
-        "message_id": 1573907
+        "message_id": 1686967
       },
       "success": true,
       "error": null,
-      "duration_ms": 108
+      "duration_ms": 79
     },
     {
       "step_num": 3,
       "step_type": "receive_message",
-      "timestamp": "2026-02-26T18:12:22.114081",
+      "timestamp": "2026-07-10T03:03:36.362556",
       "description": "Wait for bot response",
-      "data": {
-        "message_id": 1573908,
-        "text": "📊 **Анализ рынка недвижимости**\n\nВведите адрес объекта для анализа.\n\n**Примеры:**\n• Москва, ул. Тверская, 12\n• Подольск, Ленина 15\n• МО, Химки, Юбилейный пр-т 1\n\n💡 __Совет: указывайте полный адрес для точного геокодирования.__\n\nДля отмены введите /cancel",
-        "has_buttons": false,
-        "has_location": false
-      },
-      "success": true,
-      "error": null,
-      "duration_ms": 1759
+      "data": {},
+      "success": false,
+      "error": "Timeout after 5s",
+      "duration_ms": null
     },
     {
       "step_num": 4,
       "step_type": "send_message",
-      "timestamp": "2026-02-26T18:12:22.225243",
+      "timestamp": "2026-07-10T03:03:36.434770",
       "description": "Send: абракадабра12345",
       "data": {
         "text": "абракадабра12345",
-        "message_id": 1573909
+        "message_id": 1686968
       },
       "success": true,
       "error": null,
-      "duration_ms": 111
+      "duration_ms": 72
     },
     {
       "step_num": 5,
       "step_type": "receive_message",
-      "timestamp": "2026-02-26T18:12:32.405044",
+      "timestamp": "2026-07-10T03:03:46.893910",
       "description": "Wait for bot response",
       "data": {},
       "success": false,
@@ -70,12 +65,13 @@
     }
   ],
   "errors": [
+    "Step 3: Timeout after 5s",
     "Step 5: Timeout after 10s"
   ],
   "summary": {
     "total_steps": 5,
-    "successful_steps": 4,
-    "failed_steps": 1,
-    "total_errors": 1
+    "successful_steps": 3,
+    "failed_steps": 2,
+    "total_errors": 2
   }
 }
