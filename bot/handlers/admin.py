@@ -23,13 +23,17 @@ logger = logging.getLogger(__name__)
 
 admin_router = Router(name="admin")
 
-# Супер-админ (ID владельца, только он может управлять админами)
-SUPER_ADMIN_ID = 764315256
+# Супер-админ задаётся только окружением конкретного deployment. Нулевое
+# значение намеренно отключает эту роль и не открывает доступ посторонним.
+try:
+    SUPER_ADMIN_ID = int(os.getenv("SUPER_ADMIN_ID", "0") or 0)
+except ValueError:
+    SUPER_ADMIN_ID = 0
 
 
 def is_super_admin(user_id: int) -> bool:
     """Проверка, является ли пользователь главным админом"""
-    return user_id == SUPER_ADMIN_ID
+    return SUPER_ADMIN_ID > 0 and user_id == SUPER_ADMIN_ID
 
 
 # ID администраторов
@@ -38,7 +42,7 @@ def get_admin_ids() -> set:
     admin_ids = set()
     
     # Из переменной окружения
-    admin_ids_str = os.getenv('ADMIN_IDS', '')
+    admin_ids_str = os.getenv('ADMIN_USER_IDS') or os.getenv('ADMIN_IDS', '')
     if admin_ids_str:
         for id_str in admin_ids_str.split(','):
             try:
@@ -47,7 +51,7 @@ def get_admin_ids() -> set:
                 pass
     
     # Из конфига
-    config_admin_ids = CONFIG.get('admin_ids', [])
+    config_admin_ids = CONFIG.get('admin_user_ids', CONFIG.get('admin_ids', []))
     if isinstance(config_admin_ids, list):
         admin_ids.update(config_admin_ids)
     
@@ -62,10 +66,11 @@ def is_admin(user_id: int) -> bool:
     """Проверка, является ли пользователь администратором"""
     admin_ids = get_admin_ids()
     
-    # Если список админов пустой, разрешаем всем (для начальной настройки)
+    # Fail closed: initial setup happens through deployment configuration, not
+    # by exposing the production admin panel to every Telegram user.
     if not admin_ids:
-        logger.warning("Admin IDs not configured, allowing all users as admins")
-        return True
+        logger.error("Admin IDs are not configured; denying admin access")
+        return False
     
     return user_id in admin_ids
 

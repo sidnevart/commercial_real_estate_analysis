@@ -38,6 +38,7 @@ def sample_torgi_lot_data() -> Dict[str, Any]:
         "biddEndTime": "2026-02-15T18:00:00Z",
         "auctionStartDate": "2026-02-20T10:00:00Z",
         "category": {"name": "Нежилые помещения"},
+        "subjectRFCode": "77",
         "ownershipForm": {"name": "Федеральная собственность"},
         "priceStep": 500000.0,
         "deposit": 5000000.0,
@@ -50,7 +51,7 @@ def sample_torgi_lot_data() -> Dict[str, Any]:
         "depositCorAccount": "30101810400000000225",
         "characteristics": [
             {"code": "totalAreaRealty", "characteristicValue": 150.0},
-            {"code": "cadastralNumberRealty", "characteristicValue": "77:01:0001001:1234"},
+            {"code": "cadastralNumbersRealty", "characteristicValue": "77:01:0001001:1234"},
         ]
     }
 
@@ -157,18 +158,34 @@ class TestTorgiParser:
 
     @pytest.mark.asyncio
     async def test_to_lot_filters_small_area(self, sample_torgi_lot_data):
-        """Тест: лоты с площадью < 60 м² фильтруются"""
+        """Тест: лоты с площадью < 20 м² фильтруются"""
         from parser.torgi_async import _to_lot
         
         # Изменяем площадь на маленькую
         sample_torgi_lot_data["characteristics"] = [
-            {"code": "totalAreaRealty", "characteristicValue": 50.0},
+            {"code": "totalAreaRealty", "characteristicValue": 19.9},
         ]
         
         lot = _to_lot(sample_torgi_lot_data)
         
         # Функция возвращает None для маленьких лотов
         assert lot is None
+
+    @pytest.mark.asyncio
+    async def test_to_lot_accepts_twenty_square_metres(self, sample_torgi_lot_data):
+        """Порог 20 м² включителен и plural cadastral field сохраняется."""
+        from parser.torgi_async import _to_lot
+
+        sample_torgi_lot_data["characteristics"] = [
+            {"code": "totalAreaRealty", "characteristicValue": 20.0},
+            {"code": "cadastralNumbersRealty", "characteristicValue": "77:01:0001001:1234"},
+        ]
+
+        lot = _to_lot(sample_torgi_lot_data)
+
+        assert lot is not None
+        assert lot.area == 20.0
+        assert lot.cadastral_number == "77:01:0001001:1234"
 
     @pytest.mark.asyncio
     async def test_fetch_lots_with_mock(self, sample_torgi_page_response, sample_torgi_lot_data):
@@ -185,9 +202,26 @@ class TestTorgiParser:
         with patch.object(torgi_async, '_fetch_json', mock_fetch_json):
             lots = await torgi_async.fetch_lots(max_pages=1)
         
-        # Должен найти 1 лот (если площадь >= 60)
-        # В sample_torgi_lot_data площадь = 150, кадастровый = 77:..., категория = "Нежилые помещения"
-        assert len(lots) >= 0  # Может быть 0 если фильтры отсеяли
+        assert len(lots) == 1
+
+    @pytest.mark.asyncio
+    async def test_fetch_lots_rejects_non_moscow_subject_without_cadastral_number(
+        self, sample_torgi_page_response, sample_torgi_lot_data
+    ):
+        from parser import torgi_async
+
+        sample_torgi_lot_data["subjectRFCode"] = "76"
+        sample_torgi_lot_data["characteristics"] = [
+            {"code": "totalAreaRealty", "characteristicValue": 100.0},
+        ]
+
+        async def mock_fetch_json(url: str):
+            return sample_torgi_page_response if "search" in url else sample_torgi_lot_data
+
+        with patch.object(torgi_async, "_fetch_json", mock_fetch_json):
+            lots = await torgi_async.fetch_lots(max_pages=1)
+
+        assert lots == []
 
     @pytest.mark.asyncio
     async def test_fetch_lots_empty_response(self):
@@ -240,6 +274,28 @@ class TestTorgiParser:
         assert _char(chars, "totalAreaRealty") == 100.0
         assert _char(chars, "cadastralNumberRealty") == "77:01:0001:123"
         assert _char(chars, "nonExistent", "default") == "default"
+
+    @pytest.mark.asyncio
+    async def test_auto_route_uses_proxy_after_direct_transport_failure(self, monkeypatch):
+        """Torgi routing is independent: auto prefers direct, then RU proxy."""
+        from parser import torgi_async
+
+        calls = []
+
+        async def fake_attempt(_session, _url, proxy):
+            calls.append(proxy)
+            if proxy is None:
+                raise TimeoutError("direct route unavailable")
+            return {"content": []}
+
+        monkeypatch.setenv("TORGI_ROUTE", "auto")
+        monkeypatch.setattr(torgi_async, "_attempt", fake_attempt)
+        monkeypatch.setattr(torgi_async._torgi_proxy_pool, "get", lambda: "http://ru-proxy:8080")
+
+        result = await torgi_async._fetch_json.__wrapped__("https://torgi.test/search")
+
+        assert result == {"content": []}
+        assert calls == [None, "http://ru-proxy:8080"]
 
 
 # ============================================================

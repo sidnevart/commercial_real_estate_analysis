@@ -1,9 +1,26 @@
 from pathlib import Path
+import importlib
 
 import yaml
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_tenant_identities_are_loaded_from_environment(monkeypatch):
+    from core.config import load_config
+    import parser.config as parser_config
+
+    monkeypatch.setenv("ADMIN_USER_IDS", "101,202")
+    monkeypatch.setenv("TELEGRAM_GROUP_ID", "-100303")
+    monkeypatch.setenv("GSHEET_ID", "sheet-for-this-deployment")
+
+    config = load_config()
+    reloaded_parser_config = importlib.reload(parser_config)
+
+    assert config["admin_user_ids"] == [101, 202]
+    assert config["telegram_group_id"] == -100303
+    assert reloaded_parser_config.GSHEET_ID == "sheet-for-this-deployment"
 
 
 def test_runtime_preflight_accepts_windowed_xvfb(monkeypatch, tmp_path):
@@ -28,6 +45,29 @@ def test_runtime_preflight_rejects_missing_display(monkeypatch):
     monkeypatch.setenv("USE_PROXIES", "false")
 
     assert check_runtime.main() == 1
+
+
+def test_runtime_preflight_rejects_incomplete_production_identity(monkeypatch, capsys):
+    from scripts import check_runtime
+
+    monkeypatch.setenv("LOCAL_MODE", "false")
+    monkeypatch.setenv("CIAN_HEADLESS", "true")
+    monkeypatch.setenv("USE_PROXIES", "false")
+    monkeypatch.setenv("PARSER_ENABLED", "true")
+    monkeypatch.setenv("TORGI_PARSER_ENABLED", "true")
+    monkeypatch.setenv("SCHEDULER_ENABLED", "true")
+    for key in (
+        "EXPECTED_TELEGRAM_BOT_ID",
+        "TELEGRAM_BOT_USERNAME",
+        "GSHEET_ID",
+        "SUPER_ADMIN_ID",
+        "ADMIN_USER_IDS",
+        "TELEGRAM_GROUP_ID",
+    ):
+        monkeypatch.delenv(key, raising=False)
+
+    assert check_runtime.main() == 1
+    assert "missing production identity" in capsys.readouterr().err
 
 
 def test_runtime_preflight_rejects_missing_telegram_proxy_transport(

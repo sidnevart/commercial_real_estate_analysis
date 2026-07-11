@@ -14,9 +14,10 @@ class TestAdminHelpers:
     
     def test_is_super_admin_true(self):
         """Тест - супер-админ"""
-        from bot.handlers.admin import is_super_admin, SUPER_ADMIN_ID
-        
-        result = is_super_admin(SUPER_ADMIN_ID)
+        from bot.handlers.admin import is_super_admin
+
+        with patch("bot.handlers.admin.SUPER_ADMIN_ID", 123):
+            result = is_super_admin(123)
         
         assert result is True
     
@@ -80,14 +81,14 @@ class TestIsAdmin:
             
             assert result is False
     
-    def test_is_admin_empty_list_allows_all(self):
-        """Тест - пустой список разрешает всех"""
+    def test_is_admin_empty_list_denies_all(self):
+        """Тест - пустой список закрывает админ-панель"""
         from bot.handlers.admin import is_admin
         
         with patch('bot.handlers.admin.get_admin_ids', return_value=set()):
             result = is_admin(999)
             
-            assert result is True
+            assert result is False
 
 
 class TestLoadAdminsFromFile:
@@ -187,8 +188,8 @@ class TestConstants:
     """Тесты констант"""
     
     def test_super_admin_id_defined(self):
-        """Тест что SUPER_ADMIN_ID определён"""
+        """SUPER_ADMIN_ID безопасно отключён без env"""
         from bot.handlers.admin import SUPER_ADMIN_ID
-        
+
         assert isinstance(SUPER_ADMIN_ID, int)
-        assert SUPER_ADMIN_ID > 0
+        assert SUPER_ADMIN_ID >= 0

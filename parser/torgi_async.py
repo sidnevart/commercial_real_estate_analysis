@@ -2,6 +2,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import random
 import time
 from datetime import datetime, timezone
@@ -19,6 +20,7 @@ from core.models import Lot
 
 logger = logging.getLogger(__name__)
 _torgi_proxy_pool = get_torgi_pool()
+TORGI_MIN_AREA_SQM = float(os.getenv("TORGI_MIN_AREA_SQM", "20"))
 
 
 class TorgiFetchError(RuntimeError):
@@ -71,22 +73,41 @@ async def _attempt(session: aiohttp.ClientSession, url: str, proxy: str | None) 
 
 @retry()
 async def _fetch_json(url: str) -> Dict[str, Any]:
-    """Получение JSON: сначала пробуем прокси (если живые), затем прямое соединение"""
+    """Fetch Torgi JSON using its own direct/proxy routing policy."""
     headers = {
         "User-Agent": random.choice(UAS),
         "Accept": "application/json",
         "Accept-Language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7",
     }
     timeout = aiohttp.ClientTimeout(total=5)
-    
+
     async with aiohttp.ClientSession(headers=headers, timeout=timeout) as session:
-        # Глобальный переключатель прокси выключен (USE_PROXIES=0) — напрямую
-        if not USE_PROXIES:
+        configured_route = os.getenv("TORGI_ROUTE", "").strip().lower()
+        route = configured_route or ("auto" if USE_PROXIES else "direct")
+        if route not in {"auto", "direct", "proxy"}:
+            raise ValueError(f"Unsupported TORGI_ROUTE={route!r}")
+
+        direct_error: Exception | None = None
+        if route in {"auto", "direct"}:
+            try:
+                data = await _attempt(session, url, None)
+                logger.info("Torgi direct route works")
+                return data
+            except Exception as exc:
+                direct_error = exc
+                if route == "direct":
+                    raise
+                logger.warning(
+                    "Torgi direct route failed (%s); trying configured proxies",
+                    type(exc).__name__,
+                )
+
+        if route == "direct":
             return await _attempt(session, url, None)
 
-        # Пробуем с прокси (максимум 3 попытки чтобы не тратить время)
+        # Try at most three target-specific proxies. Credentials are never logged.
         tried: set[str] = set()
-        dead_count = 0
+        proxy_error: Exception | None = None
         for _ in range(3):
             proxy = _torgi_proxy_pool.get()
             if not proxy or proxy in tried:
@@ -96,25 +117,35 @@ async def _fetch_json(url: str) -> Dict[str, Any]:
                 data = await _attempt(session, url, proxy)
                 logger.info("Torgi route через прокси %s работает", _proxy_label(proxy))
                 return data
-            except ClientHttpProxyError:
+            except ClientHttpProxyError as e:
                 logger.warning("Прокси %s заблокирован → удаляем", _proxy_label(proxy))
                 _torgi_proxy_pool.mark_banned(proxy)
-                dead_count += 1
+                proxy_error = e
             except Exception as e:
                 logger.warning("Прокси %s ошибка %s: %s → удаляем", _proxy_label(proxy), type(e).__name__, e)
                 _torgi_proxy_pool.mark_banned(proxy)
-                dead_count += 1
-        
-        # После неудачи сохраняем direct fallback для текущего запроса. Следующий
-        # запрос снова проверит файл: оператор может заменить trial-пул без рестарта.
-        if dead_count >= 3:
-            logger.info("⚡ Прокси Torgi недоступны, текущий запрос идёт напрямую")
+                proxy_error = e
 
-        # Прямое соединение
-        return await _attempt(session, url, None)
+        if proxy_error is not None:
+            raise proxy_error
+        if direct_error is not None:
+            raise direct_error
+        raise TorgiFetchError("TORGI_ROUTE=proxy but no proxy is configured")
 
 def _char(chars: list[dict[str, Any]], code: str, default: Any = "") -> Any:
     return next((c["characteristicValue"] for c in chars if c.get("code") == code), default)
+
+
+def _cadastral_number(chars: list[dict[str, Any]]) -> str:
+    """Read the current plural API field, with legacy compatibility."""
+    value = _char(
+        chars,
+        "cadastralNumbersRealty",
+        _char(chars, "cadastralNumberRealty", ""),
+    )
+    if isinstance(value, list):
+        return ", ".join(str(item).strip() for item in value if str(item).strip())
+    return str(value or "").strip()
 
 
 async def fetch_lot_by_id(lot_id: str) -> Lot | None:
@@ -184,7 +215,7 @@ def _to_lot_full(d: dict[str, Any]) -> Lot:
         application_start=dt("biddStartTime"),
         application_end=dt("biddEndTime"),
         auction_start=dt("auctionStartDate"),
-        cadastral_number=_char(chars, "cadastralNumberRealty", ""),
+        cadastral_number=_cadastral_number(chars),
         property_category=d.get("category", {}).get("name", ""),
         ownership_type=d.get("ownershipForm", {}).get("name", ""),
         auction_step=d.get("priceStep", 0.0),
@@ -203,7 +234,7 @@ def _to_lot_full(d: dict[str, Any]) -> Lot:
 def _to_lot(d: dict[str, Any]) -> Lot:
     chars = d.get("characteristics", [])
     area = float(_char(chars, "totalAreaRealty", 0))
-    if area > 60:
+    if area >= TORGI_MIN_AREA_SQM:
         
         dt = lambda k: isoparse(d[k]).astimezone(timezone.utc) if d.get(k) else datetime.now(timezone.utc)
         return Lot(
@@ -221,7 +252,7 @@ def _to_lot(d: dict[str, Any]) -> Lot:
             application_start=dt("biddStartTime"),
             application_end=dt("biddEndTime"),
             auction_start=dt("auctionStartDate"),
-            cadastral_number=_char(chars, "cadastralNumberRealty", ""),
+            cadastral_number=_cadastral_number(chars),
             property_category=d.get("category", {}).get("name", ""),
             ownership_type=d.get("ownershipForm", {}).get("name", ""),
             auction_step=d.get("priceStep", 0.0),
@@ -236,7 +267,11 @@ def _to_lot(d: dict[str, Any]) -> Lot:
             auction_url=PUBLIC.format(d["id"]),
         )
     else:
-        logger.info(f"Пропуск лота с площадью {area}м² (меньше 60м²)")
+        logger.info(
+            "Пропуск лота с площадью %sм² (меньше %sм²)",
+            area,
+            TORGI_MIN_AREA_SQM,
+        )
 
 async def fetch_lots(max_pages: int = 10, strict: bool = False) -> List[Lot]:
     logger.info(f"Запуск получения лотов (максимум {max_pages} страниц)")
@@ -283,6 +318,16 @@ async def fetch_lots(max_pages: int = 10, strict: bool = False) -> List[Lot]:
                     if not detail:
                         logger.warning(f"Нет данных для лота {lot_id}")
                         continue
+                    subject_code = str(
+                        detail.get("subjectRFCode") or item.get("subjectRFCode") or ""
+                    ).strip()
+                    if subject_code and subject_code not in {"77", "50"}:
+                        logger.info(
+                            "Пропуск лота %s: subjectRFCode=%s не Москва/МО",
+                            lot_id,
+                            subject_code,
+                        )
+                        continue
                     valid_torgi_categories = [
                         "нежилые помещения", "иной объект недвижимости", 
                         "право размещения нестационарного объекта", "имущественные комплексы",
@@ -293,8 +338,13 @@ async def fetch_lots(max_pages: int = 10, strict: bool = False) -> List[Lot]:
                     chars = detail.get("characteristics", [])
                     area = float(_char(chars, "totalAreaRealty", 0))
         
-                    if area < 60:
-                        logger.info(f"Пропуск лота {lot_id} с площадью {area}м² (меньше 60м²)")
+                    if area < TORGI_MIN_AREA_SQM:
+                        logger.info(
+                            "Пропуск лота %s с площадью %sм² (меньше %sм²)",
+                            lot_id,
+                            area,
+                            TORGI_MIN_AREA_SQM,
+                        )
                         continue
                     property_category = detail.get("category", {}).get("name", "").lower()
                     if not any(category.lower() in property_category for category in valid_torgi_categories):
@@ -306,7 +356,7 @@ async def fetch_lots(max_pages: int = 10, strict: bool = False) -> List[Lot]:
                         logger.info(f"Пропуск лота {lot_id}: обнаружены ключевые слова парковки/машиноместа")
                         continue
 
-                    cadastral_number = _char(chars, "cadastralNumberRealty", "")
+                    cadastral_number = _cadastral_number(chars)
                     if cadastral_number and not (cadastral_number.startswith('50:') or cadastral_number.startswith('77:')):
                         logger.info(f"Пропуск лота {lot_id}: кадастровый номер {cadastral_number} не относится к Москве/МО")
                         continue

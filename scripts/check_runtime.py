@@ -21,6 +21,8 @@ def _display_socket(display: str) -> Path | None:
 
 def main() -> int:
     errors: list[str] = []
+    enabled_values = {"1", "true", "yes", "on"}
+    disabled_values = {"", "0", "false", "no", "off"}
     headless = os.getenv("CIAN_HEADLESS", "false").strip().lower() not in {
         "",
         "0",
@@ -29,6 +31,7 @@ def main() -> int:
         "off",
     }
     display = os.getenv("DISPLAY", "").strip()
+    production = os.getenv("LOCAL_MODE", "false").strip().lower() in disabled_values
 
     if not headless:
         if not display:
@@ -54,6 +57,48 @@ def main() -> int:
             errors.append(
                 "TG_PROXY задан, но transport aiohttp-socks не установлен"
             )
+
+    if production:
+        identity_keys = (
+            "EXPECTED_TELEGRAM_BOT_ID",
+            "TELEGRAM_BOT_USERNAME",
+            "GSHEET_ID",
+            "SUPER_ADMIN_ID",
+            "ADMIN_USER_IDS",
+            "TELEGRAM_GROUP_ID",
+        )
+        missing_identity = [key for key in identity_keys if not os.getenv(key, "").strip()]
+        if missing_identity:
+            errors.append(
+                "missing production identity: " + ", ".join(missing_identity)
+            )
+
+        required_flags = (
+            "PARSER_ENABLED",
+            "TORGI_PARSER_ENABLED",
+            "SCHEDULER_ENABLED",
+        )
+        disabled_flags = [
+            key
+            for key in required_flags
+            if os.getenv(key, "").strip().lower() not in enabled_values
+        ]
+        if disabled_flags:
+            errors.append(
+                "production feature flags must be enabled: "
+                + ", ".join(disabled_flags)
+            )
+
+        cian_route = os.getenv("CIAN_ROUTE", "direct").strip().lower()
+        torgi_route = os.getenv("TORGI_ROUTE", "auto").strip().lower()
+        if cian_route not in {"direct", "proxy", "auto"}:
+            errors.append(f"unsupported CIAN_ROUTE={cian_route}")
+        if torgi_route not in {"direct", "proxy", "auto"}:
+            errors.append(f"unsupported TORGI_ROUTE={torgi_route}")
+        if torgi_route in {"proxy", "auto"}:
+            torgi_proxy_file = Path(os.getenv("TORGI_PROXY_FILE", ""))
+            if not torgi_proxy_file.is_file() or torgi_proxy_file.stat().st_size == 0:
+                errors.append("TORGI proxy route requires a non-empty TORGI_PROXY_FILE")
 
     if errors:
         for error in errors:

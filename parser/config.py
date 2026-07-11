@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-GSHEET_ID = "1muzPL0qEBhLuxwP6FyqNxOMP7c6HywmjSHILbiKN_jA"
+GSHEET_ID = os.getenv("GSHEET_ID", "").strip()
 GSHEET_CREDS_PATH = Path(os.getenv("GSHEET_CREDS_PATH", "google-auth/sa_gsheet.json"))
 
 PROXY_FILE = Path(os.getenv("PROXY_FILE", "proxies.txt"))

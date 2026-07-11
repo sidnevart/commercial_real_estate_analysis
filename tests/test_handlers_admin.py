@@ -61,6 +61,14 @@ from bot.handlers.admin import (
 )
 
 
+@pytest.fixture(autouse=True)
+def configured_super_admin(monkeypatch):
+    """Give handler tests an explicit tenant owner without weakening prod defaults."""
+    global SUPER_ADMIN_ID
+    SUPER_ADMIN_ID = 764315256
+    monkeypatch.setattr("bot.handlers.admin.SUPER_ADMIN_ID", SUPER_ADMIN_ID)
+
+
 class TestAdminAuthorization:
     """Тесты авторизации"""
     
@@ -92,12 +100,11 @@ class TestAdminAuthorization:
                 assert 100 in admin_ids
                 assert 200 in admin_ids
     
-    def test_is_admin_empty_allows_all(self):
-        """Без настроенных админов разрешён доступ всем"""
+    def test_is_admin_empty_denies_all(self):
+        """Без настроенных админов доступ закрыт"""
         with patch.dict(os.environ, {'ADMIN_IDS': ''}):
             with patch('bot.handlers.admin.CONFIG', {'admin_ids': []}):
-                # Должен вернуть True для любого ID
-                assert is_admin(999999)
+                assert is_admin(999999) is False
     
     def test_is_admin_returns_true_for_admin(self):
         """Админ идентифицируется корректно"""
@@ -593,7 +600,8 @@ class TestSuperAdmin:
     
     def test_is_super_admin_true(self):
         """Главный админ определяется корректно"""
-        assert is_super_admin(SUPER_ADMIN_ID) is True
+        with patch("bot.handlers.admin.SUPER_ADMIN_ID", 123):
+            assert is_super_admin(123) is True
     
     def test_is_super_admin_false(self):
         """Обычный пользователь не является супер-админом"""

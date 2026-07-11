@@ -149,6 +149,23 @@ def load_config() -> Dict[str, Any]:
     if telegram_api_hash:
         config["telegram_api_hash"] = telegram_api_hash
 
+    telegram_group_id = os.getenv("TELEGRAM_GROUP_ID")
+    if telegram_group_id:
+        try:
+            config["telegram_group_id"] = int(telegram_group_id)
+        except ValueError:
+            config["telegram_group_id"] = None
+
+    admin_user_ids = os.getenv("ADMIN_USER_IDS") or os.getenv("ADMIN_IDS")
+    if admin_user_ids is not None:
+        parsed_admin_ids = []
+        for raw_id in admin_user_ids.split(","):
+            try:
+                parsed_admin_ids.append(int(raw_id.strip()))
+            except ValueError:
+                continue
+        config["admin_user_ids"] = parsed_admin_ids
+
     # GPT Tunnel (также читается напрямую в gpt_tunnel_client.py)
     gpt_tunnel_key = os.getenv("GPT_TUNNEL_API_KEY")
     if gpt_tunnel_key:
@@ -187,6 +204,8 @@ def save_config(config: Dict[str, Any]) -> None:
         "telegram_api_id",
         "telegram_api_hash",
         "gpt_tunnel_api_key",
+        "telegram_group_id",
+        "admin_user_ids",
     )
     
     # Не сохраняем секреты обратно в файл, чтобы не утекли в репозиторий
