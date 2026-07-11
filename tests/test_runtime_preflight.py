@@ -225,6 +225,7 @@ def test_github_deploy_uses_canonical_docker_path_without_cancellable_cutover():
     assert "scripts/deploy.sh" in workflow
     assert "packages: write" in workflow
     assert "docker/build-push-action" in workflow
+    assert "platforms: linux/amd64" in workflow
     assert "push: true" in workflow
     assert "environment: production" in workflow
     assert "needs: [test, build]" in workflow

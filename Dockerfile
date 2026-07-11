@@ -34,9 +34,6 @@ COPY scripts/ ./scripts/
 COPY run_bot.py config.yaml historical_cian_snapshots.json ./
 COPY cian_sale_all.csv cian_rent_all.csv ./
 
-ENV TELEGRAM_BOT_TOKEN="" \
-    YANDEX_GEOCODER_API_KEY=""
-
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
   CMD python -m core.healthcheck || exit 1
 
