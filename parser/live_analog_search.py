@@ -23,6 +23,7 @@ import asyncio
 import csv
 import logging
 import math
+import os
 import random
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -61,6 +62,7 @@ LIVE_MO_FALLBACK_PAGE1_ONLY = bool(CONFIG.get("live_search_mo_fallback_page1_onl
 LIVE_PAGE1_ONLY_SEGMENT_KEYS = {"office", "retail"}
 LIVE_ONLY_MODE = bool(CONFIG.get("analog_search_live_only", True))
 LIVE_FALLBACK_BUDGET_SEC = float(CONFIG.get("live_fallback_budget_sec", 90))
+LIVE_ABORT_GRACE_SEC = float(os.environ.get("CIAN_ABORT_GRACE_SEC", "10"))
 
 # Sparse-сегменты: склады, производство, земля — редкие, требуют расширенного поиска
 SPARSE_SEGMENT_KEYS = {"warehouse", "industrial", "land"}
@@ -84,6 +86,11 @@ CIAN_SEARCH_MODE = _os.environ.get(
 
 # Один executor для Selenium (CianParserV2 — синхронный)
 _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="live_cian")
+
+
+def shutdown_live_search_executor(*, wait: bool = True) -> None:
+    """Stop the process-owned live-search worker during CLI/test shutdown."""
+    _executor.shutdown(wait=wait, cancel_futures=True)
 
 # Пути к CSV-кэшу
 _CSV_SALE = Path(__file__).parent.parent / "cian_sale_all.csv"
@@ -790,7 +797,10 @@ def _search_one_type(
             f"используем многовкладочную обработку для {offer_type}"
         )
         try:
-            from parser.tab_based_parser import get_tab_processor
+            from parser.tab_based_parser import (
+                ChromeResourcePressureError,
+                get_tab_processor,
+            )
             tab_processor = get_tab_processor(parser)
             tab_processor.driver = parser.driver
             tab_offers = tab_processor.process_offers_with_tabs(
@@ -812,6 +822,8 @@ def _search_one_type(
                     parser, all_offer_urls[:TAB_THRESHOLD], synthetic_uuid, offer_type, area,
                     progress_callback=_persist_progress,
                 )
+        except ChromeResourcePressureError:
+            raise
         except Exception as e:
             logger.error(f"❌ Ошибка многовкладочной обработки {offer_type}: {e}")
             offers = _parse_offers_sequential(
@@ -1101,22 +1113,38 @@ async def search_analogs_live(
 
     import functools
     loop = asyncio.get_event_loop()
+    worker_future = loop.run_in_executor(
+        _executor,
+        functools.partial(
+            _live_search_sync,
+            address, area, district, city, segment_key, lot_coords, max_offers, offer_types,
+            effective_mode,
+        ),
+    )
     try:
         sale_offers, rent_offers = await asyncio.wait_for(
-            loop.run_in_executor(
-                _executor,
-                functools.partial(
-                    _live_search_sync,
-                    address, area, district, city, segment_key, lot_coords, max_offers, offer_types,
-                    effective_mode,
-                ),
-            ),
-            timeout=LIVE_SEARCH_TIMEOUT,
+            asyncio.shield(worker_future), timeout=LIVE_SEARCH_TIMEOUT
         )
     except asyncio.TimeoutError:
         logger.error(
             f"⏱️ Live-поиск таймаут {LIVE_SEARCH_TIMEOUT}с для '{district}', {city}, сегмент '{segment_key}'"
         )
+        try:
+            from parser.chrome_singleton import get_chrome
+
+            chrome = get_chrome()
+            chrome.abort_current(
+                reason=f"live search timeout {address[:40]}",
+                expected_generation=chrome.generation,
+            )
+            try:
+                await asyncio.wait_for(
+                    asyncio.shield(worker_future), timeout=LIVE_ABORT_GRACE_SEC
+                )
+            except Exception:  # noqa: BLE001
+                pass
+        except Exception as abort_error:  # noqa: BLE001
+            logger.warning("Не удалось остановить timed-out live worker: %s", abort_error)
         # При таймауте всегда пробуем кэш — _persist_partial_type_results мог уже записать
         # частичные результаты даже при LIVE_ONLY_MODE.
         sale, rent = await _wait_for_cache_after_timeout(address, area, segment_key)

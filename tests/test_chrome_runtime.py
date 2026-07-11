@@ -93,3 +93,41 @@ def test_zombie_cleanup_is_best_effort_when_process_listing_is_denied():
         side_effect=PermissionError("sysctl denied"),
     ):
         ChromeSingleton()._cleanup_zombie_chrome()
+
+
+def test_zombie_cleanup_only_reaps_the_exact_owned_profile():
+    from parser.chrome_singleton import ChromeSingleton
+
+    class FakeProcess:
+        def __init__(self, pid, cmdline):
+            self.info = {"pid": pid, "name": "Google Chrome", "cmdline": cmdline}
+            self.killed = False
+
+        def kill(self):
+            self.killed = True
+
+    unrelated = FakeProcess(11, ["chrome", "--user-data-dir=/tmp/chrome_profile_singleton_other"])
+    owned = FakeProcess(22, ["chrome", "--user-data-dir=/tmp/owned-cian-profile"])
+
+    with patch("psutil.process_iter", return_value=[unrelated, owned]):
+        ChromeSingleton()._cleanup_zombie_chrome("/tmp/owned-cian-profile")
+
+    assert owned.killed is True
+    assert unrelated.killed is False
+
+
+def test_temp_cleanup_is_contained_in_runtime_directory(tmp_path):
+    from parser.chrome_singleton import ChromeSingleton
+
+    runtime_dir = tmp_path / "owned-runtime"
+    stale_profile = runtime_dir / "profile-stale"
+    stale_profile.mkdir(parents=True)
+    unrelated = tmp_path / "chrome-unrelated"
+    unrelated.mkdir()
+
+    chrome = ChromeSingleton()
+    chrome._runtime_dir = str(runtime_dir)
+    chrome._cleanup_temp_files()
+
+    assert stale_profile.exists() is False
+    assert unrelated.exists() is True

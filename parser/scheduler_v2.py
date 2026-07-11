@@ -15,7 +15,7 @@ sys.path.insert(0, project_root)
 
 os.chdir(project_root)
 
-from parser.main_v2 import main_v2 as parser_main_v2
+from parser.main_v2 import ParserRunOptions, main_v2 as parser_main_v2
 from core.deduplication_db import dedup_db
 
 MOSCOW_TZ = pytz.timezone('Europe/Moscow')
@@ -220,7 +220,15 @@ def schedule_all():
 async def test_run_v2():
     logger.info("🧪 ТЕСТОВЫЙ ЗАПУСК main_v2")
     try:
-        await parser_main_v2(max_pages=2, production_mode=False)
+        await parser_main_v2(
+            options=ParserRunOptions(
+                max_torgi_pages=1,
+                max_lots=1,
+                max_cian_pages=1,
+                persist=False,
+                notify=False,
+            )
+        )
         logger.info("✅ Тестовый запуск успешен")
         return True
     except Exception as e:

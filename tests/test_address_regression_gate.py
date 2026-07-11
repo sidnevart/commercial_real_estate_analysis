@@ -1,4 +1,5 @@
 from core.models import Offer
+from pathlib import Path
 
 
 def _offer(source: str, original_source: str = "") -> Offer:
@@ -28,3 +29,13 @@ def test_live_proof_accepts_direct_and_live_derived_cache_offers():
     assert is_live_derived_offer(_offer("live")) is True
     assert is_live_derived_offer(_offer("map_api")) is True
     assert is_live_derived_offer(_offer("offers_cache", "live")) is True
+
+
+def test_regression_runner_uses_graceful_runtime_shutdown():
+    source = (
+        Path(__file__).resolve().parents[1] / "scripts" / "run_address_regression.py"
+    ).read_text(encoding="utf-8")
+
+    assert "os._exit" not in source
+    assert "shutdown_live_search_executor" in source
+    assert "get_chrome().quit()" in source

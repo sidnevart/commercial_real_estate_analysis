@@ -201,18 +201,18 @@ async def run_one(case: Dict[str, Any], timeout_s: float) -> Dict[str, Any]:
     except asyncio.TimeoutError:
         timed_out = True
         error = f"timeout after {timeout_s:.0f}s (live CIAN search too slow)"
-        # wait_for отменяет корутину, но НЕ останавливает Chrome-поток (live-поиск
-        # идёт в ThreadPoolExecutor(max_workers=1)). Без reset'а singleton'а
-        # зависший драйратор «отравит» следующий адрес. Перезапускаем Chrome.
+        # wait_for не останавливает Selenium worker. Прерываем только текущую
+        # managed generation; новый Chrome не создаём конкурентно с worker.
         try:
-            from parser.chrome_singleton import ChromeSingleton
-            ChromeSingleton().restart(reason=f"regression timeout {timeout_s:.0f}s")
+            from parser.chrome_singleton import get_chrome
+
+            chrome = get_chrome()
+            chrome.abort_current(
+                reason=f"regression timeout {timeout_s:.0f}s",
+                expected_generation=chrome.generation,
+            )
         except Exception as e:  # noqa: BLE001
-            try:
-                from parser.chrome_singleton import ChromeSingleton
-                ChromeSingleton().quit()
-            except Exception:  # noqa: BLE001
-                logger.warning("Не удалось сбросить Chrome после timeout: %s", e)
+            logger.warning("Не удалось остановить Chrome после timeout: %s", e)
     except Exception as e:  # noqa: BLE001
         error = f"{type(e).__name__}: {e}"
     finally:
@@ -568,17 +568,20 @@ def main() -> int:
     except KeyboardInterrupt:
         print("\n⏹️ Прервано пользователем до начала прогона.")
         rc = 130
-    # live-поиск CIAN использует non-daemon ThreadPoolExecutor (parser/live_analog_search).
-    # При пер-адресном timeout wait_for отменяет корутину, но НЕ поток live-поиска —
-    # блокирующий driver.get в зомби-потоке может не дать интерпретатору завершиться.
-    # Все отчёты уже записаны (write_outputs внутри amain до return), вывод напечатан —
-    # принудительно завершаем процесс, не дожидаясь зомби-потоков.
-    try:
-        sys.stdout.flush()
-        sys.stderr.flush()
-    except Exception:  # noqa: BLE001
-        pass
-    os._exit(rc)
+    finally:
+        try:
+            from parser.chrome_singleton import get_chrome
+
+            get_chrome().quit()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Не удалось штатно закрыть Chrome: %s", exc)
+        try:
+            from parser.live_analog_search import shutdown_live_search_executor
+
+            shutdown_live_search_executor(wait=True)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Не удалось закрыть live-search executor: %s", exc)
+    return rc
 
 
 if __name__ == "__main__":

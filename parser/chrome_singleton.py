@@ -12,8 +12,11 @@ import os
 import random
 import shutil
 import sys
+import tempfile
 import threading
 import time
+import hashlib
+from pathlib import Path
 from typing import Callable, NoReturn, Optional
 
 import undetected_chromedriver as uc
@@ -119,9 +122,18 @@ class ChromeSingleton:
         self._profile_dir: Optional[str] = None
         self._persistent_profile = False
         self._restart_count = 0
+        self._generation = 0
         self._proxy_cleanup: Optional[Callable[[], None]] = None
         self._current_proxy: Optional[dict] = None
+        self._owned_pids: set[int] = set()
         self._proxy_pool = proxy_pool.get_cian_pool()
+        workspace_hash = hashlib.sha256(os.getcwd().encode("utf-8")).hexdigest()[:10]
+        uid = getattr(os, "getuid", lambda: 0)()
+        default_runtime_dir = Path(tempfile.gettempdir()) / f"cian-runtime-{uid}-{workspace_hash}"
+        self._runtime_dir = str(
+            Path(os.getenv("CIAN_RUNTIME_DIR", str(default_runtime_dir))).expanduser().resolve()
+        )
+        Path(self._runtime_dir).mkdir(parents=True, mode=0o700, exist_ok=True)
         logger.info("🏗️ ChromeSingleton создан (driver будет создан при первом запросе)")
 
     # ── helpers ──────────────────────────────────────────────────────────
@@ -149,13 +161,34 @@ class ChromeSingleton:
                 raise ChromeStartupError(f"Не удалось подготовить Chrome: {e}") from e
             return self._driver
 
-    def restart(self, reason: str = "", ban_proxy: bool = False) -> None:
+    @property
+    def generation(self) -> int:
+        """Monotonic identity of the currently managed browser generation."""
+        return self._generation
+
+    def restart(
+        self,
+        reason: str = "",
+        ban_proxy: bool = False,
+        expected_generation: Optional[int] = None,
+    ) -> uc.Chrome:
         """Принудительный перезапуск Chrome (например, при captcha/блоке прокси).
 
         ban_proxy=True — пометить текущий прокси как забаненный (не выдаётся до
         исчерпания пула), чтобы новый драйвер взял другой прокси.
         """
         with self._driver_lock:
+            if (
+                expected_generation is not None
+                and expected_generation != self._generation
+                and self._driver is not None
+            ):
+                logger.info(
+                    "Chrome generation already changed (%s -> %s); reuse current driver",
+                    expected_generation,
+                    self._generation,
+                )
+                return self._driver
             logger.warning(f"🔄 Перезапуск Chrome: {reason}")
             if ban_proxy and self._current_proxy:
                 try:
@@ -164,12 +197,55 @@ class ChromeSingleton:
                     pass
             self._kill_driver()
             self._create_driver()
+            return self._driver
+
+    def abort_current(
+        self,
+        reason: str = "",
+        expected_generation: Optional[int] = None,
+    ) -> bool:
+        """Stop only the captured generation without creating another browser."""
+        with self._driver_lock:
+            if (
+                expected_generation is not None
+                and expected_generation != self._generation
+            ):
+                return False
+            logger.warning("Aborting Chrome generation %s: %s", self._generation, reason)
+            self._kill_driver()
+            self._generation += 1
+            return True
 
     def quit(self) -> None:
         """Завершить Chrome (при остановке бота)."""
         with self._driver_lock:
             self._kill_driver()
             logger.info("🛑 Chrome остановлен")
+
+    def resource_snapshot(self) -> dict[str, Optional[float]]:
+        """Return host availability and RSS for this runtime's PID tree only."""
+        try:
+            import psutil
+
+            available_mb = psutil.virtual_memory().available / (1024 ** 2)
+            rss = 0
+            seen: set[int] = set()
+            for pid in list(self._owned_pids):
+                try:
+                    root = psutil.Process(pid)
+                    for proc in [root, *root.children(recursive=True)]:
+                        if proc.pid in seen:
+                            continue
+                        seen.add(proc.pid)
+                        rss += proc.memory_info().rss
+                except (psutil.NoSuchProcess, psutil.AccessDenied, PermissionError):
+                    continue
+            return {
+                "available_memory_mb": available_mb,
+                "browser_rss_mb": rss / (1024 ** 2),
+            }
+        except (ImportError, OSError, PermissionError):
+            return {"available_memory_mb": None, "browser_rss_mb": None}
 
     # ── internal ────────────────────────────────────────────────────────
 
@@ -183,6 +259,7 @@ class ChromeSingleton:
 
     def _kill_driver(self) -> None:
         """Безопасно остановить driver."""
+        owned_pids = set(self._owned_pids)
         # Сначала освободить прокси-ресурсы (temp-extension / pproxy-процесс)
         if self._proxy_cleanup:
             try:
@@ -203,6 +280,8 @@ class ChromeSingleton:
             except Exception:
                 pass
             self._driver = None
+        self._reap_owned_processes(owned_pids)
+        self._owned_pids.clear()
         profile_dir = self._profile_dir
         if profile_dir and not self._persistent_profile and os.path.isdir(profile_dir):
             try:
@@ -212,6 +291,39 @@ class ChromeSingleton:
         self._profile_dir = None
         self._persistent_profile = False
         self._cleanup_zombie_chrome(profile_dir)
+
+    @staticmethod
+    def _reap_owned_processes(pids: set[int]) -> None:
+        """Terminate only snapshotted process roots and their descendants."""
+        if not pids:
+            return
+        try:
+            import psutil
+
+            processes = []
+            seen: set[int] = set()
+            for pid in pids:
+                try:
+                    root = psutil.Process(pid)
+                    for proc in [*root.children(recursive=True), root]:
+                        if proc.pid not in seen:
+                            processes.append(proc)
+                            seen.add(proc.pid)
+                except (psutil.NoSuchProcess, psutil.AccessDenied, PermissionError):
+                    continue
+            for proc in processes:
+                try:
+                    proc.terminate()
+                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                    pass
+            _, alive = psutil.wait_procs(processes, timeout=3)
+            for proc in alive:
+                try:
+                    proc.kill()
+                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                    pass
+        except (ImportError, OSError, PermissionError):
+            return
 
     def _cleanup_zombie_chrome(self, profile_dir: Optional[str] = None) -> None:
         """Убить зависшие chrome-процессы (best-effort).
@@ -227,11 +339,9 @@ class ChromeSingleton:
             for proc in psutil.process_iter(["pid", "name", "cmdline"]):
                 try:
                     name = (proc.info["name"] or "").lower()
-                    if "chrome" in name:
+                    if "chrome" in name and profile_dir:
                         cmdline = " ".join(proc.info["cmdline"] or [])
-                        if "chrome_profile_singleton" in cmdline or (
-                            profile_dir and profile_dir in cmdline
-                        ):
+                        if profile_dir in cmdline:
                             proc.kill()
                             killed += 1
                 except (psutil.NoSuchProcess, psutil.AccessDenied, PermissionError):
@@ -246,28 +356,23 @@ class ChromeSingleton:
                 "zombie-cleanup пропущен: нет прав на перечисление процессов (%s)", e
             )
 
-    @staticmethod
-    def _cleanup_temp_files() -> None:
-        """Очистить временные файлы Chrome (как в старом проекте)."""
-        import glob as _glob
-
-        patterns = [
-            "/tmp/undetected_chromedriver*",
-            "/tmp/chrome_*",
-            "/var/folders/*/T/undetected_chromedriver*",
-            os.path.expanduser(
-                "~/Library/Application Support/undetected_chromedriver*"
-            ),
-        ]
-        for pat in patterns:
-            for path in _glob.glob(pat):
-                try:
-                    if os.path.isfile(path):
-                        os.remove(path)
-                    elif os.path.isdir(path):
-                        shutil.rmtree(path, ignore_errors=True)
-                except Exception:
-                    pass
+    def _cleanup_temp_files(self) -> None:
+        """Remove stale profiles contained by this runtime directory only."""
+        runtime_root = Path(self._runtime_dir).resolve()
+        runtime_root.mkdir(parents=True, mode=0o700, exist_ok=True)
+        for path in runtime_root.glob("profile-*"):
+            try:
+                resolved = path.resolve()
+                if resolved.parent != runtime_root:
+                    continue
+                if self._profile_dir and resolved == Path(self._profile_dir).resolve():
+                    continue
+                if resolved.is_dir():
+                    shutil.rmtree(resolved, ignore_errors=True)
+                elif resolved.is_file():
+                    resolved.unlink(missing_ok=True)
+            except (OSError, RuntimeError):
+                logger.debug("Could not remove stale owned profile %s", path)
 
     def _create_driver(self) -> None:
         """Создать новый Chrome driver (1:1 из старого проекта)."""
@@ -280,8 +385,9 @@ class ChromeSingleton:
             os.makedirs(self._profile_dir, mode=0o700, exist_ok=True)
             self._persistent_profile = True
         else:
-            self._profile_dir = (
-                f"/tmp/chrome_profile_singleton_{int(time.time())}_{random.randint(10000, 99999)}"
+            self._profile_dir = str(
+                Path(self._runtime_dir)
+                / f"profile-{int(time.time())}-{random.randint(10000, 99999)}"
             )
             self._persistent_profile = False
 
@@ -382,7 +488,7 @@ class ChromeSingleton:
                     enable_cdp_events=True,  # нужен для add_cdp_listener (map API перехват)
                     service_args=[
                         "--verbose",
-                        "--log-path=/tmp/chromedriver_singleton.log",
+                        f"--log-path={Path(self._runtime_dir) / 'chromedriver.log'}",
                         "--whitelisted-ips=",
                     ],
                 )
@@ -392,6 +498,12 @@ class ChromeSingleton:
                     driver_kwargs["headless"] = "new"
 
                 driver = uc.Chrome(**driver_kwargs)
+                service_process = getattr(getattr(driver, "service", None), "process", None)
+                service_pid = getattr(service_process, "pid", None)
+                browser_pid = getattr(driver, "browser_pid", None)
+                self._owned_pids = {
+                    int(pid) for pid in (service_pid, browser_pid) if pid
+                }
 
                 # В headless дополнительно закрепляем нормальный UA и стелс через CDP
                 # (на каждом новом документе), чтобы CIAN WAF не детектил headless.
@@ -458,6 +570,7 @@ class ChromeSingleton:
                 logger.info(f"📱 Главная вкладка: {self._first_tab}")
 
                 self._driver = driver
+                self._generation += 1
                 self._restart_count += 1
                 logger.info(
                     f"✅ Chrome singleton готов (запуск #{self._restart_count})"

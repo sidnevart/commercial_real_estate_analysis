@@ -59,7 +59,10 @@ class DummyCianParser:
         pass
 
 
-async def _run_main_v2_once(monkeypatch: pytest.MonkeyPatch):
+async def _run_main_v2_once(
+    monkeypatch: pytest.MonkeyPatch,
+    options: main_v2.ParserRunOptions | None = None,
+):
     """Запускает main_v2 в сильно замоканном окружении."""
 
     async def fake_fetch_lots(max_pages: int = 1, strict: bool = False) -> List[Lot]:
@@ -99,9 +102,6 @@ async def _run_main_v2_once(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(main_v2, "fetch_lots", fake_fetch_lots)
     monkeypatch.setattr(main_v2, "CianParserV2", DummyCianParser)
 
-    monkeypatch.setattr(main_v2.driver_pool, "initialize_pool", lambda: None)
-    monkeypatch.setattr(main_v2.driver_pool, "close_all", lambda: None)
-
     monkeypatch.setattr(main_v2.offers_cache, "recalculate_districts_in_cache", lambda *args, **kwargs: 0)
 
     monkeypatch.setattr(main_v2.dedup_db, "is_duplicate", lambda lot: (False, {}))
@@ -109,10 +109,11 @@ async def _run_main_v2_once(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(main_v2.dedup_db, "mark_processed", lambda *args, **kwargs: None)
     monkeypatch.setattr(main_v2.dedup_db, "get_stats", lambda: {})
 
-    monkeypatch.setattr(main_v2, "push_lots", lambda lots, sheet_name: None)
-    monkeypatch.setattr(main_v2, "push_offers", lambda sheet_name, offers: None)
-    monkeypatch.setattr(main_v2, "push_district_stats", lambda stats: None)
-    monkeypatch.setattr(main_v2, "apply_all_formatting", lambda: True)
+    persistence_calls = []
+    monkeypatch.setattr(main_v2, "push_lots", lambda lots, sheet_name: persistence_calls.append(("lots", sheet_name)))
+    monkeypatch.setattr(main_v2, "push_offers", lambda sheet_name, offers: persistence_calls.append(("offers", sheet_name)))
+    monkeypatch.setattr(main_v2, "push_district_stats", lambda stats: persistence_calls.append(("districts", None)))
+    monkeypatch.setattr(main_v2, "apply_all_formatting", lambda: persistence_calls.append(("format", None)) or True)
 
     async def fake_classify_property(lot: Lot) -> PropertyClassification:
         return PropertyClassification(category="test", size_category="100-200")
@@ -123,12 +124,27 @@ async def _run_main_v2_once(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(main_v2.bot_service, "initialize", lambda token=None: None)
     monkeypatch.setattr(main_v2.bot_service, "is_enabled", lambda: False)
 
-    await main_v2.main_v2(max_pages=1, production_mode=False)
+    await main_v2.main_v2(max_pages=1, production_mode=False, options=options)
+    return persistence_calls
 
 
 def test_main_v2_e2e_smoke(monkeypatch: pytest.MonkeyPatch):
     """E2E-smoke: прогоняет main_v2 с замоканными внешними зависимостями."""
     asyncio.run(_run_main_v2_once(monkeypatch))
+
+
+def test_bounded_smoke_does_not_persist_or_notify(monkeypatch: pytest.MonkeyPatch):
+    options = main_v2.ParserRunOptions(
+        max_torgi_pages=1,
+        max_lots=1,
+        max_cian_pages=1,
+        persist=False,
+        notify=False,
+    )
+
+    persistence_calls = asyncio.run(_run_main_v2_once(monkeypatch, options))
+
+    assert persistence_calls == []
 
 
 def test_production_does_not_commit_dedup_before_cian_starts(
@@ -182,8 +198,6 @@ def test_production_does_not_commit_dedup_before_cian_starts(
     monkeypatch.setattr(main_v2.dedup_db, "add_lot", add_lot)
     monkeypatch.setattr(main_v2.bot_service, "initialize", lambda _token=None: None)
     monkeypatch.setattr(main_v2.bot_service, "is_enabled", lambda: False)
-    monkeypatch.setattr(main_v2.driver_pool, "close_all", lambda: None)
-
     with pytest.raises(CianAccessBlockedError):
         asyncio.run(main_v2.main_v2(max_pages=1, production_mode=True))
 

@@ -9,10 +9,11 @@ import pickle
 import re
 import math
 import statistics
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from parser.offers_cache import offers_cache
 from typing import Dict, List, Any, Optional, Tuple
 from collections import defaultdict
-from parser.driver_pool import driver_pool
 from datetime import datetime
 
 
@@ -59,31 +60,59 @@ _yandex_geocoding_cache = {}
 
 # Таймаут на обработку одного лота (в секундах)
 LOT_PROCESSING_TIMEOUT = 300  # 5 минут максимум на один лот
+LOT_ABORT_GRACE_SEC = float(os.getenv("CIAN_ABORT_GRACE_SEC", "10"))
+_lot_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="daily_cian")
+
+
+class LotProcessingTimeoutError(RuntimeError):
+    """Daily parser could not stop the owned browser work within its budget."""
+
+
+@dataclass(frozen=True)
+class ParserRunOptions:
+    """Bounded execution contract shared by scheduler and deploy smoke."""
+
+    max_torgi_pages: int = 20
+    production_mode: bool = False
+    max_lots: Optional[int] = None
+    max_cian_pages: int = 3
+    persist: bool = True
+    notify: bool = True
 
 
 async def process_lot_with_timeout(lot: Lot, parser: CianParserV2, max_pages: int = 999, timeout: int = LOT_PROCESSING_TIMEOUT) -> Tuple[List[Offer], List[Offer]]:
     """Обертка для обработки лота с таймаутом для предотвращения зависаний"""
+    loop = asyncio.get_running_loop()
+    future = loop.run_in_executor(
+        _lot_executor,
+        process_lot_with_smart_pagination,
+        lot,
+        parser,
+        max_pages,
+    )
     try:
-        result = await asyncio.wait_for(
-            process_lot_with_smart_pagination(lot, parser, max_pages),
-            timeout=timeout
-        )
-        return result
+        return await asyncio.wait_for(asyncio.shield(future), timeout=timeout)
     except asyncio.TimeoutError:
         logger.error(f"⏰ ТАЙМАУТ: обработка лота {lot.id} превысила {timeout} секунд")
-        logger.warning(f"🔄 Попытка восстановить парсер после таймаута...")
+        runtime = getattr(parser, "_chrome_runtime", None)
+        if runtime is not None:
+            runtime.abort_current(
+                reason=f"daily lot timeout {lot.id}",
+                expected_generation=getattr(runtime, "generation", None),
+            )
         try:
-            parser.refresh_session()
-            logger.info(f"✅ Парсер восстановлен после таймаута")
-        except Exception as e:
-            logger.error(f"❌ Ошибка восстановления парсера: {e}")
-        return [], []
+            await asyncio.wait_for(asyncio.shield(future), timeout=LOT_ABORT_GRACE_SEC)
+        except (asyncio.TimeoutError, Exception):
+            pass
+        raise LotProcessingTimeoutError(
+            f"lot {lot.id} exceeded {timeout}s and its browser work was aborted"
+        )
     except Exception as e:
         logger.error(f"❌ Ошибка в process_lot_with_timeout для лота {lot.id}: {e}")
         return [], []
 
 
-async def process_lot_with_smart_pagination(lot: Lot, parser: CianParserV2, max_pages: int = 999) -> Tuple[List[Offer], List[Offer]]:
+def process_lot_with_smart_pagination(lot: Lot, parser: CianParserV2, max_pages: int = 999) -> Tuple[List[Offer], List[Offer]]:
     logger.info(f"🔍 Обработка лота: {lot.name}")
     logger.info(f"📍 Адрес: {lot.address}")
     logger.info(f"📐 Площадь: {lot.area} м²")
@@ -98,7 +127,7 @@ async def process_lot_with_smart_pagination(lot: Lot, parser: CianParserV2, max_
             lot_property_category=lot.property_category,
             lot_area=lot.area,
             lot_uuid=str(lot.uuid),
-            max_pages=999
+            max_pages=max_pages
         )
         
         offers_need_filtering_sale = sum(1 for offer in sale_offers if getattr(offer, 'distance_to_lot', 0.0) == 0.0)
@@ -576,8 +605,19 @@ def load_checkpoint() -> Optional[Dict[str, Any]]:
 
 
 
-async def main_v2(max_pages: int = 20, production_mode: bool = False):
+async def main_v2(
+    max_pages: int = 20,
+    production_mode: bool = False,
+    *,
+    options: Optional[ParserRunOptions] = None,
+):
     try:
+        options = options or ParserRunOptions(
+            max_torgi_pages=max_pages,
+            production_mode=production_mode,
+        )
+        max_pages = options.max_torgi_pages
+        production_mode = options.production_mode
         logger.info("🚀 ЗАПУСК ИСПРАВЛЕННОГО MAIN_V2")
         logger.info("=" * 80)
 
@@ -586,9 +626,11 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
         # parser and made the daily path diverge from /market and /evaluate.
         logger.info("🚀 Общий Chrome будет инициализирован при первом лоте...")
         
-        bot_service.initialize()
-        
-        setup_all_headers()
+        if options.notify:
+            bot_service.initialize()
+
+        if options.persist:
+            setup_all_headers()
         
         if production_mode:
             logger.info("🔥 PRODUCTION РЕЖИМ: обрабатываем все 20 страниц")
@@ -680,6 +722,10 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
             start_idx = 0
         else:
             new_lots = lots
+
+        if options.max_lots is not None:
+            lots = lots[: max(0, options.max_lots)]
+            logger.info("🧪 Ограничение run options: обрабатываем %s лот(а)", len(lots))
         
         logger.info("🔧 Инициализация CianParserV2...")
         cian_parser = CianParserV2()
@@ -700,7 +746,11 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
             
             try:
                 # Используем обертку с таймаутом для предотвращения зависаний
-                result = await process_lot_with_timeout(lot, cian_parser, max_pages=3)
+                result = await process_lot_with_timeout(
+                    lot,
+                    cian_parser,
+                    max_pages=options.max_cian_pages,
+                )
                 
                 if result is None:
                     logger.error(f"❌ process_lot_with_timeout вернул None для лота {lot.id}")
@@ -731,7 +781,7 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
                     if not hasattr(offer, 'district') or not offer.district:
                         offer.district, f_city = cian_parser.extract_district_and_city(offer.address)
                 
-                if filtered_sale_offers:
+                if filtered_sale_offers and options.persist:
                     logger.info(f"💾 НЕМЕДЛЕННОЕ сохранение {len(filtered_sale_offers)} объявлений о продаже")
                     
                     for offer in filtered_sale_offers:
@@ -747,7 +797,7 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
                         import traceback
                         logger.error(f"Трейсбек: {traceback.format_exc()}")
 
-                if filtered_rent_offers:
+                if filtered_rent_offers and options.persist:
                     logger.info(f"💾 НЕМЕДЛЕННОЕ сохранение {len(filtered_rent_offers)} объявлений об аренде")
                     
                     for offer in filtered_rent_offers:
@@ -792,8 +842,9 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
                 lot.lot_date = datetime.now().strftime('%d.%m.%Y')
                 lot.category = lot.classification.category
 
-                push_lots([lot], "lots_all")
-                logger.info(f"✅ Сохранен лот {lot.id} в таблицу lots_all")
+                if options.persist:
+                    push_lots([lot], "lots_all")
+                    logger.info(f"✅ Сохранен лот {lot.id} в таблицу lots_all")
 
 
 
@@ -815,6 +866,9 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
                 
                 logger.info(f"✅ Лот {lot.id} обработан")
                 
+            except LotProcessingTimeoutError:
+                logger.error("Останавливаем daily run: browser worker не завершился в срок")
+                raise
             except Exception as e:
                 logger.error(f"❌ Ошибка обработки лота {lot.id}: {e}")
                 import traceback
@@ -828,7 +882,7 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
             await asyncio.sleep(1)
         
         
-        if offers_by_district:
+        if offers_by_district and options.persist:
             logger.info("📊 Сохраняем статистику по районам...")
             district_stats = []
             for district, offers in offers_by_district.items():
@@ -844,14 +898,15 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
                 district_offer_count_dict = {d['district']: d['offer_count'] for d in district_stats}
                 push_district_stats(district_offer_count_dict)
         
-        logger.info("🎨 Применение форматирования к таблицам...")
-        formatting_result = apply_all_formatting()
-        if formatting_result is False:
-            raise RuntimeError("Не удалось применить форматирование Google Sheets")
+        if options.persist:
+            logger.info("🎨 Применение форматирования к таблицам...")
+            formatting_result = apply_all_formatting()
+            if formatting_result is False:
+                raise RuntimeError("Не удалось применить форматирование Google Sheets")
         
         # Telegram сводка
     
-        if bot_service.is_enabled() and processed_lots:
+        if options.notify and bot_service.is_enabled() and processed_lots:
             try:
                 market_yield_threshold = 15
                 if market_yield_threshold > 1:
@@ -890,19 +945,30 @@ async def main_v2(max_pages: int = 20, production_mode: bool = False):
         try:
             if 'cian_parser' in locals():
                 cian_parser.__del__()
-            driver_pool.close_all()
             from parser.chrome_singleton import get_chrome
             get_chrome().quit()
         except:
             pass
 
 if __name__ == "__main__":
-    max_pages = 3
-    production_mode = "--production" in sys.argv
-    
-    if len(sys.argv) > 1 and sys.argv[1].isdigit():
-        max_pages = int(sys.argv[1])
-    
-    logger.info(f"🚀 Запуск main_v2 с параметрами: max_pages={max_pages}, production={production_mode}")
-    
-    asyncio.run(main_v2(max_pages, production_mode))
+    import argparse
+
+    arg_parser = argparse.ArgumentParser(description="Run the Torgi → CIAN daily parser")
+    arg_parser.add_argument("--production", action="store_true")
+    arg_parser.add_argument("--max-torgi-pages", type=int, default=3)
+    arg_parser.add_argument("--max-lots", type=int)
+    arg_parser.add_argument("--max-cian-pages", type=int, default=3)
+    arg_parser.add_argument("--no-persist", action="store_true")
+    arg_parser.add_argument("--no-notify", action="store_true")
+    cli = arg_parser.parse_args()
+
+    run_options = ParserRunOptions(
+        max_torgi_pages=cli.max_torgi_pages,
+        production_mode=cli.production,
+        max_lots=cli.max_lots,
+        max_cian_pages=cli.max_cian_pages,
+        persist=not cli.no_persist,
+        notify=not cli.no_notify,
+    )
+    logger.info("🚀 Запуск main_v2 с options=%s", run_options)
+    asyncio.run(main_v2(options=run_options))

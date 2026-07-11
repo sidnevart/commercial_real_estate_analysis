@@ -130,6 +130,8 @@ def get_listing_links_wait_timeout(url: str) -> int:
 class CianParserV2:
     def __init__(self, driver=None, skip_driver_init: bool = False):
         self.driver = driver
+        self._chrome_runtime = None
+        self._chrome_generation = None
         self.first_tab = None
         self.moscow_districts = {}
         self.mo_cities = {}
@@ -150,7 +152,9 @@ class CianParserV2:
             # mode, driver version, and restart behavior stay consistent.
             from parser.chrome_singleton import get_chrome
 
-            self.driver = get_chrome().get_driver()
+            self._chrome_runtime = get_chrome()
+            self.driver = self._chrome_runtime.get_driver()
+            self._chrome_generation = self._chrome_runtime.generation
             self._external_driver = True
         self.load_static_district_mapping()
 
@@ -1675,21 +1679,26 @@ class CianParserV2:
             
             log.info("🔄 Создаем новый драйвер (полное пересоздание)...")
             
-            if self._external_driver:
+            if self._chrome_runtime is not None:
                 # Перезапускаем через ChromeSingleton
                 try:
-                    from parser.chrome_singleton import get_chrome
-                    chrome = get_chrome()
-                    chrome.restart(reason="refresh_session")
-                    self.driver = chrome.get_driver()
+                    self.driver = self._chrome_runtime.restart(
+                        reason="refresh_session",
+                        expected_generation=self._chrome_generation,
+                    )
+                    self._chrome_generation = self._chrome_runtime.generation
                     log.info("✅ Chrome перезапущен через singleton")
                     return True
                 except Exception as e:
                     log.error(f"❌ Не удалось перезапустить через singleton: {e}")
                     return False
+
+            # An injected driver is borrowed. This parser must never restart or
+            # terminate the process-wide browser runtime on its behalf.
+            log.error("Borrowed Chrome driver cannot be recreated by CianParserV2")
+            return False
             
-            # ВАЖНО: НЕ вызываем quit() - он может зависнуть!
-            # Просто обнуляем ссылку и убиваем процессы через pkill
+            # Legacy private-driver recovery is intentionally unreachable.
             self.driver = None
             
             # Принудительно убиваем все зависшие Chrome процессы
@@ -1710,13 +1719,15 @@ class CianParserV2:
             
             try:
                 log.info("🆘 Экстренное восстановление драйвера...")
-                if self._external_driver:
-                    from parser.chrome_singleton import get_chrome
-                    chrome = get_chrome()
-                    chrome.restart(reason="emergency_refresh")
-                    self.driver = chrome.get_driver()
+                if self._chrome_runtime is not None:
+                    self.driver = self._chrome_runtime.restart(
+                        reason="emergency_refresh",
+                        expected_generation=self._chrome_generation,
+                    )
+                    self._chrome_generation = self._chrome_runtime.generation
                     log.info("✅ Экстренное восстановление через singleton")
                     return True
+                return False
                 self.driver = None
                 self._force_kill_chrome_processes()
                 time.sleep(5)
@@ -1760,46 +1771,8 @@ class CianParserV2:
             log.debug(f"Ошибка очистки временных файлов: {e}")
     
     def _force_kill_chrome_processes(self):
-        """
-        Принудительно убивает все Chrome/Chromium процессы.
-        Использует агрессивные методы с таймаутами для гарантированной очистки.
-        """
-        killed_count = 0
-        
-        # Метод 1: pkill с SIGKILL (самый надежный в Docker)
-        try:
-            import subprocess
-            subprocess.run(['pkill', '-9', '-f', 'chromium'], capture_output=True, timeout=3)
-            subprocess.run(['pkill', '-9', '-f', 'chrome'], capture_output=True, timeout=3)
-            subprocess.run(['pkill', '-9', '-f', 'chromedriver'], capture_output=True, timeout=3)
-            log.info("🔪 Chrome процессы очищены через pkill -9")
-        except subprocess.TimeoutExpired:
-            log.warning("⚠️ pkill превысил таймаут, используем killall")
-            try:
-                import os
-                os.system('killall -9 chromium 2>/dev/null')
-                os.system('killall -9 chrome 2>/dev/null')
-            except:
-                pass
-        except Exception as e:
-            log.debug(f"pkill недоступен: {e}")
-        
-        # Метод 2: psutil (дополнительная очистка)
-        if PSUTIL_AVAILABLE:
-            try:
-                for proc in psutil.process_iter(['pid', 'name', 'cmdline']):
-                    try:
-                        name = proc.info['name'].lower() if proc.info['name'] else ''
-                        if 'chrom' in name:
-                            proc.kill()  # SIGKILL
-                            killed_count += 1
-                    except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
-                        continue
-                
-                if killed_count > 0:
-                    log.info(f"🔪 Убито {killed_count} Chrome процессов через psutil")
-            except Exception as e:
-                log.debug(f"Ошибка psutil: {e}")
+        """Removed unsafe global cleanup; lifecycle belongs to ChromeSingleton."""
+        raise RuntimeError("Global Chrome cleanup is disabled")
 
     def close_popups(self) -> bool:
         """Быстрое закрытие попапов через JavaScript"""
@@ -1989,20 +1962,21 @@ class CianParserV2:
             
         if retries < 3:
             log.info(f"🔄 Повторная попытка {retries+1}/3")
-            if self._external_driver:
+            if self._chrome_runtime is not None:
                 # Внешний driver умер — перезапускаем через ChromeSingleton
                 try:
-                    from parser.chrome_singleton import get_chrome
-                    chrome = get_chrome()
-                    chrome.restart(reason=f"session died in get_page (retry {retries+1})")
-                    self.driver = chrome.get_driver()
+                    self.driver = self._chrome_runtime.restart(
+                        reason=f"session died in get_page (retry {retries+1})",
+                        expected_generation=self._chrome_generation,
+                    )
+                    self._chrome_generation = self._chrome_runtime.generation
                     log.info("✅ Chrome перезапущен через singleton, новый driver получен")
                 except Exception as restart_err:
                     log.error(f"❌ Не удалось перезапустить Chrome: {restart_err}")
                 time.sleep(5 + random.uniform(0, 3))
             else:
-                self.initialize_driver()
-                time.sleep(5)
+                log.error("Borrowed Chrome driver failed; caller must replace it")
+                return ""
             return self.get_page(url, retries + 1)
         else:
             log.error(f"❌ Не удалось загрузить страницу после 3 попыток")
