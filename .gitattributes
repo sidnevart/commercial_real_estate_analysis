@@ -1,0 +1,3 @@
+# Immutable historical snapshots keep their source bytes for manifest checks.
+cian_sale_all.csv -text -diff
+cian_rent_all.csv -text -diff
