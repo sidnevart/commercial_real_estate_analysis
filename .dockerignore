@@ -9,12 +9,18 @@ __pycache__
 .DS_Store
 .git
 .gitignore
+.env*
+.deploy_key
+sa_gsheet.json
+google-auth
+proxies*.txt
+bot_data
+*.session
 logs
 cian_debug_logs
 *.log
 data/*.db
 *.xlsx
-*.csv
+lots_all.csv
 checkpoint_v2_*.pkl
-
 

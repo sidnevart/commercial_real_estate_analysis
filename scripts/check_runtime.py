@@ -63,6 +63,7 @@ def main() -> int:
             "EXPECTED_TELEGRAM_BOT_ID",
             "TELEGRAM_BOT_USERNAME",
             "GSHEET_ID",
+            "DEPLOY_SMOKE_SHEET",
             "SUPER_ADMIN_ID",
             "ADMIN_USER_IDS",
             "TELEGRAM_GROUP_ID",

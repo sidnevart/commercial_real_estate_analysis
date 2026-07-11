@@ -1,5 +1,7 @@
 from pathlib import Path
 import importlib
+import hashlib
+import json
 
 import yaml
 
@@ -112,65 +114,96 @@ def test_docker_build_checks_browser_and_telegram_proxy_transport():
     assert "import aiohttp_socks" in dockerfile
 
 
-def test_compose_forwards_production_runtime_contract():
-    compose = yaml.safe_load(
-        (PROJECT_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+def test_docker_build_uses_allowlisted_sources_and_embeds_historical_snapshots():
+    dockerfile = (PROJECT_ROOT / "Dockerfile").read_text(encoding="utf-8")
+
+    assert "COPY . ." not in dockerfile
+    assert "COPY cian_sale_all.csv cian_rent_all.csv ./" in dockerfile
+    assert "COPY bot/ ./bot/" in dockerfile
+    assert "COPY parser/ ./parser/" in dockerfile
+
+    manifest = json.loads(
+        (PROJECT_ROOT / "historical_cian_snapshots.json").read_text(encoding="utf-8")
     )
+    for filename in ("cian_sale_all.csv", "cian_rent_all.csv"):
+        payload = (PROJECT_ROOT / filename).read_bytes()
+        assert hashlib.sha256(payload).hexdigest() == manifest[filename]["sha256"]
+
+
+def test_dockerignore_excludes_runtime_secrets_and_sessions():
+    dockerignore = (PROJECT_ROOT / ".dockerignore").read_text(encoding="utf-8")
+
+    for protected_path in (
+        ".env*",
+        ".deploy_key",
+        "sa_gsheet.json",
+        "google-auth",
+        "proxies*.txt",
+        "bot_data",
+        "*.session",
+    ):
+        assert protected_path in dockerignore
+
+
+def test_production_compose_is_a_single_isolated_bot_without_host_ports():
+    compose = yaml.safe_load(
+        (PROJECT_ROOT / "docker-compose.prod.yml").read_text(encoding="utf-8")
+    )
+    assert set(compose["services"]) == {"bot"}
     bot = compose["services"]["bot"]
 
-    assert bot["environment"]["TG_PROXY"] == "${TG_PROXY:-}"
-    assert bot["environment"]["USE_PROXIES"] == "${USE_PROXIES:-false}"
-    assert bot["environment"]["CIAN_HEADLESS"] == "${CIAN_HEADLESS:-true}"
-    assert bot["environment"]["CHROME_PROXY_MODE"] == "${CHROME_PROXY_MODE:-none}"
-    assert "./google-auth:/app/google-auth:ro" in bot["volumes"]
+    assert "build" not in bot
+    assert bot["image"] == "${BOT_IMAGE:?BOT_IMAGE is required}"
+    assert "ports" not in bot
+    assert "/var/run/docker.sock" not in str(bot.get("volumes", []))
+    assert bot["environment"]["LOCAL_MODE"] == "false"
+    assert bot["environment"]["PARSER_ENABLED"] == "true"
+    assert bot["environment"]["TORGI_PARSER_ENABLED"] == "true"
+    assert bot["environment"]["SCHEDULER_ENABLED"] == "true"
+    assert bot["environment"]["CIAN_RUNTIME_DIR"] == "/app/runtime/chrome"
+    assert bot["mem_limit"]
+    assert bot["pids_limit"]
 
 
-def test_compose_persists_bot_state_and_mounts_historical_snapshots_read_only():
+def test_production_compose_persists_state_only_inside_fixed_namespace():
     compose = yaml.safe_load(
-        (PROJECT_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        (PROJECT_ROOT / "docker-compose.prod.yml").read_text(encoding="utf-8")
     )
     volumes = compose["services"]["bot"]["volumes"]
 
-    assert "./bot_data:/app/bot_data" in volumes
-    archive_mounts = {
-        volume["source"]: volume
-        for volume in volumes
-        if isinstance(volume, dict)
-    }
-    for source, target in (
-        ("./cian_sale_all.csv", "/app/cian_sale_all.csv"),
-        ("./cian_rent_all.csv", "/app/cian_rent_all.csv"),
-    ):
-        mount = archive_mounts[source]
-        assert mount["target"] == target
-        assert mount["read_only"] is True
-        assert mount["bind"]["create_host_path"] is False
+    rendered = "\n".join(str(volume) for volume in volumes)
+    assert "${STATE_DIR:?STATE_DIR is required}/data:/app/data" in rendered
+    assert "${STATE_DIR:?STATE_DIR is required}/bot_data:/app/bot_data" in rendered
+    assert "${GOOGLE_AUTH_DIR:?GOOGLE_AUTH_DIR is required}:/app/google-auth:ro" in rendered
+    assert "cian_sale_all.csv" not in rendered
+    assert "cian_rent_all.csv" not in rendered
 
 
-def test_docker_deploy_preserves_state_and_builds_before_replacing_service():
+def test_deploy_client_can_only_send_an_immutable_digest_to_gateway():
     deploy_script = (PROJECT_ROOT / "scripts" / "deploy.sh").read_text(
         encoding="utf-8"
     )
 
-    for protected_path in (
-        "data/*.db",
-        "data/daily_counter.json",
-        "bot_data/",
-        "google-auth/",
-        "proxies_cian.txt",
-        "proxies_torgi.txt",
-        "cian_sale_all.csv",
-        "cian_rent_all.csv",
-    ):
-        assert protected_path in deploy_script
+    assert "sha256:" in deploy_script
+    assert '"deploy $IMAGE_DIGEST"' in deploy_script
+    for forbidden in ("rsync", "APP_DIR", "systemctl", "compose down", "docker compose"):
+        assert forbidden not in deploy_script
 
-    assert "compose down" not in deploy_script
-    assert deploy_script.index('build bot') < deploy_script.index('up -d --no-deps bot')
-    assert '"$PYTHON_BIN" -m pytest' in deploy_script
-    assert "run_address_regression.py" in deploy_script
-    assert "--clean-cache" in deploy_script
-    assert "--require-live" in deploy_script
-    assert "check_chrome_ready.py" in deploy_script
+
+def test_server_gateway_is_fixed_to_our_namespace_and_rejects_arbitrary_commands():
+    gateway = (PROJECT_ROOT / "deploy" / "isolated_gateway.sh").read_text(
+        encoding="utf-8"
+    )
+
+    assert 'NAMESPACE="sidnevart-cre-prod"' in gateway
+    assert 'PROJECT_NAME="sidnevart-cre-prod"' in gateway
+    assert "SSH_ORIGINAL_COMMAND" in gateway
+    assert "sha256:[0-9a-f]{64}" in gateway
+    assert ".namespace-id" in gateway
+    assert "docker compose" in gateway
+    assert "--project-name \"$PROJECT_NAME\"" in gateway
+    for forbidden in ("eval ", "bash -c", "rsync", "systemctl", "compose down"):
+        assert forbidden not in gateway
 
 
 def test_legacy_local_deploy_delegates_to_canonical_docker_path():
@@ -190,5 +223,24 @@ def test_github_deploy_uses_canonical_docker_path_without_cancellable_cutover():
 
     assert "cancel-in-progress: false" in workflow
     assert "scripts/deploy.sh" in workflow
+    assert "packages: write" in workflow
+    assert "docker/build-push-action" in workflow
+    assert "push: true" in workflow
+    assert "environment: production" in workflow
+    assert "needs: [test, build]" in workflow
     assert "systemctl" not in workflow
+    assert "rsync" not in workflow
+    assert "PROD_ENV_FILE" not in workflow
     assert "cre-xvfb" not in workflow
+
+
+def test_current_tree_secret_scan_is_part_of_ci():
+    workflow = (PROJECT_ROOT / ".github" / "workflows" / "deploy.yml").read_text(
+        encoding="utf-8"
+    )
+    scanner = (PROJECT_ROOT / "scripts" / "check_tracked_secrets.py").read_text(
+        encoding="utf-8"
+    )
+
+    assert "check_tracked_secrets.py" in workflow
+    assert "git ls-files" in scanner

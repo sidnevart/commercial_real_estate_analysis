@@ -1,0 +1,42 @@
+services:
+  bot:
+    image: "${BOT_IMAGE:?BOT_IMAGE is required}"
+    restart: unless-stopped
+    init: true
+    env_file:
+      - "${RUNTIME_ENV_FILE:?RUNTIME_ENV_FILE is required}"
+    environment:
+      LOCAL_MODE: "false"
+      PARSER_ENABLED: "true"
+      TORGI_PARSER_ENABLED: "true"
+      SCHEDULER_ENABLED: "true"
+      CIAN_HEADLESS: "true"
+      ANALOG_SEARCH_LIVE_ONLY: "true"
+      CIAN_ROUTE: "${CIAN_ROUTE:-direct}"
+      TORGI_ROUTE: "${TORGI_ROUTE:-auto}"
+      CHROME_PROXY_MODE: "${CHROME_PROXY_MODE:-none}"
+      CIAN_RUNTIME_DIR: "/app/runtime/chrome"
+      GSHEET_CREDS_PATH: "/app/google-auth/sa_gsheet.json"
+      TZ: "Europe/Moscow"
+    volumes:
+      - "${STATE_DIR:?STATE_DIR is required}/logs:/app/logs"
+      - "${STATE_DIR:?STATE_DIR is required}/data:/app/data"
+      - "${STATE_DIR:?STATE_DIR is required}/bot_data:/app/bot_data"
+      - "${STATE_DIR:?STATE_DIR is required}/runtime:/app/runtime"
+      - "${GOOGLE_AUTH_DIR:?GOOGLE_AUTH_DIR is required}:/app/google-auth:ro"
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    shm_size: "1gb"
+    mem_limit: "2g"
+    cpus: "2.0"
+    pids_limit: 256
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-m", "core.healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s

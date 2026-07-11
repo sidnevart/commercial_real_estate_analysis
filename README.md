@@ -5,30 +5,17 @@
 
 > **📚 Руководство администратора бота:** [teletype.in/@sidnevart/sJSJyV16-eW](https://teletype.in/@sidnevart/sJSJyV16-eW)
 
-## 🚀 Быстрый старт — Деплой на сервер (рекомендуется)
+## 🚀 Production: только изолированный namespace
 
-**Для деплоя на VPS через Docker (не требует локальной установки Python):**
+Production не синхронизирует исходники в произвольный серверный каталог. CI собирает
+immutable GHCR image, а restricted SSH gateway принимает только его SHA-256 digest и
+управляет Docker Compose project sidnevart-cre-prod в каталоге с обязательным
+sentinel. Существующие серверные проекты не являются частью этого контура и не должны
+просматриваться, изменяться или останавливаться.
 
-1. Настройте SSH-доступ к серверу:
-   ```bash
-   ssh-keygen -t ed25519 -C "deploy"
-   ssh-copy-id root@YOUR_SERVER_IP
-   ```
+Полная инструкция: [DEPLOY.md](DEPLOY.md)
 
-2. Запустите деплой:
-   ```bash
-   export DEPLOY_HOST="YOUR_SERVER_IP"
-   export DEPLOY_USER="root"
-   export APP_DIR="/opt/commercial_real_estate"
-   ./scripts/deploy.sh
-   ```
-
-3. При первом деплое настройте `.env` на сервере:
-   ```bash
-   ssh root@YOUR_SERVER_IP
-   nano /opt/commercial_real_estate/.env
-   # Заполните TELEGRAM_BOT_TOKEN и YANDEX_GEOCODER_API_KEY
-   ```
+---
 
 4. Запустите деплой повторно — всё запустится автоматически!
 
@@ -227,122 +214,27 @@ python -m parser.main --resume
 2. Восстановит состояние обработки
 3. Продолжит с того места, где остановилась
 
-## Автоматический деплой на VPS
+## Автоматический production deploy
 
-### Подготовка сервера (один раз)
-
-- Установите Docker и docker compose / docker-compose.
-### Шаг 1: Настройка SSH-доступа к серверу
-
-На вашей локальной машине создайте SSH-ключ (если ещё не создан):
-
-```bash
-ssh-keygen -t ed25519 -C "deploy"
-```
-
-Скопируйте публичный ключ на сервер (вводите пароль только один раз):
+1. Один раз создать отдельный deployment account или выделенный SSH key и запустить
+   deploy/bootstrap_isolated_namespace.sh от этого account.
+2. Установить только новые ротированные secrets в ~/.config/sidnevart-cre-prod/
+   и настроить forced-command key, напечатанный bootstrap-скриптом.
+3. Настроить GitHub environment production. После зелёных тестов workflow
+   публикует GHCR image и передаёт gateway только sha256:<digest>.
+4. Ручной повтор того же безопасного вызова:
 
 ```bash
-ssh-copy-id root@YOUR_SERVER_IP
-# или
-ssh-copy-id deploy@YOUR_SERVER_IP
+export DEPLOY_GATEWAY_HOST="production-host"
+export DEPLOY_GATEWAY_USER="isolated-deploy-user"
+export DEPLOY_GATEWAY_PORT="22"
+export DEPLOY_SSH_KEY="$HOME/.ssh/sidnevart-cre-prod"
+bash scripts/deploy.sh sha256:<64-lowercase-hex-chars>
 ```
 
-Проверьте доступ без пароля:
-
-```bash
-ssh root@YOUR_SERVER_IP "echo 'SSH OK'"
-```
-
-### Шаг 2: Подготовка переменных окружения
-
-На вашей локальной машине задайте переменные для деплоя:
-
-```bash
-export DEPLOY_HOST="YOUR_SERVER_IP"       # IP или домен сервера
-export DEPLOY_USER="root"                 # пользователь с docker правами
-export APP_DIR="/opt/commercial_real_estate"  # путь на сервере
-```
-
-### Шаг 3: Запуск деплоя
-
-Скрипт автоматически:
-- Проверит SSH-доступ
-- Установит Docker (если нужно)
-- Скопирует файлы проекта на сервер
-- Создаст .env из шаблона (при первом деплое)
-- Соберёт и запустит Docker контейнеры
-- Проверит healthcheck
-
-```bash
-./scripts/deploy.sh
-```
-
-### Шаг 4: Настройка секретов на сервере (ТОЛЬКО ПРИ ПЕРВОМ ДЕПЛОЕ)
-
-При первом деплое скрипт создаст `.env` файл из шаблона и остановится. Вам нужно:
-
-1. Подключиться к серверу:
-```bash
-ssh ${DEPLOY_USER}@${DEPLOY_HOST}
-```
-
-2. Отредактировать `.env` файл:
-```bash
-cd /opt/commercial_real_estate
-nano .env
-```
-
-3. Заполнить реальными значениями:
-```env
-TELEGRAM_BOT_TOKEN=1234567890:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw
-YANDEX_GEOCODER_API_KEY=your_actual_yandex_key_here
-```
-
-4. Сохранить (Ctrl+O, Enter, Ctrl+X) и выйти.
-
-5. Запустить деплой снова:
-```bash
-exit  # выйти с сервера
-./scripts/deploy.sh  # на локальной машине
-```
-
-### Повторный деплой (обновление)
-
-После первой настройки просто запускайте:
-
-```bash
-export DEPLOY_HOST="YOUR_SERVER_IP"
-export DEPLOY_USER="root"
-export APP_DIR="/opt/commercial_real_estate"
-./scripts/deploy.sh
-```
-
-Скрипт автоматически синхронизирует файлы, пересоберёт контейнер и перезапустит сервис.
-
-### Управление на сервере
-
-Просмотр логов в реальном времени:
-```bash
-ssh root@YOUR_SERVER_IP 'cd /opt/commercial_real_estate && docker compose logs -f'
-```
-
-Перезапуск бота:
-```bash
-ssh root@YOUR_SERVER_IP 'cd /opt/commercial_real_estate && docker compose restart'
-```
-
-Остановка:
-```bash
-ssh root@YOUR_SERVER_IP 'cd /opt/commercial_real_estate && docker compose down'
-```
-
-Проверка статуса:
-```bash
-ssh root@YOUR_SERVER_IP 'cd /opt/commercial_real_estate && docker compose ps'
-```
-
-> ⚠️ **ВАЖНО**: Никогда не коммитьте `.env` файл в репозиторий! Все секреты хранятся только на сервере.
+Произвольные remote paths, rsync, systemctl и docker compose down этим интерфейсом
+не поддерживаются. Статус и rollback доступны gateway-командами status и rollback
+через тот же restricted key.
 
 ## ENV-переменные
 

@@ -27,7 +27,12 @@ RUN pip install --no-cache-dir -r requirements.txt
 RUN google-chrome --version \
     && python -c "import aiohttp_socks"
 
-COPY . .
+COPY bot/ ./bot/
+COPY core/ ./core/
+COPY parser/ ./parser/
+COPY scripts/ ./scripts/
+COPY run_bot.py config.yaml historical_cian_snapshots.json ./
+COPY cian_sale_all.csv cian_rent_all.csv ./
 
 ENV TELEGRAM_BOT_TOKEN="" \
     YANDEX_GEOCODER_API_KEY=""

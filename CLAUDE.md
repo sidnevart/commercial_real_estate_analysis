@@ -9,7 +9,7 @@
 3. **Один Chrome на всё приложение** — `parser/chrome_singleton.py` (ChromeSingleton), lazy init; headless=new (`CIAN_HEADLESS=true`), Xvfb — опц. fallback
 4. **SQLite кэш аналогов** — `parser/offers_cache.py` (OffersCache), TTL 24h, БД: `data/offers_cache.db`
 5. **5 пользователей, ~15 запросов/день** — не нужны pool'ы, очереди, сложная инфра
-6. **Production runtime:** Docker Compose в `/home/n8n/bots/commercial_real_estate_analysis`; старые `/opt` + systemd не являются production-путём
+6. **Production runtime:** только Docker Compose project `sidnevart-cre-prod` через restricted digest gateway; существующие серверные каталоги и проекты не трогать
 
 ## 📊 Статус проекта
 

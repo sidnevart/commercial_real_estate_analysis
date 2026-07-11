@@ -112,57 +112,34 @@ UA собирается из detected major-версии Chrome: macOS-UA лок
   - Headless: доступ к CIAN и sale-парсинг стабильны; полный rent multi-tab гейт падал, **когда
     у дев-машины было <100 МБ free memory** (после 6+ прогонов в сессии). На чистой основе
     (0 осиротевших процессов) гейт заходит заметно дальше, но при системном дефиците RAM Chrome
-    всё равно умирает (вероятно OOM). На production-сервере с адекватным RAM не проверено.
-  - Факторы: (а) memory-давление, (б) **осиротевшие chrome-процессы не всегда вычищаются** при
-    краше → death-spiral (orphan копится → памяти меньше → следующий Chrome умирает быстрее).
-  Указания: не гонять много гейтов подряд без очистки; между прогонами
-  `pkill -f chrome_profile_singleton`; на сервере — достаточный RAM. Харденинг (надёжный reaper
-  осиротевших рендереров + снижение concurrency в headless при low-mem) — отдельная задача.
+- Chrome lifecycle теперь ограничен одним runtime owner и parser-scoped work tab.
+  При timeout завершается только известное поколение нашего Chrome; глобальные pkill/killall
+  запрещены. Resource pressure классифицируется отдельно и останавливает bounded smoke.
 
-## Серверная верификация 3 флоу (evaluate / market / утренний парсинг)
+## Production-верификация 3 флоу
 
-Прод: `n8n@192.168.10.122`, путь `/home/n8n/bots/commercial_real_estate_analysis`,
-runtime = Docker Compose service `bot`. Один-офф команда в контейнере:
+Production принадлежит только Compose project `sidnevart-cre-prod` в namespace с sentinel.
+Существующие серверные каталоги и Compose projects не просматривать и не изменять.
 
-```bash
-ssh n8n@192.168.10.122 'cd /home/n8n/bots/commercial_real_estate_analysis && docker compose exec bot python <скрипт>'
-```
-
-**Доступ:** сервер — приватный LAN-IP; с произвольной машины (и из CI-песочницы) SSH
-недоступен — нужен запуск с машины в сети сервера. Torgi (`torgi.gov.ru`) geo-блокирует
-non-RU IP (TLS timeout) — проверять только с RU-сервера.
-
-**Шаг 0 — деплой (он же верифицирует CIAN-live).** `scripts/deploy.sh` после сборки сам
-прогоняет на сервере `check_chrome_ready.py` + `run_address_regression.py --require-live
---clean-cache` (deploy.sh:176-184). Это и есть проверка live-CIAN (Flow 3a).
-
-Ограниченные проверки 3 флоу на сервере (по 1-2 варианта):
+До deploy локально выполнить:
 
 ```bash
-# Flow 1 — /evaluate (KPI: yield, GAP, окупаемость, капитализация). ВНИМАНИЕ: mock-аналоги,
-# т.е. проверяет математику + геокодер, НЕ live-CIAN. Реальные данные — через /evaluate в Telegram.
-docker compose exec bot python scripts/check_lot_evaluation.py \
-  --address "Москва, Тверская 1" --segment office --area 100 --price 20000000
-
-# Flow 2 — /market (медианы sale/rent). Тоже mock-аналоги.
-docker compose exec bot python scripts/check_market_analysis.py \
-  --address "Москва, Тверская 1" --segment office --area 100 --deal-type rent
-
-# Flow 3a — утренний парсинг CIAN (РЕАЛЬНЫЕ live-аналоги, headless). Главный live-тест.
-docker compose exec bot env CIAN_HEADLESS=true USE_PROXIES=false python scripts/run_address_regression.py \
-  --addresses "Москва, Тверская улица, 12с17" --clean-cache --require-live --timeout 480 --no-reports
-
-# Flow 3b — Torgi (HTTP, без Chrome; на сервере USE_PROXIES=false → напрямую).
-docker compose exec bot python -c "import asyncio; from parser.torgi_async import fetch_lots;
-lots=asyncio.run(fetch_lots(max_pages=1, strict=False)); print('Torgi lots:', len(lots))"
-
-# Flow 3 (полный утренний прогон, ограниченно) — опционально, тяжелее:
-docker compose exec bot python parser/scheduler_v2.py --test
+python scripts/run_address_regression.py --clean-cache --require-live --no-reports \
+  --addresses "Москва, Тверская улица, 12с17||Москва, Миклухо-Маклая, 18/2||Россия, Московская область, городской округ Балашиха, деревня Пуршево||Москва, Холодильный переулок, 3||Люберцы, улица Барыкина, 3"
+python -m parser.scheduler_v2 --test
 ```
 
-Локально (macOS) подтверждено: evaluate ✅, market ✅, CIAN-live ✅ (77+17 аналогов).
-Torgi локально недоступен (geo-блок). Секреты на сервере: `.env` (TELEGRAM_BOT_TOKEN,
-YANDEX_GEOCODER_API_KEY, GPT_TUNNEL_API_KEY) — deploy.sh preflight проверяет наличие.
+После digest deploy запускать проверки только внутри нашего gateway/namespace:
+
+- реальный `/evaluate` до финального ответа;
+- реальный `/market` до финального ответа;
+- bounded утренний parser smoke: один Torgi page, один lot, одна CIAN page, без
+  persistence и notifications;
+- наблюдение логов только контейнера `sidnevart-cre-prod` до 15 минут, пока есть
+  batch/page/offer progress.
+
+Torgi может требовать RU route; `TORGI_ROUTE=auto` сначала пробует direct, затем не более
+трёх target-specific proxies. Telegram proxy не переиспользуется для CIAN/Torgi.
 
 ## Out of scope
 
