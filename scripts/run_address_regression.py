@@ -91,22 +91,40 @@ from run_analog_regression_smoke import _load_cases as load_registry_cases  # no
 def find_registry_case(registry: List[Dict[str, Any]], address: str) -> Optional[Dict[str, Any]]:
     """Найти кейс в реестре по точному или частичному совпадению адреса."""
     norm = address.strip().lower()
-    for c in registry:
-        if c.get("address", "").strip().lower() == norm:
-            return c
-    for c in registry:
-        if norm in c.get("address", "").strip().lower() or c.get("address", "").strip().lower() in norm:
-            return c
-    return None
+    exact = [c for c in registry if c.get("address", "").strip().lower() == norm]
+    partial = [
+        c for c in registry
+        if norm in c.get("address", "").strip().lower()
+        or c.get("address", "").strip().lower() in norm
+    ]
+    candidates = exact or partial
+    if not candidates:
+        return None
+
+    def contract_score(item: Dict[str, Any]) -> tuple[int, int, int]:
+        extra = item.get("extra", {}) if isinstance(item.get("extra", {}), dict) else {}
+        has_segment = bool(item.get("segment_key") or extra.get("segment_key"))
+        has_flow = str(item.get("flow", "analogs")) != "analogs"
+        return int(has_segment), int(has_flow), registry.index(item)
+
+    return max(candidates, key=contract_score)
 
 
 def build_case(registry: List[Dict[str, Any]], address: str,
                radius_km: float, area: float) -> Dict[str, Any]:
     rc = find_registry_case(registry, address) or {}
+    flow = str(rc.get("flow", "analogs"))
+    extra = rc.get("extra", {}) if isinstance(rc.get("extra", {}), dict) else {}
+    segment_key = str(rc.get("segment_key") or extra.get("segment_key") or "office")
+    required_offer_types = (
+        ("rent",) if flow.endswith("_rent")
+        else ("sale",) if flow.endswith("_sale")
+        else ("sale", "rent")
+    )
     return {
         "address": address,
         "reason": rc.get("reason", "cli_argument"),
-        "flow": rc.get("flow", "analogs"),
+        "flow": flow,
         "district": rc.get("district", ""),
         "street": rc.get("street", ""),
         "city": rc.get("city", ""),
@@ -115,6 +133,8 @@ def build_case(registry: List[Dict[str, Any]], address: str,
         "sale_count": rc.get("sale_count", 0),
         "rent_count": rc.get("rent_count", 0),
         "source_case": "registry" if rc else "cli",
+        "segment_key": segment_key,
+        "required_offer_types": required_offer_types,
     }
 
 
@@ -184,6 +204,8 @@ async def run_one(case: Dict[str, Any], timeout_s: float) -> Dict[str, Any]:
                 street=case.get("street", ""),
                 city=case.get("city", ""),
                 area=case.get("area", DEFAULT_AREA),
+                segment_key=case.get("segment_key", "office"),
+                required_offer_types=case.get("required_offer_types", ("sale", "rent")),
                 search_trace=trace,
                 search_mode="both",
             ),

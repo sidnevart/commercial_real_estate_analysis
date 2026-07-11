@@ -74,10 +74,10 @@ def test_target_gate_requires_every_target_to_have_a_route():
 
 def test_production_compose_defaults_to_bounded_headless_direct_route():
     root = Path(__file__).resolve().parents[1]
-    compose = (root / "docker-compose.yml").read_text(encoding="utf-8")
+    compose = (root / "docker-compose.prod.yml").read_text(encoding="utf-8")
 
-    assert 'USE_PROXIES: "${USE_PROXIES:-false}"' in compose
-    assert 'CIAN_HEADLESS: "${CIAN_HEADLESS:-true}"' in compose
+    assert 'CIAN_ROUTE: "${CIAN_ROUTE:-direct}"' in compose
+    assert 'CIAN_HEADLESS: "true"' in compose
     assert 'CHROME_PROXY_MODE: "${CHROME_PROXY_MODE:-none}"' in compose
 
 
@@ -86,7 +86,7 @@ def test_deploy_route_is_configured_without_systemd_mutation():
     deploy_script = (root / "scripts/deploy.sh").read_text(encoding="utf-8")
     workflow = (root / ".github/workflows/deploy.yml").read_text(encoding="utf-8")
 
-    assert "ANALOG_SEARCH_LIVE_ONLY=true USE_PROXIES=false" in deploy_script
-    assert '"USE_PROXIES": "false"' in workflow
-    assert '"CHROME_PROXY_MODE": "none"' in workflow
+    assert '"deploy $IMAGE_DIGEST"' in deploy_script
+    assert "rsync" not in workflow
+    assert "APP_DIR" not in workflow
     assert "systemctl" not in workflow

@@ -31,6 +31,11 @@ def _load_cases(path: Path, limit: int) -> list[dict]:
                 str(case.get("city", "")),
                 str(case.get("district", "")),
                 str(case.get("street", "")),
+                str(
+                    case.get("segment_key")
+                    or (case.get("extra", {}) or {}).get("segment_key", "")
+                ),
+                str(case.get("flow", "")),
             ]
         )
         if key in seen:

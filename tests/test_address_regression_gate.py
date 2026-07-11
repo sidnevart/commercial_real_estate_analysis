@@ -39,3 +39,29 @@ def test_regression_runner_uses_graceful_runtime_shutdown():
     assert "os._exit" not in source
     assert "shutdown_live_search_executor" in source
     assert "get_chrome().quit()" in source
+
+
+def test_registry_case_preserves_segment_contract():
+    from scripts.run_address_regression import build_case
+
+    case = build_case(
+        [
+            {
+                "address": "Россия, Московская область, городской округ Балашиха, деревня Пуршево",
+                "area": 1200.0,
+                "flow": "market_warehouse_sale",
+                "extra": {"segment_key": "warehouse"},
+            },
+            {
+                "address": "Россия, Московская область, городской округ Балашиха, деревня Пуршево",
+                "area": 100.0,
+                "reason": "runtime_failure_without_domain_contract",
+            },
+        ],
+        "Россия, Московская область, городской округ Балашиха, деревня Пуршево",
+        radius_km=10.0,
+        area=100.0,
+    )
+
+    assert case["segment_key"] == "warehouse"
+    assert case["required_offer_types"] == ("sale",)
